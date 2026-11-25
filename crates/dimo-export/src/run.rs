@@ -143,6 +143,10 @@ pub fn begin(
     issued: bool,
     defaults: &IssueDefaults,
 ) -> Result<Begun, BeginError> {
+    // Checked before anything is stored: an export that cannot start stores nothing.
+    if format.needs_drawing() && session.current_drawing().is_none() {
+        return Err(MissingDrawing.into());
+    }
     let plan = plan(session.project(), format, issued, defaults);
     let stored = match plan.before.clone() {
         Some(command) => {

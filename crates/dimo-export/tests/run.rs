@@ -11,8 +11,8 @@ use dimo_core::{
     Command, FixedEnvironment, Language, ReportInfo, ReportInfoField, Sha256Hex, Timestamp,
 };
 use dimo_export::{
-    BalloonMode, Cancelled, ExportFormat, ProduceError, Recorded, RenderOptions, Sink, Snapshot,
-    Step, Stored, begin, produce,
+    BalloonMode, BeginError, Cancelled, ExportFormat, ProduceError, Recorded, RenderOptions, Sink,
+    Snapshot, Step, Stored, begin, produce,
 };
 use dimo_io::project::{ProjectFile, ProjectSession, sha256};
 use dimo_report::issue::IssueDefaults;
@@ -187,26 +187,55 @@ fn the_sink_hears_every_step_and_nothing_is_written_when_it_stops() {
     };
     let failed = produce(&begun.snapshot, options(format), None, &mut sink);
     assert!(matches!(failed, Err(ProduceError::Write("disk full"))));
+}
 
-    // The ballooned PDF needs the PDF engine; without it nothing reaches the sink.
-    let mut sink = Memory::default();
-    let drawing = begin(
+#[test]
+fn an_export_that_needs_a_missing_drawing_stores_nothing() {
+    // The fixture project holds no drawing file.
+    let (mut session, mut env) = session();
+    let refused = begin(
         &mut session,
         &mut env,
         ExportFormat::BalloonedPdf,
-        false,
+        true,
         &defaults(),
     );
-    if let Ok(drawing) = drawing {
-        let refused = produce(
-            &drawing.snapshot,
-            options(ExportFormat::BalloonedPdf),
-            None,
-            &mut sink,
-        );
-        assert!(matches!(refused, Err(ProduceError::Export(_))));
-        assert!(sink.file.is_none());
-    }
+    assert!(matches!(refused, Err(BeginError::MissingDrawing(_))));
+    assert!(
+        !session.project().is_numbering_locked(),
+        "no lock was stored"
+    );
+    assert_eq!(session.change_stamp(), 0);
+    assert_eq!(
+        Snapshot::of_session(&session, true),
+        Err(dimo_export::MissingDrawing)
+    );
+    let file = ProjectFile::new(
+        session.project().clone(),
+        Timestamp::parse("2026-10-01T08:00:00Z").unwrap(),
+    );
+    assert_eq!(
+        Snapshot::of_file(&file, true),
+        Err(dimo_export::MissingDrawing)
+    );
+
+    // With a drawing but without the PDF engine the render refuses and nothing is written.
+    let snapshot = Snapshot {
+        drawing: Some(b"%PDF-1.7 stand-in".to_vec()),
+        ..Snapshot::of_session(&session, false).unwrap()
+    };
+    let mut sink = Memory::default();
+    let refused = produce(
+        &snapshot,
+        options(ExportFormat::BalloonedPdf),
+        None,
+        &mut sink,
+    );
+    assert!(matches!(
+        refused,
+        Err(ProduceError::Export(dimo_export::ExportError::NoPdfEngine))
+    ));
+    assert!(sink.file.is_none());
 }
 
 #[test]
