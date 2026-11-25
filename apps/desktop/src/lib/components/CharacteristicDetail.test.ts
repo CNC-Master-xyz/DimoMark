@@ -500,7 +500,6 @@ describe("tolerance settings (T2.8, T3.16)", () => {
       target,
       props: {
         section: "company_tables",
-        project: stores.projectStore,
         tolerance: stores.tolerance,
       },
     });
@@ -514,7 +513,7 @@ describe("tolerance settings (T2.8, T3.16)", () => {
     document.body.append(target);
     component = mount(GeneralToleranceField, { target, props: { tolerance: stores.tolerance } });
     offer = mount(GeneralToleranceOffer, { target, props: { tolerance: stores.tolerance } });
-    void stores.tolerance.refreshTables(); // App.svelte does this for the ribbon field.
+    void stores.tolerance.refreshTables(); // The store of the app window follows the project itself.
     flushSync();
   }
 

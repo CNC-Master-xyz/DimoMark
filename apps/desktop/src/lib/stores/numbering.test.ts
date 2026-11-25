@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+import { flushSync } from "svelte";
 import { describe, expect, it } from "vitest";
 import type {
   Command,
@@ -7,8 +9,10 @@ import type {
   Patch,
   Project,
 } from "$lib/ipc/bindings";
-import { characteristic, emptyProject } from "./fixtures";
+import { emptyPatch, fakeNumberingApi, fakeProjectApi } from "$lib/test/fakes";
+import { characteristic, emptyProject, loaded } from "./fixtures";
 import { NumberingStore, type NumberingApi, type NumberingProject } from "./numbering.svelte";
+import { ProjectStore } from "./project.svelte";
 
 type Answer = { status: "ok"; data: NumberingPreview } | { status: "error"; error: CommandError };
 
@@ -26,6 +30,7 @@ function fakeRust(project: Project | null = projectOf(3)) {
   const state: NumberingProject & { project: Project | null } = {
     project,
     revision: 0,
+    session: 1,
     execute: (command: Command): Promise<Patch | undefined> => {
       commands.push(command);
       return Promise.resolve({ changes: [] });
@@ -191,5 +196,52 @@ describe("numbering store (T2.7, FR-BAL-04, FR-BAL-05)", () => {
         },
       },
     ]);
+  });
+});
+
+describe("the numbering store follows the project (MF D.8)", () => {
+  async function settled(): Promise<void> {
+    flushSync();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flushSync();
+  }
+
+  it("asks for the preview again on every change, strategy and switch, and only then", async () => {
+    const rust = fakeProjectApi();
+    const project = new ProjectStore(rust.api);
+    project.load(loaded(1, emptyProject()), true);
+    const numbering = fakeNumberingApi();
+    const store = new NumberingStore(numbering.api, project);
+    store.follow();
+    await settled();
+    expect(numbering.asked).toEqual([]); // The preview is off.
+
+    store.setPreviewing(true);
+    await settled();
+    expect(numbering.asked).toEqual(["sheet_zone"]);
+
+    store.pick("kind");
+    await settled();
+    expect(numbering.asked).toEqual(["sheet_zone", "kind"]);
+
+    // A change of the project (also undo and redo) asks again.
+    project.applyPatched({
+      ...emptyPatch(1, 1),
+      patch: { changes: [{ type: "order_changed", before: [], after: [] }] },
+    });
+    await settled();
+    expect(numbering.asked).toEqual(["sheet_zone", "kind", "kind"]);
+    expect(store.preview?.strategy).toBe("kind");
+
+    // Off: the preview goes away and nothing is asked.
+    store.setPreviewing(false);
+    await settled();
+    expect(store.preview).toBeNull();
+    expect(numbering.asked.length).toBe(3);
+
+    store.stopFollowing();
+    store.setPreviewing(true);
+    await settled();
+    expect(numbering.asked.length).toBe(3);
   });
 });

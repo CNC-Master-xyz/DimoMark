@@ -91,6 +91,18 @@ question to Rust that belongs to an edit (the check before a deletion) is shown 
 `projectStore.report(error)`. Wrap command calls that are not edits in `callCommand`
 (`lib/ipc/result.ts`), which gives thrown errors the shape of a refusal.
 
+A value asked from Rust that depends on the project follows it itself (MF D.8): build it with
+`Followed` (`lib/stores/follow.svelte.ts`) from a reactive `key` (what makes the answer stale,
+`null` for nothing to ask), a `load` and a `deliver`. It asks again when the key changes and
+drops overtaken answers; no component calls a refresh after a project change, and nobody
+writes a sequence counter by hand. Stores of the app window call `follow()` where they are
+created (tolerance tables, numbering preview); panels call `new Followed({...}).follow()` in
+their setup (explanation, history and leg unit of the detail panel). Read a nested value
+through a `$derived` when only its change should count: `projectStore.project` is replaced by
+every patch. A store test that needs following starts with `// @vitest-environment happy-dom`,
+because effects are compiled away in the Node environment. The measurement state and the report
+preview are still asked for by the views that show them, with their own counters.
+
 New, open and window close ask about unsaved changes through `unsavedPrompt`
 (`UnsavedChangesDialog.svelte`); Rust refuses to drop changes unless the call says `discard`.
 

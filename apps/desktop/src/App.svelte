@@ -23,33 +23,21 @@
   import { appInfo } from "$lib/stores/app-info.svelte";
   import { documentStore } from "$lib/stores/document.svelte";
   import { exportStore } from "$lib/stores/export.svelte";
-  import { numberingStore } from "$lib/stores/numbering.svelte";
   import { projectStore } from "$lib/stores/project.svelte";
   import { setupStore } from "$lib/stores/setup.svelte";
-  import { toleranceStore } from "$lib/stores/tolerance.svelte";
   import { view } from "$lib/stores/view.svelte";
   import { viewport } from "$lib/stores/viewport.svelte";
   import { onMount, untrack } from "svelte";
   import { measureUi } from "$lib/measure/measure-ui.svelte";
 
-  // An offer to update characteristics (M3 decision 22) and the row filters of the Measure tab
-  // belong to the project they were made for.
+  // The row filters of the Measure tab and the open pane tool belong to the project they were
+  // set for. The stores that mirror Rust (tolerance tables, numbering preview) follow the
+  // project themselves (MF D.8).
   $effect(() => {
     void projectStore.session;
-    toleranceStore.declineGeneralUpdate();
     measureUi.onlyMissing = false;
     measureUi.onlyFailed = false;
     view.paneTool = null;
-  });
-
-  // The numbering preview follows the project: every change (also undo and redo) and every
-  // other strategy asks Rust again. It is switched on from the Home tab (T3.18).
-  $effect(() => {
-    void projectStore.revision;
-    void projectStore.session;
-    void numberingStore.strategy;
-    void numberingStore.previewing;
-    untrack(() => void numberingStore.refresh());
   });
 
   // A project opened or created from the File page shows its drawing, so work can start
@@ -62,14 +50,6 @@
         view.setTab("home");
       }
     });
-  });
-
-  // The tolerance table list (ribbon fields, status bar) follows the project: an import, undo or
-  // another project. Only these two values are tracked, not every patch.
-  $effect(() => {
-    void projectStore.session;
-    void projectStore.project?.settings.tolerance;
-    untrack(() => void toleranceStore.refreshTables());
   });
 
   onMount(() => {

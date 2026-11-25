@@ -11,8 +11,9 @@ import {
   type Patch,
   type Project,
 } from "$lib/ipc/bindings";
-import { asCommandError, projectStore } from "./project.svelte";
-import type { Result } from "$lib/ipc/result";
+import { Followed } from "./follow.svelte";
+import { projectStore } from "./project.svelte";
+import { callCommand, type Result } from "$lib/ipc/result";
 
 /** The preview command. The generated `commands` in the app, a fake in tests. */
 export interface NumberingApi {
@@ -23,6 +24,8 @@ export interface NumberingApi {
 export interface NumberingProject {
   readonly project: Project | null;
   readonly revision: number;
+  /** Session of the open project; another project raises it. */
+  readonly session: number;
   execute(command: Command): Promise<Patch | undefined>;
   executeWith(build: (project: Project) => Command | null): Promise<Patch | undefined>;
 }
@@ -65,14 +68,54 @@ export class NumberingStore {
   preview = $state.raw<NumberingPreview | null>(null);
   error = $state.raw<CommandError | null>(null);
 
-  readonly #api: NumberingApi;
   readonly #project: NumberingProject;
-  #sequence = 0;
+  /**
+   * The preview follows the project (MF D.8): every change (also undo and redo), another
+   * project, another strategy and switching the preview on or off make it stale. There is
+   * nothing to ask while the preview is off, without a project or with locked numbering.
+   */
+  readonly #previewOf: Followed<NumberingStrategy, Result<NumberingPreview>>;
 
   constructor(api: NumberingApi = commands, project: NumberingProject = projectStore) {
-    this.#api = api;
     this.#project = project;
+    this.#previewOf = new Followed({
+      key: () => {
+        void project.revision;
+        void project.session;
+        const strategy = this.strategy;
+        return !this.previewing || project.project === null || this.locked ? null : strategy;
+      },
+      load: (strategy) => callCommand(() => api.previewNumbering(strategy)),
+      deliver: (result) => {
+        if (result === null) {
+          this.preview = null;
+        } else if (result.status === "ok") {
+          this.preview = result.data;
+          this.error = null;
+        } else {
+          this.preview = null;
+          this.error = result.error;
+        }
+      },
+    });
   }
+
+  /**
+   * Keeps the preview in step with the project for as long as the app runs, until
+   * {@link stopFollowing}. The store of the app window follows from the start; a store a test
+   * builds follows only if the test asks.
+   */
+  follow(): void {
+    this.#stop ??= this.#previewOf.followAlways();
+  }
+
+  /** Ends {@link follow}, for tests that set the preview by hand. */
+  stopFollowing(): void {
+    this.#stop?.();
+    this.#stop = null;
+  }
+
+  #stop: (() => void) | null = null;
 
   /** The numbering settings of the open project. */
   get settings(): NumberingSettings | null {
@@ -114,30 +157,8 @@ export class NumberingStore {
    * Asks Rust for the preview of the shown strategy. Answers of older requests are dropped, so
    * the ghosts always match the latest project state and strategy.
    */
-  async refresh(): Promise<void> {
-    const sequence = ++this.#sequence;
-    if (!this.previewing || this.#project.project === null || this.locked) {
-      this.preview = null;
-      return;
-    }
-    try {
-      const result = await this.#api.previewNumbering(this.strategy);
-      if (sequence !== this.#sequence) {
-        return;
-      }
-      if (result.status === "ok") {
-        this.preview = result.data;
-        this.error = null;
-      } else {
-        this.preview = null;
-        this.error = asCommandError(result.error);
-      }
-    } catch (e) {
-      if (sequence === this.#sequence) {
-        this.preview = null;
-        this.error = asCommandError(e);
-      }
-    }
+  refresh(): Promise<void> {
+    return this.#previewOf.refresh();
   }
 
   /** Reorders and renumbers by the shown strategy as one undo step; ends the preview. */
@@ -168,5 +189,6 @@ export class NumberingStore {
   }
 }
 
-/** The numbering panel of the app window. */
+/** The numbering panel of the app window. It follows the project from the start (MF D.8). */
 export const numberingStore = new NumberingStore();
+numberingStore.follow();

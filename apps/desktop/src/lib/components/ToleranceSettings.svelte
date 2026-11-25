@@ -13,7 +13,6 @@
   import { m, tableImportText } from "$lib/i18n";
   import ErrorDetails from "./ErrorDetails.svelte";
   import type { DecimalPlaceRule, TableClass, ToleranceTableInfo } from "$lib/ipc/bindings";
-  import { projectStore as appProject, type ProjectStore } from "$lib/stores/project.svelte";
   import {
     toleranceStore as appTolerance,
     type ToleranceStore,
@@ -21,22 +20,15 @@
 
   interface Props {
     section: "decimal_rules" | "company_tables";
-    project?: ProjectStore;
     tolerance?: ToleranceStore;
   }
 
-  let { section, project = appProject, tolerance = appTolerance }: Props = $props();
+  // The table list is the store's: it follows the project itself (MF D.8).
+  let { section, tolerance = appTolerance }: Props = $props();
 
   const settings = $derived(tolerance.settings);
   /** Select value for "no table". */
   const NONE = "";
-
-  // The table list follows the project: an import, undo or another project.
-  $effect(() => {
-    void project.session;
-    void project.project?.settings.tolerance;
-    void tolerance.refreshTables();
-  });
 
   function tableLabel(t: ToleranceTableInfo): string {
     return `${t.title} (${t.table.id} v${String(t.table.version)})`;

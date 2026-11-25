@@ -31,6 +31,8 @@ import {
   type ToleranceSettings,
   type ToleranceTableInfo,
 } from "$lib/ipc/bindings";
+import { untrack } from "svelte";
+import { Followed } from "./follow.svelte";
 import { projectStore } from "./project.svelte";
 import { callCommand, type Result } from "$lib/ipc/result";
 
@@ -50,6 +52,8 @@ export interface ToleranceApi {
 /** What the store needs of the project: its state, the command path and patch results. */
 export interface ToleranceProject {
   readonly project: Project | null;
+  /** Session of the open project; another project raises it. */
+  readonly session: number;
   /** Revision of the open project; every applied patch raises it. */
   readonly revision: number;
   execute(command: Command): Promise<Patch | undefined>;
@@ -106,12 +110,65 @@ export class ToleranceStore {
 
   readonly #api: ToleranceApi;
   readonly #project: ToleranceProject;
-  #sequence = 0;
+  /**
+   * The table list follows the project (MF D.8): another project, or tolerance settings that
+   * changed (an import, an undo), make it stale. Not every patch does.
+   */
+  readonly #tableList: Followed<true, Result<ToleranceTableInfo[]>>;
+  /**
+   * The tolerance settings object of the project. A patch that leaves the settings alone keeps
+   * this object, so only a real change of the settings (or a project that opens or closes)
+   * reaches what follows it.
+   */
+  readonly #followedSettings = $derived(this.settings);
 
   constructor(api: ToleranceApi = commands, project: ToleranceProject = projectStore) {
     this.#api = api;
     this.#project = project;
+    this.#tableList = new Followed({
+      key: () => {
+        void project.session;
+        void this.#followedSettings;
+        return untrack(() => project.project) === null ? null : true;
+      },
+      load: () => callCommand(() => api.toleranceTables()),
+      deliver: (result) => {
+        if (result === null) {
+          this.tables = [];
+        } else if (result.status === "ok") {
+          this.tables = result.data;
+        } else {
+          this.error = result.error;
+        }
+      },
+    });
   }
+
+  /**
+   * Keeps the store in step with the project for as long as the app runs: the table list
+   * (see above), and an offer to update characteristics (M3 decision 22) is withdrawn when
+   * another project opens, until {@link stopFollowing}. The store of the app window follows
+   * from the start; a store a test builds follows only if the test asks.
+   */
+  follow(): void {
+    this.#stop ??= $effect.root(() => {
+      this.#tableList.follow();
+      $effect(() => {
+        void this.#project.session;
+        untrack(() => {
+          this.declineGeneralUpdate();
+        });
+      });
+    });
+  }
+
+  /** Ends {@link follow}. */
+  stopFollowing(): void {
+    this.#stop?.();
+    this.#stop = null;
+  }
+
+  #stop: (() => void) | null = null;
 
   /** The tolerance settings of the open project. */
   get settings(): ToleranceSettings | null {
@@ -128,22 +185,12 @@ export class ToleranceStore {
     return this.tables.filter((t) => t.usage === "custom");
   }
 
-  /** Asks Rust for the tables again; older answers are dropped. */
-  async refreshTables(): Promise<void> {
-    const sequence = ++this.#sequence;
-    if (this.#project.project === null) {
-      this.tables = [];
-      return;
-    }
-    const result = await callCommand(() => this.#api.toleranceTables());
-    if (sequence !== this.#sequence) {
-      return;
-    }
-    if (result.status === "ok") {
-      this.tables = result.data;
-    } else {
-      this.error = result.error;
-    }
+  /**
+   * Asks Rust for the tables now; older answers are dropped. A following store does this
+   * itself; this is for the moment right after an import and for tests.
+   */
+  refreshTables(): Promise<void> {
+    return this.#tableList.refresh();
   }
 
   /**
@@ -356,5 +403,6 @@ export class ToleranceStore {
   }
 }
 
-/** Tolerance state of the app window. */
+/** Tolerance state of the app window. It follows the project from the start (MF D.8). */
 export const toleranceStore = new ToleranceStore();
+toleranceStore.follow();

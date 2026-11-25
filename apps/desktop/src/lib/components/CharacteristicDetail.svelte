@@ -22,6 +22,7 @@
   import { resultTypeLabel } from "$lib/measure/labels";
   import PaneSection from "$lib/pane/PaneSection.svelte";
   import { icons } from "$lib/icons";
+  import { Followed } from "$lib/stores/follow.svelte";
   import { explainLanguage } from "$lib/stores/box-select.svelte";
   import { projectStore as appProject, type ProjectStore } from "$lib/stores/project.svelte";
   import { selection as appSelection, type SelectionStore } from "$lib/stores/selection.svelte";
@@ -65,48 +66,44 @@
     | { state: "ok"; entries: HistoryEntry[] }
     | { state: "error"; text: string }
   >({ state: "loading" });
-  let explainSeq = 0;
-  let historySeq = 0;
 
-  // A patch gives the characteristic a new object, so both follow every change, undo and redo.
-  $effect(() => {
-    const shown = c;
-    const language = explainLanguage();
-    const seq = ++explainSeq;
-    if (shown === null) {
-      return;
-    }
-    explanation = { state: "loading" };
-    void tolerance.explanation(shown.id, language).then((result) => {
-      if (seq !== explainSeq) {
-        return;
+  // A patch gives the characteristic a new object, so the explanation follows every change,
+  // undo and redo, and the language (MF D.8).
+  new Followed({
+    key: () => (c === null ? null : { id: c.id, language: explainLanguage() }),
+    load: (shown) => tolerance.explanation(shown.id, shown.language),
+    start: () => {
+      explanation = { state: "loading" };
+    },
+    deliver: (result) => {
+      if (result !== null) {
+        explanation =
+          result.status === "ok"
+            ? { state: "ok", text: result.data }
+            : { state: "error", text: commandErrorMessage(result.error) };
       }
-      explanation =
-        result.status === "ok"
-          ? { state: "ok", text: result.data }
-          : { state: "error", text: commandErrorMessage(result.error) };
-    });
-  });
+    },
+  }).follow();
 
   // The history is asked for only while its section is open.
-  $effect(() => {
-    const shown = c;
-    void project.revision;
-    const seq = ++historySeq;
-    if (shown === null || !paneFolds.isOpen(HISTORY)) {
-      return;
-    }
-    history = { state: "loading" };
-    void tolerance.history(shown.id).then((result) => {
-      if (seq !== historySeq) {
-        return;
+  new Followed({
+    key: () => {
+      void project.revision;
+      return c === null || !paneFolds.isOpen(HISTORY) ? null : c.id;
+    },
+    load: (id) => tolerance.history(id),
+    start: () => {
+      history = { state: "loading" };
+    },
+    deliver: (result) => {
+      if (result !== null) {
+        history =
+          result.status === "ok"
+            ? { state: "ok", entries: [...result.data].reverse() }
+            : { state: "error", text: commandErrorMessage(result.error) };
       }
-      history =
-        result.status === "ok"
-          ? { state: "ok", entries: [...result.data].reverse() }
-          : { state: "error", text: commandErrorMessage(result.error) };
-    });
-  });
+    },
+  }).follow();
 
   function when(timestamp: string): string {
     const date = new Date(timestamp);
@@ -177,21 +174,16 @@
    * says which sheet that is (MF F8); asked again after every change, as a balloon can move.
    */
   let sheetUnit = $state<Unit | null>(null);
-  let unitSeq = 0;
-  $effect(() => {
-    const shown = c;
-    void project.revision;
-    const seq = ++unitSeq;
-    if (shown === null) {
-      sheetUnit = null;
-      return;
-    }
-    void tolerance.legUnit(shown.id).then((result) => {
-      if (seq === unitSeq) {
-        sheetUnit = result.status === "ok" ? result.data : null;
-      }
-    });
-  });
+  new Followed({
+    key: () => {
+      void project.revision;
+      return c === null ? null : c.id;
+    },
+    load: (id) => tolerance.legUnit(id),
+    deliver: (result) => {
+      sheetUnit = result?.status === "ok" ? result.data : null;
+    },
+  }).follow();
   /** A stored leg in another unit than the sheet's, shown beside the field instead of in it. */
   const legElsewhere = $derived(
     c?.shorter_leg && c.shorter_leg.unit !== sheetUnit ? c.shorter_leg : null,

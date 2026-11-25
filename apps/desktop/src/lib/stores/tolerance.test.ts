@@ -1,9 +1,11 @@
+// @vitest-environment happy-dom
 /**
  * The tolerance store over a fake Rust (MF D.7): every edit Rust builds for it goes through
  * the edit queue of the project store, and a refusal is shown by this store, not in the window
  * wide error line.
  */
 
+import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { CommandError, ProjectPatched } from "$lib/ipc/bindings";
 import type { Result } from "$lib/ipc/result";
@@ -115,5 +117,84 @@ describe("tolerance store edits (MF D.7)", () => {
     // The leg was sent only after the earlier command was answered and applied.
     expect(order).toEqual(["command answered", "leg sent"]);
     expect(s.applied).toEqual([1, 2]);
+  });
+});
+
+describe("the tolerance store follows the project (MF D.8)", () => {
+  async function settled(): Promise<void> {
+    flushSync();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flushSync();
+  }
+
+  it("asks for the tables per project and per change of the tolerance settings only", async () => {
+    let asked = 0;
+    const rust = fakeProjectApi();
+    const project = new ProjectStore(rust.api);
+    const tolerance = new ToleranceStore(
+      fakeToleranceApi({
+        toleranceTables: () => {
+          asked += 1;
+          return ok([]);
+        },
+      }),
+      project,
+    );
+    tolerance.follow();
+    tolerance.follow(); // Asking twice follows once.
+    await settled();
+    expect(asked).toBe(0); // No project: nothing to ask.
+
+    project.load(loaded(1, emptyProject()), true);
+    await settled();
+    expect(asked).toBe(1);
+
+    // A patch that leaves the tolerance settings alone does not ask again.
+    project.applyPatched({
+      ...emptyPatch(1, 1),
+      patch: { changes: [{ type: "order_changed", before: [], after: [] }] },
+    });
+    await settled();
+    expect(project.revision).toBe(1);
+    expect(asked).toBe(1);
+
+    // New settings (an import, an undo) do, and so does another project.
+    const before = emptyProject().settings;
+    const after = { ...before, tolerance: { ...before.tolerance, mm_places: 4 } };
+    project.applyPatched({
+      ...emptyPatch(1, 2),
+      patch: { changes: [{ type: "settings_changed", before, after }] },
+    });
+    await settled();
+    expect(asked).toBe(2);
+    project.load(loaded(2, emptyProject()), true);
+    await settled();
+    expect(asked).toBe(3);
+
+    tolerance.stopFollowing();
+    project.load(loaded(3, emptyProject()), true);
+    await settled();
+    expect(asked).toBe(3);
+  });
+
+  it("withdraws an open offer when another project opens", async () => {
+    const rust = fakeProjectApi();
+    const project = new ProjectStore(rust.api);
+    project.load(loaded(1, emptyProject()), true);
+    const tolerance = new ToleranceStore(
+      fakeToleranceApi({
+        updateToleranceSettings: () =>
+          ok({ patched: emptyPatch(1, 0), general_offer: { count: 2, removing: false } }),
+      }),
+      project,
+    );
+    tolerance.follow();
+    await settled();
+    await tolerance.setSettings([{ field: "general", value: null }]);
+    expect(tolerance.generalOffer).toMatchObject({ count: 2, removing: false });
+    project.load(loaded(2, emptyProject()), true);
+    await settled();
+    expect(tolerance.generalOffer).toBeNull();
+    tolerance.stopFollowing();
   });
 });

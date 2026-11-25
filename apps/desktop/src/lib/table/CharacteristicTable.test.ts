@@ -417,6 +417,11 @@ describe("rule column (T2.8)", () => {
 });
 
 describe("ghost numbers (T2.7, FR-BAL-05)", () => {
+  // The preview is set by hand here; the store of the app window would otherwise replace it
+  // with what Rust says for its project (none in this test).
+  beforeEach(() => {
+    numberingStore.stopFollowing();
+  });
   afterEach(() => {
     numberingStore.setPreviewing(false);
   });
