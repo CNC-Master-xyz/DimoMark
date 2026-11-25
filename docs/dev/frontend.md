@@ -76,6 +76,21 @@ you what was created, for example the ID of a new characteristic to select. Seve
 must be one undo step go into one `batch` command. Selection, hover and tool state are view state
 and belong in their own stores, keyed by ID.
 
+Every edit takes one path through the project store (MF D.7), also an edit whose command Rust
+builds (image editor, tolerance commands, typed text): `editWith(send, patchedOf)` runs it in
+turn with the other edits and applies its patch. No other module applies a patch or writes
+`projectStore.error`. A refusal is part of the result, and the caller picks who shows it:
+
+| The store shows it (window wide error line) | The caller shows it where the input was made |
+|---|---|
+| `execute(command)`, `executeWith(build)` | `attempt(command)` |
+| `editWith(send, patchedOf)` | `attemptWith(send, patchedOf)` |
+
+The left column returns the value or `undefined`, the right column a `Result`. A refused
+question to Rust that belongs to an edit (the check before a deletion) is shown with
+`projectStore.report(error)`. Wrap command calls that are not edits in `callCommand`
+(`lib/ipc/result.ts`), which gives thrown errors the shape of a refusal.
+
 New, open and window close ask about unsaved changes through `unsavedPrompt`
 (`UnsavedChangesDialog.svelte`); Rust refuses to drop changes unless the call says `discard`.
 

@@ -203,7 +203,7 @@ of recognition as a named choice; D.9 reports JSON, read with node.
 | D.4 | One export run (begin, produce, record) in `dimo-export` for the job, save copy, print and CLI | done |
 | D.5 | The tolerance engine of a project is built in one place; table import rules in the crates | done |
 | D.6 | Rust does the read and the write in one step for sheet rotation (`rotate_by`), typed callout text and the general tolerance offer. Accepting a proposal card stays as it is (decisions.md) | done |
-| D.7 | One edit path through the project store; a refusal is part of the result | open |
+| D.7 | One edit path through the project store; a refusal is part of the result | done |
 | D.8 | Read models that follow the project themselves | open |
 | D.9 | Structured smoke report | open |
 

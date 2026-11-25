@@ -89,7 +89,7 @@ export class DevToolsStore {
     try {
       const result = await commands.devStartup();
       if (result.status === "error") {
-        projects.error = result.error;
+        projects.report(result.error);
         return;
       }
       startup = result.data;

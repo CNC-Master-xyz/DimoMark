@@ -415,3 +415,73 @@ describe("project store (T1.5)", () => {
     expect(store.error).toBeNull();
   });
 });
+
+describe("one edit path, refusals in the result (MF D.7)", () => {
+  it("attempt returns the refusal and leaves the window wide error alone", async () => {
+    const { store } = await connected();
+    // Nothing scripted: the fake refuses.
+    const refused = await store.attempt(ADD);
+    expect(refused).toEqual({
+      status: "error",
+      error: { kind: "rejected", reason: "internal", message: "nothing scripted" },
+    });
+    expect(store.error).toBeNull();
+
+    // An error that is already shown stays until an edit succeeds.
+    await store.execute(ADD);
+    expect(store.error).not.toBeNull();
+    const shown = store.error;
+    expect((await store.attempt(ADD)).status).toBe("error");
+    expect(store.error).toBe(shown);
+  });
+
+  it("attempt applies the patch and clears an old error like every edit", async () => {
+    const { rust, store } = await connected();
+    await store.execute(ADD);
+    expect(store.error).not.toBeNull();
+    rust.script = [{ changes: addChanges("c1", 1, 0), canUndo: true, canRedo: false }];
+    const result = await store.attempt(ADD);
+    expect(result.status).toBe("ok");
+    expect(store.characteristics.map((c) => c.id)).toEqual(["c1"]);
+    expect(store.error).toBeNull();
+  });
+
+  it("runs attempts and edits built by Rust in turn with the other edits", async () => {
+    const { rust, store } = await connected();
+    rust.script = [
+      { changes: addChanges("c1", 1, 0), canUndo: true, canRedo: false },
+      { changes: undoAddChanges("c1", 1, 0), canUndo: false, canRedo: true },
+    ];
+    const seen: number[] = [];
+    const first = store.execute(ADD);
+    const built = store.attemptWith(
+      () => {
+        // Its turn comes after the command sent before it is applied.
+        seen.push(store.characteristics.length);
+        return Promise.resolve({ status: "ok" as const, data: "answer" });
+      },
+      () => null,
+    );
+    const last = store.attempt({ type: "unlock_numbering" });
+    await Promise.all([first, built, last]);
+    expect(await built).toEqual({ status: "ok", data: "answer" });
+    expect(seen).toEqual([1]);
+    expect(rust.calls).toEqual(["execute", "unlock_numbering"]);
+    expect(store.revision).toBe(2);
+  });
+
+  it("gives a thrown error the shape of a refusal", async () => {
+    const { store } = await connected();
+    const result = await store.attemptWith(
+      () => Promise.reject(new Error("channel closed")),
+      () => null,
+    );
+    expect(result).toEqual({
+      status: "error",
+      error: { kind: "internal", reason: "bug", message: "Error: channel closed" },
+    });
+    expect(store.error).toBeNull();
+    store.report({ kind: "no_project" });
+    expect(store.error).toEqual({ kind: "no_project" });
+  });
+});

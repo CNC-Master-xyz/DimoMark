@@ -52,18 +52,12 @@
       event.currentTarget,
       () => project.project?.samples.find((s) => s.id === current.id)?.[field],
       async (value) => {
-        const patch = await project.execute({
+        const result = await project.attempt({
           type: "update_sample",
           sample: current.id,
           values: [{ field, value }],
         });
-        if (patch === undefined) {
-          const error = project.error;
-          project.dismissError();
-          notice = error === null ? null : refusalDetail(error);
-        } else {
-          notice = null;
-        }
+        notice = result.status === "ok" ? null : refusalDetail(result.error);
       },
     );
   }

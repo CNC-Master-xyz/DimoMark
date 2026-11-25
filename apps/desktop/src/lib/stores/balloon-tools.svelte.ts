@@ -17,8 +17,7 @@ import type {
   SheetId,
 } from "$lib/ipc/bindings";
 import { commands } from "$lib/ipc/bindings";
-import type { Result } from "$lib/ipc/result";
-import { asCommandError } from "$lib/errors";
+import { callCommand, type Result } from "$lib/ipc/result";
 import { frozenSet } from "$lib/sets";
 import { UNITS_PER_MM, groupMoves, type Placement } from "$lib/viewport/balloons";
 import { screenToSheet, type Rect, type ViewTransform } from "$lib/viewport/view-math";
@@ -378,18 +377,12 @@ export class BalloonToolsStore {
     if (ids.length === 0) {
       return;
     }
-    let check: DeleteCheck;
-    try {
-      const result = await this.#deletion.deleteCheck(ids);
-      if (result.status === "error") {
-        this.#project.error = result.error;
-        return;
-      }
-      check = result.data;
-    } catch (e) {
-      this.#project.error = asCommandError(e);
+    const result = await callCommand(() => this.#deletion.deleteCheck(ids));
+    if (result.status === "error") {
+      this.#project.report(result.error);
       return;
     }
+    const check = result.data;
     if (check.needs_confirmation) {
       this.pendingDelete = { ids, results: check.results };
       return;

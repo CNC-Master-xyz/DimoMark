@@ -278,13 +278,8 @@
    * (so the window wide error line does not repeat it).
    */
   async function send(command: Command): Promise<CommandError | null> {
-    const patch = await project.execute(command);
-    if (patch !== undefined) {
-      return null;
-    }
-    const error = project.error;
-    project.dismissError();
-    return error ?? { kind: "internal", reason: "bug", message: "" };
+    const result = await project.attempt(command);
+    return result.status === "ok" ? null : result.error;
   }
 
   /** Why a value for one cell was refused, naming the cell. */

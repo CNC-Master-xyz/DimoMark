@@ -20,7 +20,7 @@ import { asCommandError } from "$lib/errors";
 import { documentStore } from "./document.svelte";
 import { PatchMismatch, applyChanges, balloonsBySheet, characteristicsById } from "./patch";
 import { unsavedPrompt } from "./prompt.svelte";
-import type { Result } from "$lib/ipc/result";
+import { callCommand, type Result } from "$lib/ipc/result";
 
 /** The project commands the store calls. The generated `commands` in the app, fakes in tests. */
 export interface ProjectCommands {
@@ -271,18 +271,13 @@ export class ProjectStore {
   }
 
   async #call<T>(action: () => Promise<Result<T>>): Promise<T | undefined> {
-    try {
-      const result = await action();
-      if (result.status === "error") {
-        this.error = asCommandError(result.error);
-        return undefined;
-      }
-      this.error = null;
-      return result.data;
-    } catch (e) {
-      this.error = asCommandError(e);
+    const result = await callCommand(action);
+    if (result.status === "error") {
+      this.error = result.error;
       return undefined;
     }
+    this.error = null;
+    return result.data;
   }
 
   async #busy<T>(work: () => Promise<T>): Promise<T | undefined> {
@@ -396,23 +391,44 @@ export class ProjectStore {
   }
 
   /**
-   * Runs document commands one after another in call order, so fast input (typing, undo then
-   * redo) reaches Rust in the order the user gave it. Each result is applied like the matching
-   * `project-patched` event; whichever comes first wins, the other is ignored by revision.
+   * The one path every edit of the project takes (MF D.7): edits run one after another in call
+   * order, so fast input (typing, undo then redo) reaches Rust in the order the user gave it.
+   * The patch of each answer (`patchedOf`) is applied like the matching `project-patched`
+   * event; whichever comes first wins, the other is ignored by revision.
+   *
+   * A refusal is part of the result. Who shows it is the caller's choice: by default the
+   * store does (`error`, the window wide line); with `quiet` the store's `error` is left as
+   * it is and the caller shows the refusal where the input was made. A successful edit clears
+   * `error` either way.
    */
-  #edit(send: () => Promise<Result<ProjectPatched>>): Promise<Patch | undefined> {
+  #run<T>(
+    send: () => Promise<Result<T>>,
+    patchedOf: (answer: T) => ProjectPatched | null,
+    quiet: boolean,
+  ): Promise<Result<T>> {
     const run = this.#edits.then(async () => {
-      const patched = await this.#call(send);
-      if (patched === undefined) {
-        return undefined;
+      const result = await callCommand(send);
+      if (result.status === "error") {
+        if (!quiet) {
+          this.error = result.error;
+        }
+        return result;
       }
-      if (patched.patch.changes.length > 0) {
+      this.error = null;
+      const patched = patchedOf(result.data);
+      if (patched !== null && patched.patch.changes.length > 0) {
         this.applyPatched(patched);
       }
-      return patched.patch;
+      return result;
     });
     this.#edits = run.catch(() => undefined);
     return run;
+  }
+
+  /** {@link #run} for a document command, the store showing a refusal. */
+  async #edit(send: () => Promise<Result<ProjectPatched>>): Promise<Patch | undefined> {
+    const result = await this.#run(send, (patched) => patched, false);
+    return result.status === "ok" ? result.data.patch : undefined;
   }
 
   #edits: Promise<unknown> = Promise.resolve();
@@ -424,6 +440,20 @@ export class ProjectStore {
    */
   execute(command: Command): Promise<Patch | undefined> {
     return this.#edit(() => this.#api.execute(command));
+  }
+
+  /**
+   * {@link execute} for input that shows a refusal itself, next to where it was typed (a
+   * table cell, a grid cell, a field): the refusal comes back in the result and the store's
+   * `error` is not set, so the window wide error line does not repeat it.
+   */
+  async attempt(command: Command): Promise<Result<Patch>> {
+    const result = await this.#run(
+      () => this.#api.execute(command),
+      (patched) => patched,
+      true,
+    );
+    return result.status === "ok" ? { status: "ok", data: result.data.patch } : result;
   }
 
   /**
@@ -449,20 +479,26 @@ export class ProjectStore {
    * Runs an edit whose command Rust builds itself, for example the apply of the image editor
    * (R.20), in turn with the other edits. `patchedOf` picks the patch out of the answer, or
    * `null` when the answer changed nothing. Refused calls set `error` and return `undefined`.
+   * Stores never apply such a patch themselves: outside this queue it could overtake an edit
+   * that was sent earlier.
    */
-  editWith<T>(
+  async editWith<T>(
     send: () => Promise<Result<T>>,
     patchedOf: (answer: T) => ProjectPatched | null,
   ): Promise<T | undefined> {
-    let answer: T | undefined;
-    return this.#edit(async () => {
-      const result = await send();
-      if (result.status === "error") {
-        return result;
-      }
-      answer = result.data;
-      return { status: "ok", data: patchedOf(result.data) ?? this.#unchanged() };
-    }).then(() => answer);
+    const result = await this.#run(send, patchedOf, false);
+    return result.status === "ok" ? result.data : undefined;
+  }
+
+  /**
+   * {@link editWith} for a store that shows a refusal itself (the tolerance store with its
+   * own status lines): the refusal comes back in the result, the store's `error` is not set.
+   */
+  attemptWith<T>(
+    send: () => Promise<Result<T>>,
+    patchedOf: (answer: T) => ProjectPatched | null,
+  ): Promise<Result<T>> {
+    return this.#run(send, patchedOf, true);
   }
 
   /** Undoes the last command, if there is one when its turn comes. */
@@ -502,6 +538,14 @@ export class ProjectStore {
 
   dismissError(): void {
     this.error = null;
+  }
+
+  /**
+   * Shows `error` in the window wide error line: for a refused question to Rust that belongs
+   * to an edit (the check before a deletion). Edits report through their own result.
+   */
+  report(error: CommandError): void {
+    this.error = error;
   }
 }
 

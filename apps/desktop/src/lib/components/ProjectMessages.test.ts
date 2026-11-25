@@ -57,6 +57,8 @@ describe("project messages", () => {
     flushSync();
 
     target.querySelector<HTMLButtonElement>('li button[title="/work/future.dimo"]')?.click();
+    // The refusal passes the recent store and the project store: let all of it settle.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     await tick();
     await Promise.resolve();
     await Promise.resolve();

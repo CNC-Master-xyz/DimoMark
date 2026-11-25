@@ -31,8 +31,8 @@ import {
   type ToleranceSettings,
   type ToleranceTableInfo,
 } from "$lib/ipc/bindings";
-import { asCommandError, projectStore } from "./project.svelte";
-import type { Result } from "$lib/ipc/result";
+import { projectStore } from "./project.svelte";
+import { callCommand, type Result } from "$lib/ipc/result";
 
 /** The tolerance commands. The generated `commands` in the app, fakes in tests. */
 export interface ToleranceApi {
@@ -58,7 +58,11 @@ export interface ToleranceProject {
     send: () => Promise<Result<T>>,
     patchedOf: (answer: T) => ProjectPatched | null,
   ): Promise<T | undefined>;
-  applyPatched(event: ProjectPatched): void;
+  /** The same, the refusal coming back in the result for this store to show. */
+  attemptWith<T>(
+    send: () => Promise<Result<T>>,
+    patchedOf: (answer: T) => ProjectPatched | null,
+  ): Promise<Result<T>>;
 }
 
 /** A refused table file: the reason, the line if known, and Rust's diagnostic message. */
@@ -66,17 +70,6 @@ export interface ImportRefusal {
   reason: TableImportReason;
   line: number | null;
   message: string;
-}
-
-async function call<T>(action: () => Promise<Result<T>>): Promise<Result<T>> {
-  try {
-    const result = await action();
-    return result.status === "ok"
-      ? result
-      : { status: "error", error: asCommandError(result.error) };
-  } catch (e) {
-    return { status: "error", error: asCommandError(e) };
-  }
 }
 
 export class ToleranceStore {
@@ -142,7 +135,7 @@ export class ToleranceStore {
       this.tables = [];
       return;
     }
-    const result = await call(() => this.#api.toleranceTables());
+    const result = await callCommand(() => this.#api.toleranceTables());
     if (sequence !== this.#sequence) {
       return;
     }
@@ -224,7 +217,10 @@ export class ToleranceStore {
     }
     this.busy = true;
     try {
-      const result = await call(() => this.#api.applyGeneralTolerance());
+      const result = await this.#project.attemptWith(
+        () => this.#api.applyGeneralTolerance(),
+        (answer) => answer.patched,
+      );
       if (result.status === "error") {
         this.error = result.error;
         return null;
@@ -232,7 +228,6 @@ export class ToleranceStore {
       this.error = null;
       this.#offer = null;
       this.generalUpdated = result.data.reinterpreted;
-      this.#project.applyPatched(result.data.patched);
       return result.data;
     } finally {
       this.busy = false;
@@ -246,7 +241,10 @@ export class ToleranceStore {
     }
     this.busy = true;
     try {
-      const result = await call(() => this.#api.importToleranceTable());
+      const result = await this.#project.attemptWith(
+        () => this.#api.importToleranceTable(),
+        (outcome) => (outcome.result === "imported" ? outcome.patched : null),
+      );
       if (result.status === "error") {
         this.error = result.error;
         return;
@@ -274,7 +272,6 @@ export class ToleranceStore {
           this.importRefusal = null;
           this.imported = `${outcome.table.id} v${String(outcome.table.version)}`;
           this.importUnchanged = false;
-          this.#project.applyPatched(outcome.patched);
           await this.refreshTables();
           break;
       }
@@ -291,13 +288,15 @@ export class ToleranceStore {
     }
     this.busy = true;
     try {
-      const result = await call(() => this.#api.reinterpretCharacteristics(list));
+      const result = await this.#project.attemptWith(
+        () => this.#api.reinterpretCharacteristics(list),
+        (answer) => answer.patched,
+      );
       if (result.status === "error") {
         this.error = result.error;
         return null;
       }
       this.error = null;
-      this.#project.applyPatched(result.data.patched);
       this.lastReinterpretation = result.data;
       return result.data;
     } finally {
@@ -312,7 +311,10 @@ export class ToleranceStore {
    */
   async setShorterLeg(id: CharId, text: string): Promise<boolean> {
     const leg = text.trim() === "" ? null : text;
-    const result = await call(() => this.#api.setShorterLeg(id, leg));
+    const result = await this.#project.attemptWith(
+      () => this.#api.setShorterLeg(id, leg),
+      (answer) => answer.patched,
+    );
     if (result.status === "error") {
       this.legError = { id, error: result.error };
       this.legOutcome = null;
@@ -320,18 +322,17 @@ export class ToleranceStore {
     }
     this.legError = null;
     this.legOutcome = { id, outcome: result.data.outcome };
-    this.#project.applyPatched(result.data.patched);
     return true;
   }
 
   /** The explanation of a characteristic's limits in `language`, `null` without a rule. */
   async explanation(id: CharId, language: Language): Promise<Result<string | null>> {
-    return call(() => this.#api.explainCharacteristic(id, language));
+    return callCommand(() => this.#api.explainCharacteristic(id, language));
   }
 
   /** The change history of a characteristic, oldest first (FR-CHR-10). */
   async history(id: CharId): Promise<Result<HistoryEntry[]>> {
-    return call(() => this.#api.characteristicHistory(id));
+    return callCommand(() => this.#api.characteristicHistory(id));
   }
 
   /**
@@ -339,7 +340,7 @@ export class ToleranceStore {
    * sheet (T2.9a, D-20). Which sheet that is, is Rust's rule (MF F8).
    */
   async legUnit(id: CharId): Promise<Result<Unit>> {
-    return call(() => this.#api.shorterLegUnit(id));
+    return callCommand(() => this.#api.shorterLegUnit(id));
   }
 
   dismiss(): void {

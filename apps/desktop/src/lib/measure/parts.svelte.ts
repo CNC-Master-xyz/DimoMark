@@ -6,7 +6,7 @@
  */
 
 import { m } from "$lib/i18n";
-import type { Command, CommandError, Sample, SampleId } from "$lib/ipc/bindings";
+import type { Command, Sample, SampleId } from "$lib/ipc/bindings";
 import { projectStore, type ProjectStore } from "$lib/stores/project.svelte";
 import { refusalDetail } from "$lib/table/refusal";
 import { measureUi } from "./measure-ui.svelte";
@@ -51,15 +51,9 @@ export class PartsStore {
   }
 
   async #send(command: Command): Promise<boolean> {
-    const patch = await this.#project.execute(command);
-    if (patch !== undefined) {
-      this.notice = null;
-      return true;
-    }
-    const error: CommandError | null = this.#project.error;
-    this.#project.dismissError();
-    this.notice = error === null ? null : refusalDetail(error);
-    return false;
+    const result = await this.#project.attempt(command);
+    this.notice = result.status === "ok" ? null : refusalDetail(result.error);
+    return result.status === "ok";
   }
 
   async add(): Promise<void> {
