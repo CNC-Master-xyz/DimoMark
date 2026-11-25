@@ -116,22 +116,21 @@ impl ProjectSession {
         owner: &LockOwner,
     ) -> Result<(Self, OpenReport), ProjectError> {
         let lock = ProjectLock::acquire(base, owner)?;
-        Self::open_autosaved_locked(base, lock)
-    }
-
-    /// [`ProjectSession::open_autosaved`] for a base file the caller already locked.
-    pub(crate) fn open_autosaved_locked(
-        base: &Path,
-        lock: ProjectLock,
-    ) -> Result<(Self, OpenReport), ProjectError> {
-        let (mut session, report) = Self::load(base)?;
-        session.location = None;
-        session.autosave = Some(base.to_owned());
+        let (mut session, report) = Self::load_autosaved(base)?;
         session.lock = Some(lock);
         Ok((session, report))
     }
 
-    /// Hands the session the lock of its autosave base file, taken before the file was written.
+    /// [`ProjectSession::open_autosaved`] without the lock: the caller holds it and hands it
+    /// over with [`ProjectSession::hold`].
+    pub(crate) fn load_autosaved(base: &Path) -> Result<(Self, OpenReport), ProjectError> {
+        let (mut session, report) = Self::load(base)?;
+        session.location = None;
+        session.autosave = Some(base.to_owned());
+        Ok((session, report))
+    }
+
+    /// Hands the session the lock of its autosave base file, taken by the caller.
     pub(crate) fn hold(&mut self, lock: ProjectLock) {
         self.lock = Some(lock);
     }
@@ -424,7 +423,10 @@ impl ProjectSession {
         layout: Layout,
         owner: &LockOwner,
     ) -> Result<(), ProjectError> {
-        let same = self.location.as_ref().is_some_and(|(open, _)| open == path);
+        let same = self
+            .location
+            .as_ref()
+            .is_some_and(|(open, _)| same_file(open, path));
         let lock = if same && self.lock.is_some() {
             None
         } else {
@@ -477,6 +479,14 @@ impl ProjectSession {
             }
         }
         Ok(())
+    }
+}
+
+/// True if both paths name the same existing file or folder, however they are spelled.
+fn same_file(a: &Path, b: &Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
     }
 }
 

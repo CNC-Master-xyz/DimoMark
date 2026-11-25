@@ -497,3 +497,42 @@ fn the_session_holds_the_project_lock() {
     drop(session);
     assert!(!lock_path(&copy).exists());
 }
+
+// MF D.1, NFR-REL-01, D-28: a journal that cannot be written does not undo the change. The
+// session keeps the error, the entries stay pending, and the next `autosave` writes them all.
+#[test]
+fn a_failed_journal_write_keeps_the_change_and_is_retried() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, mut env) = saved_project(dir.path(), Layout::Zip);
+    let (mut session, _) = ProjectSession::open(&path, &common::owner()).unwrap();
+
+    // A folder that is not empty where the journal file goes.
+    let blocked = journal_path(&path);
+    fs::create_dir(&blocked).unwrap();
+    fs::write(blocked.join("blocker"), b"x").unwrap();
+
+    common::at(&mut env, "2026-03-02T09:30:00Z");
+    rename(&mut session, &mut env, "one");
+    assert!(session.journal_error().is_some(), "execute reports it");
+    assert_eq!(session.project().info.part_name, "one", "the change stays");
+    rename(&mut session, &mut env, "two");
+    session.undo(&mut env).unwrap();
+    assert!(session.journal_error().is_some(), "undo reports it");
+    assert_eq!(session.change_stamp(), 3);
+    assert!(session.audit().is_empty(), "nothing moved to the audit log");
+    // Pending in the document, not yet flushed: still the time of the last change.
+    assert_eq!(session.modified().as_str(), "2026-03-02T09:30:00Z");
+    session.autosave();
+    assert!(session.journal_error().is_some(), "still blocked");
+
+    fs::remove_dir_all(&blocked).unwrap();
+    session.autosave();
+    assert!(session.journal_error().is_none(), "the retry worked");
+    assert_eq!(session.audit().len(), 3);
+    let expected = session.project().clone();
+    drop(session); // crash
+
+    let (session, report) = ProjectSession::open(&path, &common::owner()).unwrap();
+    assert_eq!(report.recovered_entries, 3);
+    assert_eq!(*session.project(), expected);
+}

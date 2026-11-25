@@ -71,7 +71,8 @@ pub fn recover_unsaved(
             Err(ProjectError::InUse { .. }) => continue,
             Err(e) => return Err(e),
         };
-        let (mut session, report) = match ProjectSession::open_autosaved_locked(&base, lock) {
+        // `lock` stays held until the base file is dealt with, also when it is moved aside.
+        let (mut session, report) = match ProjectSession::load_autosaved(&base) {
             Ok(opened) => opened,
             // Perhaps readable later, for example after a permission fix.
             Err(ProjectError::Io { .. }) => continue,
@@ -85,6 +86,7 @@ pub fn recover_unsaved(
             session.discard_journal()?;
             continue;
         }
+        session.hold(lock);
         return Ok(Some(RecoveredUnsaved { session, report }));
     }
     Ok(None)

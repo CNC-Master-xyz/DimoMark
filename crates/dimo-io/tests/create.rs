@@ -382,6 +382,7 @@ fn test_drawing_1_creates_saves_and_reopens() {
     session
         .save_as(&saved, Layout::Zip, &common::owner())
         .unwrap();
+    drop(session); // releases the lock
     let (reopened, _) = ProjectSession::open(&saved, &common::owner()).unwrap();
     assert_eq!(
         reopened.drawing(&revision.sha256).unwrap(),
