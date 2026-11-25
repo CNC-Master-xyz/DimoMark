@@ -133,6 +133,14 @@ impl TableSet {
         Self::new(shipped_tables()?)
     }
 
+    /// [`TableSet::shipped`], parsed once per process and shared. The error, if any, is the
+    /// same every time: the tables are compiled in.
+    pub fn shipped_shared() -> Result<&'static Self, &'static TableError> {
+        static SHARED: std::sync::OnceLock<Result<TableSet, TableError>> =
+            std::sync::OnceLock::new();
+        SHARED.get_or_init(Self::shipped).as_ref()
+    }
+
     /// The shipped tables plus the user tables in `dir`. A user table may not reuse the id of
     /// a shipped table.
     pub fn with_user_dir(dir: &Path) -> Result<Self, TableError> {

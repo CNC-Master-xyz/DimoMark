@@ -14,8 +14,6 @@
 //! job with progress events would pay off. The proposals still carry a job ID from the job
 //! counter, so a later job based box select fits the same data.
 
-use std::sync::OnceLock;
-
 use dimo_core::characteristic::FieldValue;
 use dimo_core::derivation::ToleranceDerivation;
 use dimo_core::geometry::OrientedBox;
@@ -26,7 +24,7 @@ use dimo_detect::{
     read_callout,
 };
 use dimo_pdf::tiles::TileService;
-use dimo_tolerance::{ExplainValues, Measures, Note, TableSet, ToleranceContext};
+use dimo_tolerance::{ExplainValues, Measures, Note};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -85,41 +83,26 @@ pub struct TypedCallout {
     pub notes: Vec<InterpreterNote>,
 }
 
-/// The shipped tolerance tables, parsed once per process.
-pub(crate) fn shipped() -> Option<&'static TableSet> {
-    static SHIPPED: OnceLock<Option<TableSet>> = OnceLock::new();
-    SHIPPED
-        .get_or_init(|| match TableSet::shipped() {
-            Ok(tables) => Some(tables),
-            Err(error) => {
-                tracing::warn!("shipped tolerance tables do not load: {error}");
-                None
-            }
-        })
-        .as_ref()
-}
-
 /// The interpreter for the project of `target` (spec 08 stage 7): the tolerance engine with the
 /// project's tolerance settings, the shipped tables and the project's custom tables. If they do
 /// not load (which saving and opening prevent), the callout alone is read and a warning logged.
 pub fn interpreter(target: &RecognitionTarget) -> Box<dyn Interpreter + Send + Sync> {
-    let context = shipped().map(|tables| {
-        ToleranceContext::for_project(
-            &target.settings.tolerance,
-            tables.clone(),
-            target
-                .custom_tables
-                .iter()
-                .map(|(id, text)| (id.as_str(), text.as_str())),
-        )
-    });
-    match context {
-        Some(Ok(context)) => Box::new(ToleranceEngine::new(context.with_drawing_unit(target.unit))),
-        Some(Err(error)) => {
+    let engine = ToleranceEngine::of_project(
+        &target.settings.tolerance,
+        target
+            .custom_tables
+            .iter()
+            .map(|(id, text)| (id.as_str(), text.as_str())),
+    );
+    match engine {
+        // The drawing unit comes with each call (`BoxSelectContext`, `read_callout`).
+        Ok(engine) => Box::new(engine),
+        // Recognition's choice (MF D.5): a box or a typed callout still gives what is written
+        // on it. The tolerance commands refuse instead (`tolerance::context`).
+        Err(error) => {
             tracing::warn!("tolerance engine unavailable, reading callouts only: {error}");
             Box::new(CalloutOnly)
         }
-        None => Box::new(CalloutOnly),
     }
 }
 

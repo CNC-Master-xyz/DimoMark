@@ -316,6 +316,25 @@ impl ProjectSession {
         self.file.table(hash)
     }
 
+    /// The custom tolerance tables the settings list, as `(id, file text)`, for building the
+    /// tolerance context of the project. A listed table without its file is left out, so the
+    /// context then reports it as missing.
+    pub fn custom_tables(&self) -> Vec<(String, String)> {
+        self.project()
+            .settings
+            .tolerance
+            .custom_tables
+            .iter()
+            .filter_map(|t| {
+                let bytes = self.table(&t.sha256)?;
+                Some((
+                    t.table.id.clone(),
+                    String::from_utf8_lossy(bytes).into_owned(),
+                ))
+            })
+            .collect()
+    }
+
     /// The id of a custom table that `command` would list in the tolerance settings without
     /// its file in the project, `None` if all are present. Such a command must be refused,
     /// otherwise the project could not be saved (M2 decision 4).

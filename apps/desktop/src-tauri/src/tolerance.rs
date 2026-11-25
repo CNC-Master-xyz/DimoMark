@@ -12,7 +12,8 @@ use std::path::Path;
 use dimo_core::{CharId, Command, HistoryEntry, TableRef, Unit};
 use dimo_detect::ToleranceEngine;
 use dimo_tolerance::{
-    ContextError, ExplainValues, TableKind, ToleranceContext, import_custom_table,
+    ContextError, ExplainValues, MAX_TABLE_BYTES, ProjectContextError, TableImportError,
+    TableImportPlan, TableKind, TableSet, ToleranceContext, plan_table_import,
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -21,12 +22,9 @@ use tauri::{AppHandle, WebviewWindow};
 use crate::dialogs::{self, DevOverride, Filter};
 use crate::ipc::{CommandError, InternalReason, RejectReason, TableImportReason};
 use crate::project::{emit_patched, with_session};
-use crate::recognition::{parse_shorter_leg, shipped};
+use crate::recognition::parse_shorter_leg;
 use crate::session::{AppSession, ProjectPatched};
 use dimo_core::Language;
-
-/// Largest custom table file read, as in the project container.
-const MAX_TABLE_BYTES: u64 = 16 * 1024 * 1024;
 
 /// What a tolerance table is used for (data/tolerances README).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -136,7 +134,8 @@ fn count(items: &[CharId]) -> u32 {
     u32::try_from(items.len()).unwrap_or(u32::MAX)
 }
 
-fn tables_unavailable() -> CommandError {
+fn tables_unavailable(error: &dimo_tolerance::TableError) -> CommandError {
+    tracing::warn!("shipped tolerance tables do not load: {error}");
     CommandError::internal(
         InternalReason::ShippedTables,
         "the shipped tolerance tables cannot be loaded",
@@ -157,14 +156,15 @@ fn settings_refused(error: &ContextError) -> CommandError {
 /// The tolerance context of the open project: settings, shipped and custom tables.
 fn context(session: &AppSession) -> Result<ToleranceContext, CommandError> {
     let project = session.project().ok_or(CommandError::NoProject)?;
-    let shipped = shipped().ok_or_else(tables_unavailable)?;
     let custom = session.custom_tables()?;
-    ToleranceContext::for_project(
+    ToleranceContext::of_project(
         &project.settings.tolerance,
-        shipped.clone(),
         custom.iter().map(|(id, text)| (id.as_str(), text.as_str())),
     )
-    .map_err(|e| settings_refused(&e))
+    .map_err(|error| match error {
+        ProjectContextError::Shipped(error) => tables_unavailable(&error),
+        ProjectContextError::Settings(error) => settings_refused(&error),
+    })
 }
 
 /// The shipped tables and the custom tables of the open project (M2 decision 2).
@@ -172,7 +172,9 @@ pub fn tables(session: &AppSession) -> Result<Vec<ToleranceTableInfo>, CommandEr
     // Settings that cannot be used (never saved that way) still show the shipped tables.
     let set = match context(session) {
         Ok(context) => context.tables().clone(),
-        Err(CommandError::Rejected { .. }) => shipped().ok_or_else(tables_unavailable)?.clone(),
+        Err(CommandError::Rejected { .. }) => TableSet::shipped_shared()
+            .map_err(tables_unavailable)?
+            .clone(),
         Err(error) => return Err(error),
     };
     Ok(set
@@ -314,38 +316,39 @@ pub fn import(session: &mut AppSession, path: &Path) -> Result<TableImport, Comm
             ));
         }
     };
-    let Ok(text) = std::str::from_utf8(&bytes) else {
-        return Ok(invalid(
-            TableImportReason::NotText,
-            format!("{name}: the file is not UTF-8 text"),
-        ));
-    };
-    let shipped = shipped().ok_or_else(tables_unavailable)?;
+    // The rules are in `dimo_tolerance::plan_table_import`; the shell reads the file and
+    // carries the plan out.
     let custom = session.custom_tables()?;
-    let checked = import_custom_table(
+    let plan = plan_table_import(
         &project.settings.tolerance,
-        shipped.clone(),
         custom.iter().map(|(id, text)| (id.as_str(), text.as_str())),
         &name,
-        text,
+        &bytes,
         dimo_io::project::sha256(&bytes),
     );
-    let (settings, table) = match checked {
-        Ok(checked) => checked,
-        Err(error) => {
-            return Ok(TableImport::Invalid {
-                reason: TableImportReason::of(&error),
-                line: error.line(),
-                message: error.to_string(),
-            });
+    match plan {
+        Ok(TableImportPlan::Unchanged { table }) => Ok(TableImport::Unchanged { table }),
+        Ok(TableImportPlan::Import { table, settings }) => {
+            // The file first: settings never name a table the project does not hold.
+            session.insert_table(bytes)?;
+            let patched = session.execute(Command::SetToleranceSettings { settings })?;
+            Ok(TableImport::Imported { table, patched })
         }
-    };
-    if settings == project.settings.tolerance {
-        return Ok(TableImport::Unchanged { table });
+        Err(TableImportError::TooLarge) => Ok(invalid(
+            TableImportReason::TooLarge,
+            format!("{name}: the file is larger than 16 MiB"),
+        )),
+        Err(TableImportError::NotText) => Ok(invalid(
+            TableImportReason::NotText,
+            format!("{name}: the file is not UTF-8 text"),
+        )),
+        Err(TableImportError::Shipped(error)) => Err(tables_unavailable(&error)),
+        Err(TableImportError::Invalid(error)) => Ok(TableImport::Invalid {
+            reason: TableImportReason::of(&error),
+            line: error.line(),
+            message: error.to_string(),
+        }),
     }
-    session.insert_table(bytes)?;
-    let patched = session.execute(Command::SetToleranceSettings { settings })?;
-    Ok(TableImport::Imported { table, patched })
 }
 
 /// The tolerance tables the project settings can name: shipped tables and the custom tables of

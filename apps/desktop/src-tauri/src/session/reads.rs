@@ -4,7 +4,6 @@ use std::path::{Path, PathBuf};
 
 use dimo_core::{Project, Sha256Hex};
 use dimo_export::{ExportFormat, Recorded, Stored};
-use dimo_io::project::ProjectSession;
 
 use super::{
     AppSession, ExportSnapshot, ExportStart, IssuePending, ProjectPatched, RecognitionTarget,
@@ -108,32 +107,14 @@ impl AppSession {
             page: usize::try_from(found.index).unwrap_or(usize::MAX),
             unit: found.unit,
             settings: project.settings.clone(),
-            custom_tables: Self::custom_tables_of(&open.project),
+            custom_tables: open.project.custom_tables(),
         })
-    }
-
-    /// The custom tolerance tables the settings of `project` list, as (id, file text).
-    fn custom_tables_of(project: &ProjectSession) -> Vec<(String, String)> {
-        project
-            .project()
-            .settings
-            .tolerance
-            .custom_tables
-            .iter()
-            .filter_map(|t| {
-                let bytes = project.table(&t.sha256)?;
-                Some((
-                    t.table.id.clone(),
-                    String::from_utf8_lossy(bytes).into_owned(),
-                ))
-            })
-            .collect()
     }
 
     /// The custom tolerance tables of the open project as (id, file text) (T2.8).
     pub fn custom_tables(&self) -> Result<Vec<(String, String)>, CommandError> {
         let open = self.open.as_ref().ok_or(CommandError::NoProject)?;
-        Ok(Self::custom_tables_of(&open.project))
+        Ok(open.project.custom_tables())
     }
 
     /// Change history of one characteristic, oldest first (FR-CHR-10).

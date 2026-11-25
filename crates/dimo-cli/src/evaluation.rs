@@ -59,7 +59,7 @@ pub enum EvalError {
         /// Drawing name.
         drawing: String,
         /// The cause.
-        source: dimo_tolerance::ContextError,
+        source: dimo_tolerance::ProjectContextError,
     },
     /// PDFium could not open a drawing.
     #[error("{drawing}: {source}")]

@@ -34,7 +34,7 @@ use dimo_core::proposal::{BalloonPlacement, Proposal};
 use dimo_core::truth::{TruthCharacteristic, TruthFile};
 use dimo_core::{Environment as _, FixedEnvironment};
 use dimo_pdf::Document;
-use dimo_tolerance::{ContextError, Measures, Note, TableSet, ToleranceContext};
+use dimo_tolerance::{Measures, Note, ProjectContextError};
 use rust_decimal::Decimal;
 
 use crate::box_select::{BoxSelectContext, box_select_with_notes};
@@ -240,10 +240,10 @@ impl CaseResult {
 
 /// The tolerance engine with the settings a truth file assumes (a new project's settings when
 /// it names none) and the shipped tables.
-pub fn engine_for(truth: &TruthFile) -> Result<ToleranceEngine, ContextError> {
+pub fn engine_for(truth: &TruthFile) -> Result<ToleranceEngine, ProjectContextError> {
     let settings = truth.tolerance_settings.clone().unwrap_or_default();
-    let context = ToleranceContext::for_project(&settings, TableSet::shipped()?, [])?;
-    Ok(ToleranceEngine::new(context))
+    // Built as the app builds it for a project; a truth file has no custom tables.
+    ToleranceEngine::of_project(&settings, [])
 }
 
 /// The box a user draws around a truth region: grown by [`BOX_MARGIN`] and axis aligned on

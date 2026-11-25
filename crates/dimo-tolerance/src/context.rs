@@ -66,6 +66,85 @@ impl ContextError {
     }
 }
 
+/// Why the tolerance context of a project could not be built
+/// ([`ToleranceContext::of_project`]).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ProjectContextError {
+    /// The tables compiled into the app do not load. A defect of the build, not of the project.
+    #[error("the shipped tolerance tables do not load: {0}")]
+    Shipped(TableError),
+    /// The project settings name something the shipped and stored tables do not provide.
+    #[error(transparent)]
+    Settings(#[from] ContextError),
+}
+
+/// Largest custom table file a project takes, as in the project container (FR-TOL-07).
+pub const MAX_TABLE_BYTES: u64 = 16 * 1024 * 1024;
+
+/// What importing a custom table file does to a project ([`plan_table_import`]).
+#[derive(Debug, Clone, PartialEq)]
+pub enum TableImportPlan {
+    /// The project already holds this file and its settings already name it.
+    Unchanged {
+        /// The table.
+        table: TableRef,
+    },
+    /// Store the file in the project, then set these settings as one command. In that order:
+    /// settings must never name a table the project does not hold (M2 decision 4).
+    Import {
+        /// The table.
+        table: TableRef,
+        /// The tolerance settings with the table listed.
+        settings: ToleranceSettings,
+    },
+}
+
+/// Why a file is not imported as a custom table.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum TableImportError {
+    /// Larger than [`MAX_TABLE_BYTES`].
+    #[error("the file is larger than 16 MiB")]
+    TooLarge,
+    /// Not UTF-8 text.
+    #[error("the file is not UTF-8 text")]
+    NotText,
+    /// The tables compiled into the app do not load.
+    #[error("the shipped tolerance tables do not load: {0}")]
+    Shipped(TableError),
+    /// Not a valid custom table, or the settings would not work with it.
+    #[error(transparent)]
+    Invalid(#[from] ContextError),
+}
+
+/// The plan of importing the custom table file `bytes` into a project with `settings`
+/// (FR-TOL-07, M2 decision 4): the size limit, the text check, [`import_custom_table`] against
+/// the shipped tables, and whether anything changes at all. `origin` names the file in errors,
+/// `sha256` is the hash of `bytes` under which the project stores it, `stored` are the custom
+/// tables already in the project as `(id, file text)`. Changes nothing.
+pub fn plan_table_import<'a>(
+    settings: &ToleranceSettings,
+    stored: impl IntoIterator<Item = (&'a str, &'a str)>,
+    origin: &str,
+    bytes: &'a [u8],
+    sha256: Sha256Hex,
+) -> Result<TableImportPlan, TableImportError> {
+    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_TABLE_BYTES {
+        return Err(TableImportError::TooLarge);
+    }
+    let text = std::str::from_utf8(bytes).map_err(|_| TableImportError::NotText)?;
+    let shipped = TableSet::shipped_shared().map_err(|e| TableImportError::Shipped(e.clone()))?;
+    let (next, table) =
+        import_custom_table(settings, shipped.clone(), stored, origin, text, sha256)?;
+    Ok(if next == *settings {
+        TableImportPlan::Unchanged { table }
+    } else {
+        TableImportPlan::Import {
+            table,
+            settings: next,
+        }
+    })
+}
+
 /// Settings with the custom table `text` added (FR-TOL-07, M2 decision 4), checked as a whole.
 ///
 /// The file must be a valid table of kind `custom` whose id is not one of `base` (the shipped
@@ -201,6 +280,18 @@ impl ToleranceContext {
             base.add(load_custom_table(entry, &origin, text)?)?;
         }
         Self::new(settings, base)
+    }
+
+    /// The context of a project: the shipped tables ([`TableSet::shipped_shared`]) plus the
+    /// custom tables stored in the project, see [`ToleranceContext::for_project`]. The one way
+    /// the app, recognition and the evaluation build it (MF D.5).
+    pub fn of_project<'a>(
+        settings: &ToleranceSettings,
+        stored: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Result<Self, ProjectContextError> {
+        let shipped =
+            TableSet::shipped_shared().map_err(|e| ProjectContextError::Shipped(e.clone()))?;
+        Ok(Self::for_project(settings, shipped.clone(), stored)?)
     }
 
     /// The length unit of dimensions written without a unit: the unit of the sheet (D-20,

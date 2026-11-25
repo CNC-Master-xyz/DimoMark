@@ -69,6 +69,17 @@ impl ToleranceEngine {
     pub fn new(context: ToleranceContext) -> Self {
         Self { context }
     }
+
+    /// The engine of a project: its tolerance settings, the shipped tables and its stored
+    /// custom tables as `(id, file text)` ([`ToleranceContext::of_project`]). Every caller
+    /// builds it here and decides itself what a failure means: the tolerance commands refuse,
+    /// recognition falls back to [`CalloutOnly`] (MF D.5).
+    pub fn of_project<'a>(
+        settings: &dimo_core::ToleranceSettings,
+        stored: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Result<Self, dimo_tolerance::ProjectContextError> {
+        Ok(Self::new(ToleranceContext::of_project(settings, stored)?))
+    }
 }
 
 impl Interpreter for ToleranceEngine {

@@ -559,3 +559,20 @@ fn folder_mode_refuses_symlinks() {
     let error = ProjectFile::load(&folder).unwrap_err();
     assert!(matches!(error, ProjectError::Symlink(_)), "{error}");
 }
+
+// MF D.5: the custom tables of a project as the tolerance context takes them. A table the
+// settings list without its file is left out, so the context reports it as missing.
+#[test]
+fn session_lists_its_custom_tables_with_their_text() {
+    let file = common::sample();
+    let session = dimo_io::project::ProjectSession::from_file(file.clone(), None);
+    let tables = session.custom_tables();
+    assert_eq!(tables.len(), 1);
+    assert_eq!(tables[0].0, "shop-table");
+    assert_eq!(tables[0].1.as_bytes(), common::TABLE);
+
+    let mut without = file;
+    without.tables.clear();
+    let session = dimo_io::project::ProjectSession::from_file(without, None);
+    assert_eq!(session.custom_tables(), []);
+}
