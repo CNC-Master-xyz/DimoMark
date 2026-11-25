@@ -199,7 +199,7 @@ of recognition as a named choice; D.9 reports JSON, read with node.
 |---|---|---|
 | D.1 | `ProjectSession` owns its write protocol: `execute`, `undo` and `redo` journal themselves, the session holds the project lock, `document_mut()` is gone | done |
 | D.2 | `AppSession` owns its open drawing: every patch arrives with the drawing in step, also after undo and redo | done |
-| D.3 | The open drawing source is typed (PDF or image); no `as_image()` downcast | open |
+| D.3 | The drawing source answers what text it has (`RasterSource::region_text`); the open project keeps one drawing identity. `as_image()` stays as the one typed access, for the image editor | done |
 | D.4 | One export run (begin, produce, record) in `dimo-export` for the job, save copy, print and CLI | open |
 | D.5 | The tolerance engine of a project is built in one place; table import rules in the crates | open |
 | D.6 | Single Rust commands for sheet rotation, typed callout text, accepting a proposal card and the general tolerance offer | open |

@@ -87,7 +87,7 @@ impl AppSession {
                 message: format!("sheet {sheet} is not a sheet of the current drawing"),
             })?;
         Ok(RecognitionTarget {
-            drawing: open.hash,
+            drawing: open.key(),
             page: usize::try_from(found.index).unwrap_or(usize::MAX),
             unit: found.unit,
             settings: project.settings.clone(),

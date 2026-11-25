@@ -25,7 +25,6 @@ use dimo_detect::{
     BoxSelectContext, CalloutOnly, Interpreter, ToleranceEngine, box_select_with_notes,
     read_callout,
 };
-use dimo_pdf::RegionText;
 use dimo_pdf::tiles::TileService;
 use dimo_tolerance::{ExplainValues, Measures, Note, TableSet, ToleranceContext};
 use rust_decimal::Decimal;
@@ -175,18 +174,15 @@ pub fn propose(
 ) -> Result<Vec<ProposalView>, CommandError> {
     check_region(&region)?;
     let started = std::time::Instant::now();
-    let text = match tiles.document(&target.drawing) {
-        Some(doc) => doc.region_text(target.page, region)?,
-        // A photo or scan has no text layer (R.19): no text found, so the box falls back to
-        // manual placement as for a PDF without text. OCR follows in M5.
-        None if tiles.source(&target.drawing).is_some() => RegionText::default(),
-        None => {
-            return Err(CommandError::internal(
-                InternalReason::Bug,
-                "the drawing of the project is not open",
-            ));
-        }
-    };
+    let source = tiles.source(&target.drawing).ok_or_else(|| {
+        CommandError::internal(
+            InternalReason::Bug,
+            "the drawing of the project is not open",
+        )
+    })?;
+    // The source says what text it has. A photo or scan has none (R.19): the box then falls
+    // back to manual placement as for a PDF without text. OCR follows in M5.
+    let text = source.region_text(target.page, region)?;
     let interpreter = interpreter(target);
     let proposals = box_select_with_notes(
         sheet,

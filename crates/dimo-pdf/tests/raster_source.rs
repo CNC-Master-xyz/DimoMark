@@ -259,3 +259,24 @@ fn changed_settings_get_their_own_tiles() {
     assert_eq!(pixel(&green, 5, 5), GREEN);
     assert_eq!(pixel(&grey, 5, 5), GREY);
 }
+
+// MF D.3: text is asked from the source. One without a text layer answers "none" for a sheet
+// it has and refuses a sheet it does not have, like every other sheet query.
+#[test]
+fn a_source_without_a_text_layer_has_no_region_text() {
+    let source = Synthetic::new();
+    let region = dimo_core::OrientedBox {
+        center: dimo_core::Point { x: 100.0, y: 100.0 },
+        size: Size {
+            width: 50.0,
+            height: 20.0,
+        },
+        angle: 0.0,
+    };
+    let text = source.region_text(0, region).unwrap();
+    assert_eq!(text, dimo_pdf::RegionText::default());
+    assert!(matches!(
+        source.region_text(2, region),
+        Err(PdfError::SheetOutOfRange { .. })
+    ));
+}

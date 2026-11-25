@@ -229,7 +229,6 @@ impl AppSession {
             .unwrap_or_default();
         let open = OpenProject {
             drawing: DocumentInfo::of(created.source.as_ref(), &name)?,
-            hash: created.source.render_key(),
             source: created.source,
             tiles: Arc::clone(tiles),
             project: created.session,
@@ -302,7 +301,6 @@ impl AppSession {
             .unwrap_or_default();
         Ok(OpenProject {
             drawing: DocumentInfo::of(opened.source.as_ref(), &name)?,
-            hash: opened.source.render_key(),
             source: opened.source,
             tiles: Arc::clone(tiles),
             project,
@@ -321,7 +319,7 @@ impl AppSession {
         notice: Option<OpenNotice>,
     ) -> ProjectLoaded {
         // The same drawing in the same tile service stays registered for the new project.
-        let keep = (Arc::clone(&open.tiles), open.hash);
+        let keep = (Arc::clone(&open.tiles), open.key());
         if let Some(old) = self.open.replace(open) {
             Self::release(old, discard, Some(&keep));
         }
@@ -363,9 +361,9 @@ impl AppSession {
             tracing::warn!("cannot delete the journal of the closed project: {error}");
         }
         let kept =
-            keep.is_some_and(|(tiles, hash)| Arc::ptr_eq(tiles, &old.tiles) && *hash == old.hash);
+            keep.is_some_and(|(tiles, hash)| Arc::ptr_eq(tiles, &old.tiles) && *hash == old.key());
         if !kept {
-            old.tiles.close_document(&old.hash);
+            old.tiles.close_document(&old.key());
         }
         // Dropping `old` drops its project session, which releases the lock.
     }
@@ -472,7 +470,7 @@ impl AppSession {
 
     /// Render key of the open drawing, `None` without a project.
     pub fn drawing_key(&self) -> Option<Sha256Hex> {
-        self.open.as_ref().map(|o| o.hash)
+        self.open.as_ref().map(OpenProject::key)
     }
 
     /// Undoes the last command (NFR-REL-02).

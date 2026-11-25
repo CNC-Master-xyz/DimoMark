@@ -15,12 +15,13 @@
 use std::fmt;
 use std::sync::Arc;
 
-use dimo_core::{ImageEdit, ImageFormat, Rect, Sha256Hex, SheetKind, Size};
+use dimo_core::{ImageEdit, ImageFormat, OrientedBox, Rect, Sha256Hex, SheetKind, Size};
 
 use crate::engine::{Document, PdfEngine};
 use crate::error::PdfError;
 use crate::image_source::ImageSource;
 use crate::raster::RgbaImage;
+use crate::region::RegionText;
 
 /// The kind of a source. Part of every tile cache key, so tiles of a PDF and of an image with
 /// the same bytes never mix.
@@ -90,7 +91,17 @@ pub trait RasterSource: Send + Sync + fmt::Debug {
         None
     }
 
+    /// The text inside `region` of a sheet with its geometry, for box select (FR-REC-01).
+    /// The default is no text: a photo or scan has none until OCR reads it (M5). Callers ask
+    /// the source and never infer the answer from its kind (MF D.3).
+    fn region_text(&self, sheet: usize, _region: OrientedBox) -> Result<RegionText, PdfError> {
+        self.sheet_size(sheet)?;
+        Ok(RegionText::default())
+    }
+
     /// The image source behind this source, for the image editor (R.20); `None` for a PDF.
+    /// The one place a source is asked for its concrete type: the editor works on decoded
+    /// pages and edit settings that only an image has.
     fn as_image(&self) -> Option<&ImageSource> {
         None
     }
@@ -126,6 +137,10 @@ impl RasterSource for Document {
 
     fn sheet_kind(&self, sheet: usize) -> Result<SheetKind, PdfError> {
         Ok(self.analyze_sheet(sheet)?.kind)
+    }
+
+    fn region_text(&self, sheet: usize, region: OrientedBox) -> Result<RegionText, PdfError> {
+        Document::region_text(self, sheet, region)
     }
 }
 
