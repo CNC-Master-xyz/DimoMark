@@ -6,6 +6,7 @@
 #![allow(clippy::unwrap_used, clippy::print_stderr)]
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use dimo_core::{Command, FieldValue, Point};
 use dimo_desktop::logging::{FileLog, LOG_FILE, LogLevel, MAX_LOG_BYTES};
@@ -18,9 +19,9 @@ fn pdfium_required() -> bool {
         || std::env::var("DIMO_REQUIRE_PDFIUM").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
-fn service() -> Option<TileService> {
+fn service() -> Option<Arc<TileService>> {
     match PdfEngine::start() {
-        Ok(engine) => Some(TileService::new(engine, TileConfig::default())),
+        Ok(engine) => Some(Arc::new(TileService::new(engine, TileConfig::default()))),
         Err(e @ PdfError::LibraryNotFound { .. }) if !pdfium_required() => {
             eprintln!("SKIPPED (PDFium missing): {e}");
             None

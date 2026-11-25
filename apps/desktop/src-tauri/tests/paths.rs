@@ -11,6 +11,7 @@
 #![allow(clippy::unwrap_used, clippy::print_stderr)]
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use dimo_core::{Command, FieldValue, Language, Point};
@@ -26,9 +27,9 @@ fn pdfium_required() -> bool {
         || std::env::var("DIMO_REQUIRE_PDFIUM").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
-fn service() -> Option<TileService> {
+fn service() -> Option<Arc<TileService>> {
     match PdfEngine::start() {
-        Ok(engine) => Some(TileService::new(engine, TileConfig::default())),
+        Ok(engine) => Some(Arc::new(TileService::new(engine, TileConfig::default()))),
         Err(e @ PdfError::LibraryNotFound { .. }) if !pdfium_required() => {
             eprintln!("SKIPPED (PDFium missing): {e}");
             None
@@ -63,7 +64,7 @@ fn add(session: &mut AppSession, x: f64) {
 }
 
 /// The whole life of a project in `folder`, which is created first.
-fn round_trip(tiles: &TileService, folder: &Path) {
+fn round_trip(tiles: &Arc<TileService>, folder: &Path) {
     std::fs::create_dir_all(folder).unwrap();
     // The drawing itself also comes from the folder.
     let source = folder.join("Prüfzeichnung Größe 1.pdf");
@@ -129,7 +130,7 @@ fn round_trip(tiles: &TileService, folder: &Path) {
     );
     assert!(!snapshot.status.modified);
     assert!(reopened.notice.is_none());
-    session.close(Some(tiles), false).unwrap();
+    session.close(false).unwrap();
 
     // Only the expected files, no temporary leftovers.
     let mut names: Vec<String> = std::fs::read_dir(folder)

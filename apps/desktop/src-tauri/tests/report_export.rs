@@ -10,6 +10,7 @@
 #![allow(clippy::unwrap_used, clippy::print_stderr)]
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use dimo_core::Language;
@@ -32,9 +33,9 @@ fn pdfium_required() -> bool {
         || std::env::var("DIMO_REQUIRE_PDFIUM").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
-fn service() -> Option<TileService> {
+fn service() -> Option<Arc<TileService>> {
     match PdfEngine::start() {
-        Ok(engine) => Some(TileService::new(engine, TileConfig::default())),
+        Ok(engine) => Some(Arc::new(TileService::new(engine, TileConfig::default()))),
         Err(e @ PdfError::LibraryNotFound { .. }) if !pdfium_required() => {
             eprintln!("SKIPPED (PDFium missing): {e}");
             None
@@ -67,7 +68,7 @@ const REPORTS: [ExportFormat; 4] = [
 ];
 
 /// A project with two characteristics with limits, two samples and three of four results.
-fn session(tiles: &TileService) -> AppSession {
+fn session(tiles: &Arc<TileService>) -> AppSession {
     let mut session = AppSession::new(None);
     session.set_user_name("Anna");
     session.set_company_name("Muster GmbH");

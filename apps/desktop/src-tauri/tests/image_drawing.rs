@@ -12,6 +12,7 @@ use dimo_desktop::session::AppSession;
 use dimo_pdf::SourceKind;
 use dimo_pdf::tiles::{TileConfig, TileService};
 use image::ImageEncoder;
+use std::sync::Arc;
 
 fn photo() -> Vec<u8> {
     let pixels: Vec<u8> = (0..320u32 * 240)
@@ -29,7 +30,7 @@ fn a_box_on_a_photo_finds_no_text() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("photo.png");
     std::fs::write(&path, photo()).unwrap();
-    let tiles = TileService::without_pdf(TileConfig::default());
+    let tiles = Arc::new(TileService::without_pdf(TileConfig::default()));
     let mut session = AppSession::new(None);
     session.create_from_drawing(&tiles, &path, false).unwrap();
     let sheet = session.project().unwrap().revisions[0].sheets[0].id;
@@ -62,13 +63,12 @@ fn the_image_editor_applies_asks_and_undoes_through_the_session() {
     // R.20: apply derives the sheet in Rust, asks before balloons leave the sheet, and the
     // drawing follows the settings through undo and redo.
     use dimo_core::{Command, ImageEdit, Paper, PaperSize, Rotation, Trim};
-    use dimo_desktop::image_edit::{ImagePreviewState, PreviewStage, preview};
     use dimo_desktop::session::ImageEditOutcome;
 
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("photo.png");
     std::fs::write(&path, photo()).unwrap();
-    let tiles = TileService::without_pdf(TileConfig::default());
+    let tiles = Arc::new(TileService::without_pdf(TileConfig::default()));
     let mut session = AppSession::new(None);
     session.create_from_drawing(&tiles, &path, false).unwrap();
     let first_key = session.drawing_key().unwrap();
@@ -104,9 +104,7 @@ fn the_image_editor_applies_asks_and_undoes_through_the_session() {
         }),
         ..ImageEdit::default()
     };
-    let asked = session
-        .apply_image_edit(&tiles, 0, &left_half, false)
-        .unwrap();
+    let asked = session.apply_image_edit(0, &left_half, false).unwrap();
     assert_eq!(asked, ImageEditOutcome::OffSheet { balloons: 1 });
     assert_eq!(session.drawing_key(), Some(first_key), "nothing changed");
 
@@ -119,7 +117,7 @@ fn the_image_editor_applies_asks_and_undoes_through_the_session() {
         ..ImageEdit::default()
     };
     let ImageEditOutcome::Applied { patched } =
-        session.apply_image_edit(&tiles, 0, &turned, false).unwrap()
+        session.apply_image_edit(0, &turned, false).unwrap()
     else {
         panic!("applied");
     };
@@ -135,20 +133,64 @@ fn the_image_editor_applies_asks_and_undoes_through_the_session() {
     let size = &session.project().unwrap().revisions[0].sheets[0].size;
     assert!((size.width - drawing.sheets[0].width).abs() < 1e-9);
 
-    session.undo().unwrap();
-    assert_eq!(
-        session.sync_drawing(&tiles).unwrap().unwrap().doc,
-        first_key.to_hex()
-    );
+    // Undo and redo bring the drawing with them (MF D.2): nobody syncs it by hand.
+    let undone = session.undo().unwrap();
+    assert_eq!(undone.drawing.unwrap().doc, first_key.to_hex());
+    assert_eq!(session.drawing_key(), Some(first_key));
     assert!(tiles.source(&first_key).is_some());
-    session.redo().unwrap();
-    assert_eq!(
-        session.sync_drawing(&tiles).unwrap().unwrap().doc,
-        key.to_hex()
-    );
-    assert_eq!(session.sync_drawing(&tiles).unwrap(), None, "in step");
+    assert!(tiles.source(&key).is_none(), "the edited one is released");
 
-    // Previews come and go without touching the drawing.
+    // Regression: after an undo the next edit is planned against the drawing in step. Before
+    // D.2 a caller that forgot to sync got "the open drawing does not match the project".
+    let ImageEditOutcome::Applied { patched } =
+        session.apply_image_edit(0, &turned, false).unwrap()
+    else {
+        panic!("applied after undo");
+    };
+    assert_eq!(patched.drawing.unwrap().doc, key.to_hex());
+    session.undo().unwrap();
+
+    let redone = session.redo().unwrap();
+    assert_eq!(redone.drawing.unwrap().doc, key.to_hex());
+    // A change that is no image edit leaves the drawing alone.
+    let moved = session
+        .execute(Command::AddCharacteristic {
+            sheet,
+            position: Point { x: 10.0, y: 10.0 },
+            anchor: Point { x: 12.0, y: 12.0 },
+            region: None,
+            values: vec![],
+            insert_after: None,
+        })
+        .unwrap();
+    assert_eq!(moved.drawing, None, "in step");
+    session.undo().unwrap();
+}
+
+#[test]
+fn previews_come_and_go_without_touching_the_drawing() {
+    use dimo_core::{ImageEdit, Paper, PaperSize, Rotation};
+    use dimo_desktop::image_edit::{ImagePreviewState, PreviewStage, preview};
+    use dimo_desktop::session::ImageEditOutcome;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("photo.png");
+    std::fs::write(&path, photo()).unwrap();
+    let tiles = Arc::new(TileService::without_pdf(TileConfig::default()));
+    let mut session = AppSession::new(None);
+    session.create_from_drawing(&tiles, &path, false).unwrap();
+    let turned = ImageEdit {
+        rotation: Rotation::Deg90,
+        paper: Some(Paper::Standard {
+            size: PaperSize::A4,
+            orientation: dimo_core::Orientation::Portrait,
+        }),
+        ..ImageEdit::default()
+    };
+    let applied = session.apply_image_edit(0, &turned, false).unwrap();
+    assert!(matches!(applied, ImageEditOutcome::Applied { .. }));
+    let key = session.drawing_key().unwrap();
+
     let source = session.image_source().unwrap();
     let state = ImagePreviewState::default();
     let corners = preview(&tiles, source.as_ref(), 0, &turned, PreviewStage::Corners).unwrap();

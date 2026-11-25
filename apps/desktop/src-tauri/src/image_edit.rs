@@ -207,9 +207,8 @@ pub async fn apply_image_edit(
     edit: ImageEdit,
     move_off_sheet: bool,
 ) -> Result<ImageEditOutcome, CommandError> {
-    let tiles = tile_service(&app.state::<TileState>())?;
     with_session(app, move |app, session| {
-        let outcome = session.apply_image_edit(&tiles, page, &edit, move_off_sheet)?;
+        let outcome = session.apply_image_edit(page, &edit, move_off_sheet)?;
         if let ImageEditOutcome::Applied { patched } = outcome {
             return Ok(ImageEditOutcome::Applied {
                 patched: emit_patched(app, patched),

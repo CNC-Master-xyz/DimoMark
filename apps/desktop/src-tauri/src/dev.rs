@@ -358,7 +358,7 @@ fn is_project(path: &Path) -> bool {
 fn dev_open(
     app: &AppHandle,
     session: &mut AppSession,
-    tiles: &TileService,
+    tiles: &std::sync::Arc<TileService>,
     path: &Path,
     script: Option<&str>,
 ) -> Result<(), CommandError> {
@@ -405,7 +405,7 @@ fn dev_open(
 fn run_step(
     app: &AppHandle,
     session: &mut AppSession,
-    tiles: &TileService,
+    tiles: &std::sync::Arc<TileService>,
     step: DevStep,
 ) -> Result<String, CommandError> {
     let patched = |p: &crate::session::ProjectPatched| {
@@ -446,7 +446,7 @@ fn run_step(
             format!("saved as {}", path.display())
         }
         DevStep::Close => {
-            let l = session.close(Some(tiles), true)?;
+            let l = session.close(true)?;
             emit(app, &l);
             "closed".to_owned()
         }

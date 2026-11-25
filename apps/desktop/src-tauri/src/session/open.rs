@@ -7,9 +7,10 @@ use std::sync::Arc;
 use dimo_core::Sha256Hex;
 use dimo_io::project::ProjectSession;
 use dimo_pdf::RasterSource;
+use dimo_pdf::tiles::TileService;
 
 use super::{Autosave, ProjectSnapshot, ProjectStatus};
-use crate::ipc::{AutosaveReason, DocumentInfo};
+use crate::ipc::{AutosaveReason, CommandError, DocumentInfo};
 
 /// A project that is open in the app.
 #[derive(Debug)]
@@ -18,8 +19,10 @@ pub(super) struct OpenProject {
     pub(super) project: ProjectSession,
     pub(super) drawing: DocumentInfo,
     pub(super) hash: Sha256Hex,
-    /// The drawing source registered in the tile service under `hash`.
+    /// The drawing source registered in `tiles` under `hash`.
     pub(super) source: Arc<dyn RasterSource>,
+    /// The tile service the drawing is registered in.
+    pub(super) tiles: Arc<TileService>,
     pub(super) revision: u32,
     /// Error of the last journal write, cleared by the next successful one. A new project
     /// that could not get an autosave file starts with that error.
@@ -88,6 +91,45 @@ impl OpenProject {
             tracing::warn!(target: "dimo_desktop::session", "autosave journal write failed: {error}");
             (AutosaveReason::of(error), error.to_string())
         });
+    }
+
+    /// [`OpenProject::sync_drawing`] after a change that is already made: a failure is
+    /// logged and the drawing stays as it was, so the patch still reaches the frontend.
+    pub(super) fn sync_drawing_or_log(&mut self) -> Option<DocumentInfo> {
+        self.sync_drawing().unwrap_or_else(|error| {
+            tracing::warn!("cannot draw the image with its new edit settings: {error}");
+            None
+        })
+    }
+
+    /// Draws the drawing with the edit settings the project now holds, after an image edit or
+    /// its undo or redo (R.20). Registers the new source in the tile service, releases the old
+    /// one and returns its description; `None` if nothing changed. Reuses the decoded pages.
+    fn sync_drawing(&mut self) -> Result<Option<DocumentInfo>, CommandError> {
+        let Some(image) = self.source.as_image() else {
+            return Ok(None);
+        };
+        let Some(pages) = self
+            .project
+            .project()
+            .current_revision()
+            .and_then(|r| r.source.image_pages())
+        else {
+            return Ok(None);
+        };
+        if image.edits() == pages {
+            return Ok(None);
+        }
+        let edited: Arc<dyn RasterSource> = Arc::new(image.with_edits(pages)?);
+        let registered = self.tiles.insert_source(edited);
+        let info = DocumentInfo::of(registered.as_ref(), &self.drawing.name)?;
+        let old = std::mem::replace(&mut self.hash, registered.render_key());
+        self.source = registered;
+        self.drawing = info.clone();
+        if old != self.hash {
+            self.tiles.close_document(&old);
+        }
+        Ok(Some(info))
     }
 
     pub(super) fn path(&self) -> Option<&Path> {

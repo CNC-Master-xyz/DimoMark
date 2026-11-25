@@ -198,7 +198,7 @@ of recognition as a named choice; D.9 reports JSON, read with node.
 | Task | What | State |
 |---|---|---|
 | D.1 | `ProjectSession` owns its write protocol: `execute`, `undo` and `redo` journal themselves, the session holds the project lock, `document_mut()` is gone | done |
-| D.2 | `AppSession` owns its open drawing: every patch arrives with the drawing in step, also after undo and redo | open |
+| D.2 | `AppSession` owns its open drawing: every patch arrives with the drawing in step, also after undo and redo | done |
 | D.3 | The open drawing source is typed (PDF or image); no `as_image()` downcast | open |
 | D.4 | One export run (begin, produce, record) in `dimo-export` for the job, save copy, print and CLI | open |
 | D.5 | The tolerance engine of a project is built in one place; table import rules in the crates | open |

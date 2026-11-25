@@ -5,6 +5,13 @@
 //! in the tile service. It has no Tauri types, so tests drive it directly; `project.rs` wraps it in
 //! commands and events.
 //!
+//! # The open drawing
+//!
+//! Opening or creating a project takes the tile service and registers the drawing there. The
+//! open project keeps that handle, and every change (command, undo, redo, image edit) leaves
+//! the registered drawing as the project says it is drawn (R.20): a [`ProjectPatched`] whose
+//! `drawing` is set tells the frontend to show the new one. Callers never sync the drawing.
+//!
 //! # What the frontend receives
 //!
 //! - [`ProjectLoaded`] when a project is created, opened, restored or closed: a full
@@ -196,10 +203,11 @@ impl AppSession {
     /// Creates a new, unsaved project from the drawing file at `path` (FR-DOC-07) and
     /// replaces the open project. `discard` allows dropping unsaved changes of the open
     /// project. Reading, opening and importing the drawing is `dimo-io`'s job
-    /// ([`dimo_io::project::create_from_drawing_file`]); the drawing opens in the tile service.
+    /// ([`dimo_io::project::create_from_drawing_file`]); the drawing opens in the tile service,
+    /// which the open project keeps.
     pub fn create_from_drawing(
         &mut self,
-        tiles: &TileService,
+        tiles: &Arc<TileService>,
         path: &Path,
         discard: bool,
     ) -> Result<ProjectLoaded, CommandError> {
@@ -214,7 +222,7 @@ impl AppSession {
             report_info: dimo_report::issue::initial_report_info(&self.issue_defaults()),
             autosave,
         };
-        let created = create_from_drawing_file(path, tiles, options, &mut self.env)?;
+        let created = create_from_drawing_file(path, tiles.as_ref(), options, &mut self.env)?;
         let name = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -223,6 +231,7 @@ impl AppSession {
             drawing: DocumentInfo::of(created.source.as_ref(), &name)?,
             hash: created.source.render_key(),
             source: created.source,
+            tiles: Arc::clone(tiles),
             project: created.session,
             revision: 0,
             journal_error: created
@@ -230,14 +239,14 @@ impl AppSession {
                 .map(|e| (AutosaveReason::of(&e), e.to_string())),
             reported: Autosave::Clean,
         };
-        Ok(self.replace(tiles, open, discard, None))
+        Ok(self.replace(open, discard, None))
     }
 
     /// Opens the project file or folder at `path` and replaces the open project. Replays its
     /// journal after a crash. Opening the open project again reloads it from disk.
     pub fn open_file(
         &mut self,
-        tiles: &TileService,
+        tiles: &Arc<TileService>,
         path: &Path,
         discard: bool,
     ) -> Result<ProjectLoaded, CommandError> {
@@ -249,19 +258,19 @@ impl AppSession {
             .is_some_and(|open| same_file(open, path));
         if reopening {
             // Our own lock would refuse the second open.
-            self.close(Some(tiles), discard)?;
+            self.close(discard)?;
         }
         let owner = self.owner();
         let (project, report) = ProjectSession::open(path, &owner)?;
         let open = Self::with_drawing(tiles, project)?;
         let notice = OpenNotice::from_report(&report, false);
-        Ok(self.replace(tiles, open, discard, notice))
+        Ok(self.replace(open, discard, notice))
     }
 
     /// Restores the newest project that was never saved and is left in the autosave folder by
     /// a crash. Its notice is handed out by the next [`AppSession::state`]. Does nothing if a
     /// project is open.
-    pub fn recover_unsaved(&mut self, tiles: &TileService) -> Result<bool, CommandError> {
+    pub fn recover_unsaved(&mut self, tiles: &Arc<TileService>) -> Result<bool, CommandError> {
         let Some(dir) = self.autosave_dir.clone() else {
             return Ok(false);
         };
@@ -274,7 +283,7 @@ impl AppSession {
         };
         let open = Self::with_drawing(tiles, recovered.session)?;
         let notice = OpenNotice::from_report(&recovered.report, true);
-        let loaded = self.replace(tiles, open, false, notice);
+        let loaded = self.replace(open, false, notice);
         self.pending_notice = loaded.notice;
         Ok(true)
     }
@@ -282,10 +291,10 @@ impl AppSession {
     /// Opens the drawing of the current revision in the tile service, through the source its
     /// revision names ([`dimo_io::project::open_drawing`]).
     fn with_drawing(
-        tiles: &TileService,
+        tiles: &Arc<TileService>,
         project: ProjectSession,
     ) -> Result<OpenProject, CommandError> {
-        let opened = open_drawing(&project, tiles)?;
+        let opened = open_drawing(&project, tiles.as_ref())?;
         let name = project
             .project()
             .current_revision()
@@ -295,6 +304,7 @@ impl AppSession {
             drawing: DocumentInfo::of(opened.source.as_ref(), &name)?,
             hash: opened.source.render_key(),
             source: opened.source,
+            tiles: Arc::clone(tiles),
             project,
             revision: 0,
             journal_error: None,
@@ -306,14 +316,14 @@ impl AppSession {
     /// it had no unsaved changes or `discard` is set, else kept for recovery.
     fn replace(
         &mut self,
-        tiles: &TileService,
         open: OpenProject,
         discard: bool,
         notice: Option<OpenNotice>,
     ) -> ProjectLoaded {
-        let keep = open.hash;
+        // The same drawing in the same tile service stays registered for the new project.
+        let keep = (Arc::clone(&open.tiles), open.hash);
         if let Some(old) = self.open.replace(open) {
-            Self::release(old, discard, Some(tiles), Some(&keep));
+            Self::release(old, discard, Some(&keep));
         }
         self.session += 1;
         ProjectLoaded {
@@ -324,14 +334,10 @@ impl AppSession {
     }
 
     /// Closes the open project. Unsaved changes need `discard`; they are then lost.
-    pub fn close(
-        &mut self,
-        tiles: Option<&TileService>,
-        discard: bool,
-    ) -> Result<ProjectLoaded, CommandError> {
+    pub fn close(&mut self, discard: bool) -> Result<ProjectLoaded, CommandError> {
         self.ensure_can_replace(discard)?;
         if let Some(old) = self.open.take() {
-            Self::release(old, discard, tiles, None);
+            Self::release(old, discard, None);
         }
         self.session += 1;
         Ok(ProjectLoaded {
@@ -343,28 +349,23 @@ impl AppSession {
 
     /// Ends the app: releases the project. Unsaved changes stay in the journal and are
     /// recovered at the next open or start, since the user did not choose to discard them.
-    pub fn shutdown(&mut self, tiles: Option<&TileService>) {
+    pub fn shutdown(&mut self) {
         if let Some(mut old) = self.open.take() {
             old.flush();
-            Self::release(old, false, tiles, None);
+            Self::release(old, false, None);
         }
     }
 
-    fn release(
-        mut old: OpenProject,
-        discard: bool,
-        tiles: Option<&TileService>,
-        keep: Option<&Sha256Hex>,
-    ) {
+    fn release(mut old: OpenProject, discard: bool, keep: Option<&(Arc<TileService>, Sha256Hex)>) {
         if (discard || !old.project.is_modified())
             && let Err(error) = old.project.discard_journal()
         {
             tracing::warn!("cannot delete the journal of the closed project: {error}");
         }
-        if let Some(tiles) = tiles
-            && keep != Some(&old.hash)
-        {
-            tiles.close_document(&old.hash);
+        let kept =
+            keep.is_some_and(|(tiles, hash)| Arc::ptr_eq(tiles, &old.tiles) && *hash == old.hash);
+        if !kept {
+            old.tiles.close_document(&old.hash);
         }
         // Dropping `old` drops its project session, which releases the lock.
     }
@@ -440,10 +441,9 @@ impl AppSession {
     /// Applies new edit settings to one page of the image drawing as one undo step, with the
     /// sheet size and balloon positions derived in Rust (R.20). If balloons would leave the
     /// sheet and `move_off_sheet` is not set, nothing changes and their number comes back, so
-    /// the user can be asked (R01 decision 10). The new drawing is registered in `tiles`.
+    /// the user can be asked (R01 decision 10). The patch carries the new drawing.
     pub fn apply_image_edit(
         &mut self,
-        tiles: &TileService,
         page: u32,
         edit: &ImageEdit,
         move_off_sheet: bool,
@@ -454,52 +454,8 @@ impl AppSession {
                 balloons: plan.off_sheet,
             });
         }
-        let mut patched = self.execute_trusted(plan.command)?;
-        patched.drawing = self.sync_drawing_or_log(tiles);
+        let patched = self.execute_trusted(plan.command)?;
         Ok(ImageEditOutcome::Applied { patched })
-    }
-
-    /// [`AppSession::sync_drawing`] after a change that is already made: a failure is logged
-    /// and the drawing stays as it was, so the patch still reaches the frontend.
-    pub fn sync_drawing_or_log(&mut self, tiles: &TileService) -> Option<DocumentInfo> {
-        self.sync_drawing(tiles).unwrap_or_else(|error| {
-            tracing::warn!("cannot draw the image with its new edit settings: {error}");
-            None
-        })
-    }
-
-    /// Draws the drawing with the edit settings the project now holds, after an image edit or
-    /// its undo or redo (R.20). Registers the new source in `tiles`, releases the old one and
-    /// returns its description; `None` if nothing changed. Reuses the decoded pages.
-    pub fn sync_drawing(
-        &mut self,
-        tiles: &TileService,
-    ) -> Result<Option<DocumentInfo>, CommandError> {
-        let open = self.open.as_mut().ok_or(CommandError::NoProject)?;
-        let Some(image) = open.source.as_image() else {
-            return Ok(None);
-        };
-        let Some(pages) = open
-            .project
-            .project()
-            .current_revision()
-            .and_then(|r| r.source.image_pages())
-        else {
-            return Ok(None);
-        };
-        if image.edits() == pages {
-            return Ok(None);
-        }
-        let edited: Arc<dyn RasterSource> = Arc::new(image.with_edits(pages)?);
-        let registered = tiles.insert_source(edited);
-        let info = DocumentInfo::of(registered.as_ref(), &open.drawing.name)?;
-        let old = std::mem::replace(&mut open.hash, registered.render_key());
-        open.source = registered;
-        open.drawing = info.clone();
-        if old != open.hash {
-            tiles.close_document(&old);
-        }
-        Ok(Some(info))
     }
 
     /// The image drawing source of the open project, for the image editor (R.20).
@@ -534,17 +490,20 @@ impl AppSession {
     }
 
     fn patched(session: u32, open: &mut OpenProject, patch: Patch) -> ProjectPatched {
+        let mut drawing = None;
         if !patch.is_empty() {
             open.revision += 1;
             // The project session journaled the change; this keeps a failure for the status.
             open.note_journal();
+            // An image edit, or its undo or redo, changes how the drawing is drawn (R.20).
+            drawing = open.sync_drawing_or_log();
         }
         ProjectPatched {
             session,
             revision: open.revision,
             patch,
             status: open.status(),
-            drawing: None,
+            drawing,
         }
     }
 

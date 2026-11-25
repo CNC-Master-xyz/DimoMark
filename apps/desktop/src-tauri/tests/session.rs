@@ -7,6 +7,7 @@
 #![allow(clippy::unwrap_used, clippy::print_stderr, clippy::assert_is_empty)]
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use dimo_core::{Change, Command, FieldValue, Point};
 use dimo_desktop::ipc::CommandError;
@@ -23,9 +24,9 @@ fn pdfium_required() -> bool {
         || std::env::var("DIMO_REQUIRE_PDFIUM").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
-fn service() -> Option<TileService> {
+fn service() -> Option<Arc<TileService>> {
     match PdfEngine::start() {
-        Ok(engine) => Some(TileService::new(engine, TileConfig::default())),
+        Ok(engine) => Some(Arc::new(TileService::new(engine, TileConfig::default()))),
         Err(e @ PdfError::LibraryNotFound { .. }) if !pdfium_required() => {
             eprintln!("SKIPPED (PDFium missing): {e}");
             None
@@ -64,7 +65,7 @@ fn add(session: &AppSession, text: &str) -> Command {
     }
 }
 
-fn created(session: &mut AppSession, tiles: &TileService) -> ProjectLoaded {
+fn created(session: &mut AppSession, tiles: &Arc<TileService>) -> ProjectLoaded {
     session
         .create_from_drawing(tiles, &drawing(), false)
         .unwrap()
@@ -146,7 +147,7 @@ fn new_project_command_undo_redo_save_and_reopen() {
     assert_eq!(session.suggested_file_name(), "part.dimo");
 
     // Reopen.
-    let closed = session.close(Some(&tiles), false).unwrap();
+    let closed = session.close(false).unwrap();
     assert!(closed.snapshot.is_none());
     assert_eq!(files_in(dir.path()), vec!["autosave", "part.dimo"]);
     let reopened = session.open_file(&tiles, &path, false).unwrap();
@@ -174,7 +175,7 @@ fn second_instance_cannot_open_the_same_project() {
     );
     // Opening it again in the same session reloads it instead.
     assert!(first.open_file(&tiles, &path, false).is_ok());
-    first.close(Some(&tiles), false).unwrap();
+    first.close(false).unwrap();
     assert!(second.open_file(&tiles, &path, false).is_ok());
 }
 
@@ -194,13 +195,13 @@ fn unsaved_changes_need_discard() {
         Err(CommandError::UnsavedChanges)
     ));
     assert!(matches!(
-        session.close(Some(&tiles), false),
+        session.close(false),
         Err(CommandError::UnsavedChanges)
     ));
     let journal = session.journal_path().unwrap();
     assert!(journal.exists());
     // Close without saving: the journal goes, the file keeps the saved state.
-    session.close(Some(&tiles), true).unwrap();
+    session.close(true).unwrap();
     assert!(!journal.exists());
     let reopened = session.open_file(&tiles, &path, false).unwrap();
     assert!(
@@ -263,7 +264,7 @@ fn unsaved_project_is_restored_at_the_next_start() {
     assert_eq!(session.state().notice, None);
 
     // Closing without saving deletes the autosave files, so nothing is restored again.
-    session.close(Some(&tiles), true).unwrap();
+    session.close(true).unwrap();
     assert_eq!(files_in(&autosave), Vec::<String>::new());
     let mut later = AppSession::new(Some(autosave));
     assert!(!later.recover_unsaved(&tiles).unwrap());
@@ -276,7 +277,7 @@ fn clean_shutdown_leaves_no_autosave_files() {
     let autosave = dir.path().join("autosave");
     let mut session = AppSession::new(Some(autosave.clone()));
     created(&mut session, &tiles);
-    session.shutdown(Some(&tiles));
+    session.shutdown();
     assert_eq!(files_in(&autosave), Vec::<String>::new());
 }
 

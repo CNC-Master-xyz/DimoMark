@@ -7,6 +7,7 @@
 #![allow(clippy::unwrap_used, clippy::print_stderr)]
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use dimo_core::Language;
 use dimo_core::{BalloonShape, BalloonStyleOverride, Command, FieldValue, Point};
@@ -21,9 +22,9 @@ fn pdfium_required() -> bool {
         || std::env::var("DIMO_REQUIRE_PDFIUM").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
-fn service() -> Option<TileService> {
+fn service() -> Option<Arc<TileService>> {
     match PdfEngine::start() {
-        Ok(engine) => Some(TileService::new(engine, TileConfig::default())),
+        Ok(engine) => Some(Arc::new(TileService::new(engine, TileConfig::default()))),
         Err(e @ PdfError::LibraryNotFound { .. }) if !pdfium_required() => {
             eprintln!("SKIPPED (PDFium missing): {e}");
             None
@@ -49,7 +50,7 @@ fn request(format: ExportFormat) -> ExportRequest {
 }
 
 /// A project on `test_drawing_1` with three balloons, the second one a flag.
-fn session(tiles: &TileService) -> AppSession {
+fn session(tiles: &Arc<TileService>) -> AppSession {
     let mut session = AppSession::new(None);
     session
         .create_from_drawing(tiles, &drawing(), false)

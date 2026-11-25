@@ -265,9 +265,8 @@ pub async fn save_project_as(app: AppHandle, window: WebviewWindow) -> Result<bo
 #[specta::specta]
 pub async fn close_project(app: AppHandle, discard: bool) -> Result<(), CommandError> {
     check_unsaved(&app.state::<SessionState>(), discard)?;
-    let tiles = tile_service(&app.state::<TileState>()).ok();
     with_session(app, move |app, session| {
-        let loaded = session.close(tiles.as_deref(), discard)?;
+        let loaded = session.close(discard)?;
         emit(app, &loaded);
         Ok(())
     })
@@ -283,9 +282,8 @@ pub async fn confirm_close(
     window: WebviewWindow,
     discard: bool,
 ) -> Result<(), CommandError> {
-    let tiles = tile_service(&app.state::<TileState>()).ok();
     with_session(app, move |app, session| {
-        let loaded = session.close(tiles.as_deref(), discard)?;
+        let loaded = session.close(discard)?;
         emit(app, &loaded);
         Ok(())
     })
@@ -312,13 +310,8 @@ pub async fn execute(app: AppHandle, command: Command) -> Result<ProjectPatched,
 #[tauri::command]
 #[specta::specta]
 pub async fn undo(app: AppHandle) -> Result<ProjectPatched, CommandError> {
-    let tiles = tile_service(&app.state::<TileState>()).ok();
     with_session(app, move |app, session| {
-        let patched = session.undo()?;
-        Ok(emit_patched(
-            app,
-            with_drawing(session, tiles.as_deref(), patched),
-        ))
+        Ok(emit_patched(app, session.undo()?))
     })
     .await
 }
@@ -327,30 +320,10 @@ pub async fn undo(app: AppHandle) -> Result<ProjectPatched, CommandError> {
 #[tauri::command]
 #[specta::specta]
 pub async fn redo(app: AppHandle) -> Result<ProjectPatched, CommandError> {
-    let tiles = tile_service(&app.state::<TileState>()).ok();
     with_session(app, move |app, session| {
-        let patched = session.redo()?;
-        Ok(emit_patched(
-            app,
-            with_drawing(session, tiles.as_deref(), patched),
-        ))
+        Ok(emit_patched(app, session.redo()?))
     })
     .await
-}
-
-/// `patched` with the drawing as the project now says it is drawn (image edits, R.20). The
-/// change is made already, so a drawing that cannot follow is logged, never an error.
-fn with_drawing(
-    session: &mut AppSession,
-    tiles: Option<&TileService>,
-    mut patched: ProjectPatched,
-) -> ProjectPatched {
-    if let Some(tiles) = tiles {
-        patched.drawing = session.sync_drawing_or_log(tiles);
-    } else {
-        tracing::warn!("no tile service: the drawing does not follow the patch");
-    }
-    patched
 }
 
 pub(crate) fn emit_patched(app: &AppHandle, patched: ProjectPatched) -> ProjectPatched {
@@ -405,10 +378,7 @@ pub fn on_exit_requested(app: &AppHandle, api: &tauri::ExitRequestApi, code: Opt
 /// App exit: releases the project. Unsaved changes the user did not discard stay in the
 /// journal for recovery.
 pub fn on_exit(app: &AppHandle) {
-    let tiles = app
-        .try_state::<TileState>()
-        .and_then(|t| tile_service(&t).ok());
     if let Some(state) = app.try_state::<SessionState>() {
-        state.lock().shutdown(tiles.as_deref());
+        state.lock().shutdown();
     }
 }
