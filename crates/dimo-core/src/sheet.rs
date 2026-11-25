@@ -53,6 +53,19 @@ impl Rotation {
             Self::Deg270 => 270,
         }
     }
+
+    /// The rotation after `steps` more quarter turns clockwise; negative steps turn
+    /// counterclockwise. Any number of steps wraps around.
+    #[must_use]
+    pub fn turned(self, steps: i32) -> Self {
+        let quarter = i64::from(self.degrees() / 90) + i64::from(steps);
+        match quarter.rem_euclid(4) {
+            0 => Self::Deg0,
+            1 => Self::Deg90,
+            2 => Self::Deg180,
+            _ => Self::Deg270,
+        }
+    }
 }
 
 /// Drawing scale as printed in the title block, e.g. `1:2` (FR-DOC-05).
@@ -102,6 +115,9 @@ impl fmt::Display for Scale {
 pub enum SheetField {
     /// View rotation.
     Rotation(Rotation),
+    /// Quarter turns added to the view rotation, clockwise when positive. Applied to the sheet
+    /// as it is then, so quick turns add up (MF D.6).
+    RotateBy(i32),
     /// Length unit, `mm` or `in`.
     Unit(Unit),
     /// Length on the drawing of the scale, at least 1.
@@ -146,6 +162,7 @@ impl Sheet {
     pub fn set(&mut self, value: SheetField) {
         match value {
             SheetField::Rotation(v) => self.rotation = v,
+            SheetField::RotateBy(steps) => self.rotation = self.rotation.turned(steps),
             SheetField::Unit(v) => self.unit = v,
             SheetField::ScaleDrawing(v) => self.scale.drawing = v,
             SheetField::ScaleActual(v) => self.scale.actual = v,

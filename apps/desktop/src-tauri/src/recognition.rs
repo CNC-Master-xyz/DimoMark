@@ -18,7 +18,7 @@ use dimo_core::characteristic::FieldValue;
 use dimo_core::derivation::ToleranceDerivation;
 use dimo_core::geometry::OrientedBox;
 use dimo_core::proposal::{BalloonPlacement, ParseIssue, Proposal};
-use dimo_core::{Language, Length, SheetId, Unit};
+use dimo_core::{CharId, Command, Language, Length, SheetId, Unit};
 use dimo_detect::{
     BoxSelectContext, CalloutOnly, Interpreter, ToleranceEngine, box_select_with_notes,
     read_callout,
@@ -32,8 +32,8 @@ use tauri::{AppHandle, Manager};
 
 use crate::export::next_job_id;
 use crate::ipc::{ArgumentReason, CommandError, InternalReason, tile_service};
-use crate::project::with_session;
-use crate::session::RecognitionTarget;
+use crate::project::{emit_patched, with_session};
+use crate::session::{AppSession, ProjectPatched, RecognitionTarget};
 use crate::tiles::TileState;
 
 /// Something the tolerance engine could not decide, shown with a proposal, never stored.
@@ -271,6 +271,54 @@ pub fn read_typed(
         values: r.field_values(),
         parse_error: r.parse_error,
     }
+}
+
+/// Stores `text`, typed in the value editor, as the requirement text of characteristic `id`
+/// and reads it like a box selection (M2 decision 5), all as one undo step: kind, nominal,
+/// limits and rule are set with the text. The stored shorter leg of an angle is read with it,
+/// in its own unit (T2.9a). Text that does not parse, or a characteristic that is on no sheet,
+/// stores the text alone. Unchanged text (ignoring outer spaces) changes nothing.
+pub fn set_typed_text(
+    session: &mut AppSession,
+    id: CharId,
+    text: &str,
+) -> Result<ProjectPatched, CommandError> {
+    let project = session.project().ok_or(CommandError::NoProject)?;
+    let c = project
+        .characteristic(id)
+        .ok_or(dimo_core::CommandError::UnknownCharacteristic(id))?;
+    if c.requirement_text == text.trim() {
+        return session.execute(Command::Batch {
+            commands: Vec::new(),
+        });
+    }
+    let leg = c.shorter_leg;
+    let target =
+        dimo_detect::sheet_of(project, c).and_then(|sheet| session.recognition_target(sheet).ok());
+    let values = match target {
+        // The explanation is not used here, so its language does not matter.
+        Some(target) => read_typed(&target, text, leg, Language::En).values,
+        None => vec![FieldValue::RequirementText(text.to_owned())],
+    };
+    session.execute(Command::UpdateFields {
+        ids: vec![id],
+        values,
+    })
+}
+
+/// Stores text typed for characteristic `id` and its reading as one undo step
+/// ([`set_typed_text`], M2 decision 5). Also sent as `project-patched`.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_typed_callout_text(
+    app: AppHandle,
+    id: CharId,
+    text: String,
+) -> Result<ProjectPatched, CommandError> {
+    with_session(app, move |app, session| {
+        Ok(emit_patched(app, set_typed_text(session, id, &text)?))
+    })
+    .await
 }
 
 /// Box select: proposals for the text inside `region` of `sheet` (FR-REC-01, FR-REC-02), with

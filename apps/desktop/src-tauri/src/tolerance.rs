@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use dimo_core::{CharId, Command, HistoryEntry, TableRef, Unit};
+use dimo_core::{CharId, Command, HistoryEntry, TableRef, ToleranceField, Unit};
 use dimo_detect::ToleranceEngine;
 use dimo_tolerance::{
     ContextError, ExplainValues, MAX_TABLE_BYTES, ProjectContextError, TableImportError,
@@ -82,6 +82,27 @@ pub enum TableImport {
         /// What is wrong, in English, naming the file: diagnostic text for the "Details" line.
         message: String,
     },
+}
+
+/// What changing the general tolerance offers (T3.13, M3 decision 22).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub struct GeneralOffer {
+    /// Characteristics the update would change, at least 1.
+    pub count: u32,
+    /// True if the general tolerance was removed, so the update removes limits.
+    pub removing: bool,
+}
+
+/// Result of updating tolerance settings.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub struct SettingsUpdated {
+    /// The change as one undo step, also sent as `project-patched`.
+    pub patched: ProjectPatched,
+    /// If the general tolerance changed and characteristics would follow it: the offer to
+    /// update them. `null` otherwise.
+    pub general_offer: Option<GeneralOffer>,
 }
 
 /// Result of re-interpreting characteristics (T2.8).
@@ -234,6 +255,58 @@ pub fn reinterpret(
         skipped_manual: count(&plan.skipped_manual),
         skipped_unreadable: count(&plan.skipped_unreadable),
     })
+}
+
+/// Sets single tolerance settings as one undo step ([`Command::UpdateToleranceSettings`]) and
+/// says whether that calls for the offer of M3 decision 22: the general tolerance is another
+/// one than before and there are characteristics that would follow it. Rust compares the
+/// settings before and after, so the frontend decides nothing (rule 2, MF D.6).
+pub fn update_settings(
+    session: &mut AppSession,
+    values: Vec<ToleranceField>,
+) -> Result<SettingsUpdated, CommandError> {
+    let general = |session: &AppSession| {
+        session
+            .project()
+            .map(|p| p.settings.tolerance.general.clone())
+            .ok_or(CommandError::NoProject)
+    };
+    let before = general(session)?;
+    let patched = session.execute(Command::UpdateToleranceSettings { values })?;
+    let after = general(session)?;
+    let general_offer = if after == before {
+        None
+    } else {
+        // The settings are stored; a list that cannot be built only means no offer.
+        let candidates = general_update_candidates(session).unwrap_or_else(|error| {
+            tracing::warn!("no general tolerance offer: {error}");
+            Vec::new()
+        });
+        (!candidates.is_empty()).then(|| GeneralOffer {
+            count: count(&candidates),
+            removing: after.is_none(),
+        })
+    };
+    Ok(SettingsUpdated {
+        patched,
+        general_offer,
+    })
+}
+
+/// Sets single tolerance settings as one undo step and returns the offer to update the
+/// characteristics that follow the general tolerance, if it changed ([`update_settings`]).
+#[tauri::command]
+#[specta::specta]
+pub async fn update_tolerance_settings(
+    app: AppHandle,
+    values: Vec<ToleranceField>,
+) -> Result<SettingsUpdated, CommandError> {
+    with_session(app, move |app, session| {
+        let mut result = update_settings(session, values)?;
+        result.patched = emit_patched(app, result.patched);
+        Ok(result)
+    })
+    .await
 }
 
 /// The characteristics a new general tolerance would change (T3.13, M3 decision 22): rule "no
@@ -395,15 +468,6 @@ pub async fn reinterpret_characteristics(
         Ok(result)
     })
     .await
-}
-
-/// The characteristics the update after a general tolerance change would change (T3.13, M3
-/// decision 22): no tolerance yet or a general tolerance, never limits entered by hand. Empty
-/// if there is nothing to update.
-#[tauri::command]
-#[specta::specta]
-pub async fn general_tolerance_candidates(app: AppHandle) -> Result<Vec<CharId>, CommandError> {
-    with_session(app, |_, session| general_update_candidates(session)).await
 }
 
 /// Gives the characteristics without tolerance or with a general tolerance the current general

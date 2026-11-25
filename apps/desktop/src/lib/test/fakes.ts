@@ -86,9 +86,36 @@ export function fakeToleranceApi(overrides: Partial<ToleranceApi> = {}): Toleran
     importToleranceTable: unused,
     setShorterLeg: unused,
     shorterLegUnit: () => ok("mm"),
-    generalToleranceCandidates: () => ok([]),
+    updateToleranceSettings: unused,
     applyGeneralTolerance: unused,
     ...overrides,
+  };
+}
+
+/**
+ * `updateToleranceSettings` over a fake project: records the document command Rust executes
+ * for it (`update_tolerance_settings`) on `api`, and answers like Rust: when the values set the
+ * general tolerance, the offer for the characteristics `candidates()` names, none when it
+ * names none.
+ */
+export function settingsUpdateVia(
+  api: Pick<ProjectCommands, "execute">,
+  candidates: () => readonly string[] = () => [],
+): ToleranceApi["updateToleranceSettings"] {
+  return async (values) => {
+    const result = await api.execute({ type: "update_tolerance_settings", values });
+    if (result.status === "error") {
+      return result;
+    }
+    const general = values.find((v) => v.field === "general");
+    const count = general === undefined ? 0 : candidates().length;
+    return {
+      status: "ok",
+      data: {
+        patched: result.data,
+        general_offer: count > 0 ? { count, removing: general?.value === null } : null,
+      },
+    };
   };
 }
 

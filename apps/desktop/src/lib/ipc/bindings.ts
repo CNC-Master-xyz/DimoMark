@@ -148,6 +148,11 @@ export const commands = {
  *  later change of the sheet unit does not change it.
  */
 { kind: "stored"; value: Length } | null, language: Language) => typedError<TypedCallout, CommandError>(__TAURI_INVOKE("read_callout_text", { sheet, text, shorterLeg, language })),
+	/**
+	 *  Stores text typed for characteristic `id` and its reading as one undo step
+	 *  ([`set_typed_text`], M2 decision 5). Also sent as `project-patched`.
+	 */
+	setTypedCalloutText: (id: CharId, text: string) => typedError<ProjectPatched, CommandError>(__TAURI_INVOKE("set_typed_callout_text", { id, text })),
 	/**  The order and numbers `strategy` would give, without changing the project (FR-BAL-05). */
 	previewNumbering: (strategy: NumberingStrategy) => typedError<NumberingPreview, CommandError>(__TAURI_INVOKE("preview_numbering", { strategy })),
 	/**
@@ -173,11 +178,10 @@ export const commands = {
 	 */
 	reinterpretCharacteristics: (ids: CharId[]) => typedError<Reinterpreted, CommandError>(__TAURI_INVOKE("reinterpret_characteristics", { ids })),
 	/**
-	 *  The characteristics the update after a general tolerance change would change (T3.13, M3
-	 *  decision 22): no tolerance yet or a general tolerance, never limits entered by hand. Empty
-	 *  if there is nothing to update.
+	 *  Sets single tolerance settings as one undo step and returns the offer to update the
+	 *  characteristics that follow the general tolerance, if it changed ([`update_settings`]).
 	 */
-	generalToleranceCandidates: () => typedError<CharId[], CommandError>(__TAURI_INVOKE("general_tolerance_candidates")),
+	updateToleranceSettings: (values: ToleranceField[]) => typedError<SettingsUpdated, CommandError>(__TAURI_INVOKE("update_tolerance_settings", { values })),
 	/**
 	 *  Gives the characteristics without tolerance or with a general tolerance the current general
 	 *  tolerance, as one undo step (T3.13, M3 decision 22). Limits entered by hand never change.
@@ -1494,6 +1498,14 @@ export type FrameTimeReport = {
 	viewport: [(number | null), (number | null)],
 };
 
+/**  What changing the general tolerance offers (T3.13, M3 decision 22). */
+export type GeneralOffer = {
+	/**  Characteristics the update would change, at least 1. */
+	count: number,
+	/**  True if the general tolerance was removed, so the update removes limits. */
+	removing: boolean,
+};
+
 /**  Whether the entry is a command, an undo or a redo. */
 export type HistoryAction = 
 /**  A command was executed. */
@@ -2692,6 +2704,17 @@ export type Scale = {
 	actual: number,
 };
 
+/**  Result of updating tolerance settings. */
+export type SettingsUpdated = {
+	/**  The change as one undo step, also sent as `project-patched`. */
+	patched: ProjectPatched,
+	/**
+	 *  If the general tolerance changed and characteristics would follow it: the offer to
+	 *  update them. `null` otherwise.
+	 */
+	general_offer: GeneralOffer | null,
+};
+
 /**  The settings and what File > Options shows next to them. */
 export type SettingsView = {
 	/**  The stored settings. */
@@ -2760,6 +2783,11 @@ export type SheetCorners = {
 export type SheetField = 
 /**  View rotation. */
 { field: "rotation"; value: Rotation } | 
+/**
+ *  Quarter turns added to the view rotation, clockwise when positive. Applied to the sheet
+ *  as it is then, so quick turns add up (MF D.6).
+ */
+{ field: "rotate_by"; value: number } | 
 /**  Length unit, `mm` or `in`. */
 { field: "unit"; value: Unit } | 
 /**  Length on the drawing of the scale, at least 1. */

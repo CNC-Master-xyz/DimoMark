@@ -11,6 +11,9 @@ function apply(sheet: Sheet, value: SheetField): Sheet {
   switch (value.field) {
     case "rotation":
       return { ...sheet, rotation: value.value };
+    case "rotate_by":
+      // Rust adds the turn to the stored rotation; these tests only look at the command.
+      return sheet;
     case "unit":
       return { ...sheet, unit: value.value };
     case "scale_drawing":
@@ -110,25 +113,18 @@ describe("sheet commands (T1.8)", () => {
     });
   });
 
-  it("rotates clockwise and counterclockwise in quarter turns", async () => {
+  it("sends the turn, not the resulting rotation (MF D.6)", async () => {
     await rotateShownSheet(1);
-    expect(mocks.sheets[0]?.rotation).toBe("deg90");
     await rotateShownSheet(-1);
-    await rotateShownSheet(-1);
-    expect(mocks.sheets[0]?.rotation).toBe("deg270");
-    await rotateShownSheet(1);
-    await rotateShownSheet(1);
-    expect(mocks.sheets[0]?.rotation).toBe("deg90");
-  });
-
-  it("adds up quick presses instead of reading a stale rotation", async () => {
+    // Quick presses: every command carries its own turn, Rust adds them up.
     await Promise.all([rotateShownSheet(1), rotateShownSheet(1), rotateShownSheet(1)]);
-    expect(mocks.sheets[0]?.rotation).toBe("deg270");
-    expect(mocks.executed.map((c) => (c.type === "update_sheet" ? c.values : null))).toEqual([
-      [{ field: "rotation", value: "deg90" }],
-      [{ field: "rotation", value: "deg180" }],
-      [{ field: "rotation", value: "deg270" }],
-    ]);
+    expect(mocks.executed).toEqual(
+      [1, -1, 1, 1, 1].map((steps) => ({
+        type: "update_sheet",
+        sheet: "s1",
+        values: [{ field: "rotate_by", value: steps }],
+      })),
+    );
   });
 
   it("keeps both parts of a custom scale typed fast, one part per command (T3.18, MF F4)", async () => {

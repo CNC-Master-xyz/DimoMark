@@ -21,7 +21,7 @@ import CharacteristicDetail from "./CharacteristicDetail.svelte";
 import GeneralToleranceField from "$lib/shell/GeneralToleranceField.svelte";
 import GeneralToleranceOffer from "./GeneralToleranceOffer.svelte";
 import ToleranceSettings from "./ToleranceSettings.svelte";
-import { fakeProjectApi, fakeToleranceApi } from "$lib/test/fakes";
+import { fakeProjectApi, fakeToleranceApi, settingsUpdateVia } from "$lib/test/fakes";
 import { m, unitLabel } from "$lib/i18n";
 
 const DRAFT_GENERAL: ToleranceDerivation = {
@@ -184,10 +184,10 @@ function setup(importResult: TableImport = { result: "cancelled" }) {
       legUnit.asked.push(id);
       return Promise.resolve({ status: "ok", data: legUnit.unit });
     },
-    generalToleranceCandidates: () => {
+    updateToleranceSettings: settingsUpdateVia(api, () => {
       general.asked += 1;
-      return Promise.resolve({ status: "ok", data: general.candidates });
-    },
+      return general.candidates;
+    }),
     applyGeneralTolerance: () => {
       general.applied += 1;
       return Promise.resolve({

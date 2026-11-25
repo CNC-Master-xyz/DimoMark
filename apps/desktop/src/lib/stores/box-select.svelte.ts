@@ -9,15 +9,16 @@
  */
 
 import {
-  commands,
   type BalloonPlacement,
   type CharId,
   type CommandError,
-  type Language,
+  commands,
   type FieldValue,
   type InterpreterNote,
+  type Language,
   type LegInput,
   type OrientedBox,
+  type ProjectPatched,
   type Proposal,
   type ProposalView,
   type SheetId,
@@ -44,6 +45,8 @@ export interface RecognitionCommands {
     shorterLeg: LegInput | null,
     language: Language,
   ): Promise<Result<TypedCallout>>;
+  /** Stores typed text with its reading as one undo step (`set_typed_callout_text`). */
+  setTypedCalloutText(id: CharId, text: string): Promise<Result<ProjectPatched>>;
 }
 
 /** The shorter leg of a stored proposal or characteristic as text for its field (T2.9a). */

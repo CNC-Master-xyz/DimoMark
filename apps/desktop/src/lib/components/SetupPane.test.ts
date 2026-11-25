@@ -8,7 +8,7 @@ import { ProjectStore } from "$lib/stores/project.svelte";
 import { SetupStore } from "$lib/stores/setup.svelte";
 import { ToleranceStore } from "$lib/stores/tolerance.svelte";
 import SetupPane from "./SetupPane.svelte";
-import { fakeProjectApi, fakeToleranceApi } from "$lib/test/fakes";
+import { fakeProjectApi, fakeToleranceApi, settingsUpdateVia } from "$lib/test/fakes";
 
 const ISO_2768_1: ToleranceTableInfo = {
   table: { id: "iso-2768-1", version: 1 },
@@ -28,10 +28,10 @@ function stores(options: { created: boolean; candidates?: CharId[] } = { created
   const project = new ProjectStore(api);
   const toleranceApi = fakeToleranceApi({
     toleranceTables: () => Promise.resolve({ status: "ok", data: [ISO_2768_1] }),
-    generalToleranceCandidates: () => {
+    updateToleranceSettings: settingsUpdateVia(api, () => {
       asked.push("candidates");
-      return Promise.resolve({ status: "ok", data: options.candidates ?? [] });
-    },
+      return options.candidates ?? [];
+    }),
   });
   const tolerance = new ToleranceStore(toleranceApi, project);
   const tools: Tool[] = [];

@@ -7,7 +7,6 @@
 import type { Command, Patch, Rotation, Scale, Sheet, SheetField, Unit } from "$lib/ipc/bindings";
 import { documentStore } from "$lib/stores/document.svelte";
 import { projectStore } from "$lib/stores/project.svelte";
-import { rotatedBy, storedRotation, viewRotation } from "$lib/viewport/view-math";
 
 /** Length units a sheet can use. Never inferred from the sheet size (D-20). */
 export const SHEET_UNITS: readonly Unit[] = ["mm", "in"];
@@ -108,21 +107,18 @@ export function setShownScalePart(part: keyof Scale, value: number): Promise<Pat
   });
 }
 
-let rotating: Promise<unknown> = Promise.resolve();
-
 /**
- * Turns the shown sheet by `steps` quarter turns, clockwise when positive. Calls queue up, and
- * each one reads the rotation when its turn comes, so quick key presses add up.
+ * Turns the shown sheet by `steps` quarter turns, clockwise when positive. The command carries
+ * the turn, not the result: Rust applies it to the sheet as it is then, so quick key presses
+ * add up (MF D.6).
  */
-export function rotateShownSheet(steps: number): Promise<void> {
-  const turn = async (): Promise<void> => {
-    const sheet = shownSheet();
-    if (sheet) {
-      const rotation = storedRotation(rotatedBy(viewRotation(sheet.rotation), steps));
-      await projectStore.execute(updateSheetCommand(sheet, { rotation }));
-    }
-  };
-  const next = rotating.then(turn);
-  rotating = next.catch(() => undefined);
-  return next;
+export async function rotateShownSheet(steps: number): Promise<void> {
+  const sheet = shownSheet();
+  if (sheet) {
+    await projectStore.execute({
+      type: "update_sheet",
+      sheet: sheet.id,
+      values: [{ field: "rotate_by", value: steps }],
+    });
+  }
 }

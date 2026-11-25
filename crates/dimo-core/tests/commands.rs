@@ -969,3 +969,56 @@ fn image_edit_commands_written_before_r20_still_load() {
         Command::SetImageEdit { geometry: None, .. }
     ));
 }
+
+// MF D.6: a relative turn is applied to the sheet as it is then, so turns sent quickly add up
+// and every one is its own undo step (FR-DOC-05, NFR-REL-02).
+#[test]
+fn quarter_turns_add_up_and_undo_one_by_one() {
+    let (mut doc, mut env) = doc_with(0);
+    let sheet = common::sheet(doc.project(), 1);
+    let rotation = |doc: &Document| doc.project().sheet(sheet).unwrap().rotation;
+    let turn = |steps: i32| Command::UpdateSheet {
+        sheet,
+        values: vec![SheetField::RotateBy(steps)],
+    };
+    for expected in [
+        Rotation::Deg90,
+        Rotation::Deg180,
+        Rotation::Deg270,
+        Rotation::Deg0,
+    ] {
+        doc.execute(turn(1), &mut env).unwrap();
+        assert_eq!(rotation(&doc), expected);
+    }
+    doc.execute(turn(-1), &mut env).unwrap();
+    assert_eq!(rotation(&doc), Rotation::Deg270, "counterclockwise from 0");
+    doc.undo(&mut env).unwrap();
+    assert_eq!(rotation(&doc), Rotation::Deg0);
+    doc.undo(&mut env).unwrap();
+    assert_eq!(rotation(&doc), Rotation::Deg270);
+
+    // A full turn changes nothing and makes no undo step; any number of steps wraps.
+    let patch = doc.execute(turn(4), &mut env).unwrap();
+    assert!(patch.is_empty());
+    for (start, steps, expected) in [
+        (Rotation::Deg0, 5, Rotation::Deg90),
+        (Rotation::Deg90, -6, Rotation::Deg270),
+        (Rotation::Deg180, i32::MAX, Rotation::Deg90),
+        (Rotation::Deg270, i32::MIN, Rotation::Deg270),
+    ] {
+        assert_eq!(start.turned(steps), expected, "{start:?} by {steps}");
+    }
+    // Set and turn in one command apply in order.
+    doc.execute(
+        Command::UpdateSheet {
+            sheet,
+            values: vec![
+                SheetField::Rotation(Rotation::Deg0),
+                SheetField::RotateBy(1),
+            ],
+        },
+        &mut env,
+    )
+    .unwrap();
+    assert_eq!(rotation(&doc), Rotation::Deg90);
+}

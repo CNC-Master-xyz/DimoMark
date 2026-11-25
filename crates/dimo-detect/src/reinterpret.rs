@@ -257,13 +257,19 @@ fn tolerance_values(
 /// Unit of the sheet the characteristic sits on (D-20): its first balloon, else its first
 /// source region; mm if neither is known. A shorter leg typed for it is in this unit.
 pub fn sheet_unit(project: &Project, c: &Characteristic) -> Unit {
+    sheet_of(project, c)
+        .and_then(|id| project.sheet(id))
+        .map_or(Unit::Mm, |s| s.unit)
+}
+
+/// The sheet a characteristic is read on: the sheet of its first balloon, else of its first
+/// source region, `None` without either.
+pub fn sheet_of(project: &Project, c: &Characteristic) -> Option<dimo_core::SheetId> {
     project
         .balloons_of(c.id)
         .map(|b| b.sheet)
         .next()
         .or_else(|| c.sources.first().map(|s| s.sheet))
-        .and_then(|id| project.sheet(id))
-        .map_or(Unit::Mm, |s| s.unit)
 }
 
 #[cfg(test)]

@@ -7,6 +7,7 @@ import type {
   Language,
   LegInput,
   OrientedBox,
+  ProjectPatched,
   Proposal,
   ProposalView,
   SheetId,
@@ -16,7 +17,7 @@ import { FakeCommands } from "$lib/viewport/balloon-fixtures";
 import type { Placement } from "$lib/viewport/balloons";
 import { BalloonToolsStore } from "./balloon-tools.svelte";
 import { BoxSelectStore, withReading, type RecognitionCommands } from "./box-select.svelte";
-import { SHEET_ID, characteristic, emptyProject, loaded } from "./fixtures";
+import { SHEET_ID, characteristic, emptyProject, loaded, status } from "./fixtures";
 import { ProjectStore } from "./project.svelte";
 import { SelectionStore } from "./selection.svelte";
 import type { Result } from "$lib/ipc/result";
@@ -114,6 +115,12 @@ class FakeRecognition implements RecognitionCommands {
       return Promise.resolve({ status: "error", error: { kind: "no_project" } });
     }
     return ok(this.reading(text));
+  };
+  /** Texts stored through the one Rust command for typed text (MF D.6). */
+  typed: [string, string][] = [];
+  setTypedCalloutText = (id: string, text: string): Promise<Result<ProjectPatched>> => {
+    this.typed.push([id, text]);
+    return ok({ session: 1, revision: 1, patch: { changes: [] }, status: status(), drawing: null });
   };
 }
 
@@ -299,28 +306,27 @@ describe("shorter leg on the card (T2.9a)", () => {
 });
 
 describe("typed values (M2 decision 5)", () => {
-  it("sends a stored shorter leg with its own unit, never as text (T2.9a)", async () => {
-    const { project, recognition, tools } = setup();
+  it("hands the text to one Rust command, which reads and stores it (MF D.6)", async () => {
+    const { api, project, recognition, tools } = setup();
     const p = emptyProject();
     p.characteristics = [
       { ...characteristic("a", 1), kind: "angle", shorter_leg: { value: "40", unit: "mm" } },
     ];
     project.load(loaded(1, p), true);
     await tools.commitText("a", "45°");
-    expect(recognition.legs).toEqual([{ kind: "stored", value: { value: "40", unit: "mm" } }]);
+    // No read from here and no document command: the stored leg and the reading are Rust's.
+    expect(recognition.typed).toEqual([["a", "45°"]]);
+    expect(recognition.reads).toEqual([]);
+    expect(api.commands).toEqual([]);
   });
 
-  it("sets the fields Rust read from the text in one command", async () => {
-    const { api, project, recognition, tools } = setup();
+  it("sends nothing for unchanged text", async () => {
+    const { project, recognition, tools } = setup();
     const p = emptyProject();
-    p.characteristics = [characteristic("a", 1)];
+    p.characteristics = [{ ...characteristic("a", 1), requirement_text: "25±0.1" }];
     project.load(loaded(1, p), true);
-    await tools.commitText("a", "25±0.1");
-    expect(recognition.reads).toEqual(["25±0.1"]);
-    expect(recognition.legs).toEqual([null]);
-    expect(api.commands).toEqual([
-      { type: "update_fields", ids: ["a"], values: recognition.reading("25±0.1").values },
-    ]);
+    await tools.commitText("a", " 25±0.1 ");
+    expect(recognition.typed).toEqual([]);
   });
 });
 

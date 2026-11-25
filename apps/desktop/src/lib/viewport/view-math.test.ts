@@ -8,13 +8,11 @@ import {
   matrix,
   panBy,
   rotateView,
-  rotatedBy,
   rotatedSize,
   screenToSheet,
   sheetScreenRect,
   sheetToScreen,
   snapToDevicePixels,
-  storedRotation,
   viewRotation,
   visibleSheetRect,
   gestureZoomFactor,
@@ -375,15 +373,10 @@ describe("rotated view (T1.8, FR-DOC-05)", () => {
     }
   });
 
-  it("converts between stored rotations and view rotations", () => {
-    for (const rotation of ROTATIONS) {
-      expect(viewRotation(storedRotation(rotation))).toBe(rotation);
-    }
+  it("gives the view rotation of a stored rotation", () => {
+    expect(viewRotation("deg0")).toBe(0);
+    expect(viewRotation("deg90")).toBe(90);
+    expect(viewRotation("deg180")).toBe(180);
     expect(viewRotation("deg270")).toBe(270);
-    expect(rotatedBy(0, 1)).toBe(90);
-    expect(rotatedBy(0, -1)).toBe(270);
-    expect(rotatedBy(270, 1)).toBe(0);
-    expect(rotatedBy(90, 2)).toBe(270);
-    expect(rotatedBy(180, -5)).toBe(90);
   });
 });

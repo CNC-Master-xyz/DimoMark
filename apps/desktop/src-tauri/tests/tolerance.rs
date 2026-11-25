@@ -475,3 +475,138 @@ fn shorter_leg_keeps_its_unit_when_the_sheet_unit_changes() {
     assert_eq!(leg(&session), None);
     assert_eq!(limits(&session, id), (d("30.2"), d("29")));
 }
+
+// MF D.6, M3 decision 22: the settings command says itself whether the general tolerance
+// changed and what the update would touch. The frontend compares nothing.
+#[test]
+fn updating_the_general_tolerance_returns_the_offer() {
+    use dimo_core::ToleranceField;
+    use dimo_desktop::tolerance::GeneralOffer;
+
+    let Some(tiles) = service() else { return };
+    let mut session = AppSession::new(None);
+    session
+        .create_from_drawing(&tiles, &drawing(), false)
+        .unwrap();
+    let class = |class: &str| {
+        Some(TableClass {
+            table: TableRef {
+                id: "iso-2768-1".into(),
+                version: 1,
+            },
+            class: class.into(),
+        })
+    };
+    let set = |session: &mut AppSession, value| {
+        tolerance::update_settings(session, vec![ToleranceField::General(value)]).unwrap()
+    };
+
+    // Nothing follows the general tolerance yet: stored, no offer.
+    let first = set(&mut session, class("m"));
+    assert!(!first.patched.patch.is_empty());
+    assert_eq!(first.general_offer, None);
+    set(&mut session, None);
+
+    let plain = typed(&mut session, "50");
+    typed(&mut session, "Ø20 +0.1 -0");
+    let offered = set(&mut session, class("m"));
+    assert_eq!(
+        offered.general_offer,
+        Some(GeneralOffer {
+            count: 1,
+            removing: false
+        })
+    );
+    assert_eq!(limits(&session, plain), (None, None), "only offered");
+
+    // The same choice again changes nothing and offers nothing, although the candidate is
+    // still there.
+    let same = set(&mut session, class("m"));
+    assert!(same.patched.patch.is_empty());
+    assert_eq!(same.general_offer, None);
+    assert_eq!(
+        tolerance::general_update_candidates(&session).unwrap(),
+        [plain]
+    );
+
+    // Another setting leaves the general tolerance alone: no offer.
+    let places =
+        tolerance::update_settings(&mut session, vec![ToleranceField::MmPlaces(3)]).unwrap();
+    assert_eq!(places.general_offer, None);
+
+    // After the update, removing the general tolerance offers to remove the limits.
+    tolerance::apply_general(&mut session).unwrap();
+    assert_eq!(limits(&session, plain), (d("50.3"), d("49.7")));
+    let removed = set(&mut session, None);
+    assert_eq!(
+        removed.general_offer,
+        Some(GeneralOffer {
+            count: 1,
+            removing: true
+        })
+    );
+}
+
+// MF D.6, M2 decision 5: typed text and its reading are stored by one command under one lock,
+// with the stored shorter leg of an angle (T2.9a).
+#[test]
+fn typed_text_is_stored_with_its_reading_in_one_step() {
+    use dimo_desktop::recognition::set_typed_text;
+
+    let Some(tiles) = service() else { return };
+    let mut session = AppSession::new(None);
+    session
+        .create_from_drawing(&tiles, &drawing(), false)
+        .unwrap();
+    session.execute(general("m")).unwrap();
+    let id = add(&mut session, "old");
+    let by_hand = typed(&mut session, "50");
+
+    let patched = set_typed_text(&mut session, id, "50").unwrap();
+    assert!(!patched.patch.is_empty());
+    let project = session.project().unwrap();
+    let (c, reference) = (
+        project.characteristic(id).unwrap(),
+        project.characteristic(by_hand).unwrap(),
+    );
+    assert_eq!(c.requirement_text, "50");
+    assert_eq!(
+        (c.nominal, c.upper_limit, c.lower_limit, &c.derivation),
+        (
+            reference.nominal,
+            reference.upper_limit,
+            reference.lower_limit,
+            &reference.derivation
+        ),
+        "the same reading as read_callout_text plus update_fields"
+    );
+    assert_eq!(limits(&session, id), (d("50.3"), d("49.7")));
+
+    // One undo step for text and reading together.
+    session.undo().unwrap();
+    let undone = session.project().unwrap().characteristic(id).unwrap();
+    assert_eq!(undone.requirement_text, "old");
+    assert_eq!(undone.upper_limit, None);
+    session.redo().unwrap();
+
+    // The same text, also with outer spaces, changes nothing.
+    let same = set_typed_text(&mut session, id, " 50 ").unwrap();
+    assert!(same.patch.is_empty());
+    assert_eq!(same.revision, patched.revision + 2, "undo and redo only");
+
+    // Text that does not parse is stored as text; an unknown characteristic is refused.
+    set_typed_text(&mut session, id, "SEE NOTE").unwrap();
+    let c = session.project().unwrap().characteristic(id).unwrap();
+    assert_eq!(c.requirement_text, "SEE NOTE");
+
+    // The stored shorter leg of an angle is read with the new text.
+    let angle = add(&mut session, "x");
+    tolerance::apply_shorter_leg(&mut session, angle, Some("25")).unwrap();
+    set_typed_text(&mut session, angle, "30°").unwrap();
+    let with_leg = session.project().unwrap().characteristic(angle).unwrap();
+    assert!(with_leg.shorter_leg.is_some(), "the leg stays");
+    assert!(
+        with_leg.upper_limit.is_some(),
+        "the angle got its general tolerance"
+    );
+}

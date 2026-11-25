@@ -25,5 +25,5 @@ pub use interpret::{
 pub use read::{PARSER_ENGINE, Reading, read_callout};
 pub use reinterpret::{
     LegChange, LegOutcome, Reinterpretation, general_tolerance_update, reinterpret,
-    set_shorter_leg, sheet_unit,
+    set_shorter_leg, sheet_of, sheet_unit,
 };

@@ -11,7 +11,7 @@ import { sheetRegions } from "$lib/stores/sheet-regions.svelte";
 import { ToleranceStore } from "$lib/stores/tolerance.svelte";
 import { ViewStore, view as appView } from "$lib/stores/view.svelte";
 import PropertiesPane from "./PropertiesPane.svelte";
-import { fakeProjectApi, fakeToleranceApi } from "$lib/test/fakes";
+import { fakeProjectApi, fakeToleranceApi, settingsUpdateVia } from "$lib/test/fakes";
 
 function projectOf(): Project {
   const project = emptyProject();
@@ -53,7 +53,7 @@ function setup() {
       });
     },
     importToleranceTable: () => Promise.resolve({ status: "ok", data: { result: "cancelled" } }),
-    generalToleranceCandidates: () => Promise.resolve({ status: "ok", data: [] }),
+    updateToleranceSettings: settingsUpdateVia(api),
   });
   const numberingApi: NumberingApi = {
     previewNumbering: (strategy) =>

@@ -48,6 +48,7 @@ apply_image_edit
 # recognition
 propose_from_region
 read_callout_text
+set_typed_callout_text
 
 # numbering
 preview_numbering
@@ -58,7 +59,7 @@ tolerance_tables
 explain_characteristic
 characteristic_history
 reinterpret_characteristics
-general_tolerance_candidates
+update_tolerance_settings
 apply_general_tolerance
 set_shorter_leg
 shorter_leg_unit

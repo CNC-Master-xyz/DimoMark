@@ -13,7 +13,7 @@ import { MeasurementStore } from "$lib/stores/measurement.svelte";
 import { ProjectStore } from "$lib/stores/project.svelte";
 import { ToleranceStore } from "$lib/stores/tolerance.svelte";
 import FileInfo from "./FileInfo.svelte";
-import { fakeProjectApi, fakeToleranceApi, ok } from "$lib/test/fakes";
+import { fakeProjectApi, fakeToleranceApi, ok, settingsUpdateVia } from "$lib/test/fakes";
 
 const MEASURED: MeasurementState = {
   rows: [],
@@ -59,7 +59,7 @@ function setup() {
     explainCharacteristic: () => ok(null),
     characteristicHistory: () => ok([]),
     importToleranceTable: () => ok({ result: "cancelled" }),
-    generalToleranceCandidates: () => ok([]),
+    updateToleranceSettings: settingsUpdateVia(api),
   });
   const tolerance = new ToleranceStore(toleranceApi, project);
   const measurement = new MeasurementStore({

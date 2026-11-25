@@ -12,8 +12,6 @@ import type {
   CharId,
   Command,
   DeleteCheck,
-  FieldValue,
-  LegInput,
   OrientedBox,
   Patch,
   SheetId,
@@ -24,12 +22,7 @@ import { asCommandError } from "$lib/errors";
 import { frozenSet } from "$lib/sets";
 import { UNITS_PER_MM, groupMoves, type Placement } from "$lib/viewport/balloons";
 import { screenToSheet, type Rect, type ViewTransform } from "$lib/viewport/view-math";
-import {
-  boxSelect,
-  explainLanguage,
-  type BoxSelectStore,
-  type RecognitionCommands,
-} from "./box-select.svelte";
+import { boxSelect, type BoxSelectStore, type RecognitionCommands } from "./box-select.svelte";
 import { documentStore } from "./document.svelte";
 import { projectStore, type ProjectStore } from "./project.svelte";
 import { selection, type SelectionStore } from "./selection.svelte";
@@ -119,7 +112,7 @@ export class BalloonToolsStore {
   readonly #selection: SelectionStore;
   readonly #sheet: () => SheetId | undefined;
   readonly #boxSelect: BoxSelectStore | null;
-  readonly #recognition: Pick<RecognitionCommands, "readCalloutText"> | null;
+  readonly #recognition: Pick<RecognitionCommands, "setTypedCalloutText"> | null;
   readonly #deletion: DeleteCheckApi;
   /** Keys typed while a placement is pending, until the editor or card takes them. */
   #ahead: { typed: TypedAhead; target: AheadTarget } | null = null;
@@ -137,7 +130,7 @@ export class BalloonToolsStore {
     chosen: SelectionStore,
     sheet: () => SheetId | undefined,
     box: BoxSelectStore | null = null,
-    recognition: Pick<RecognitionCommands, "readCalloutText"> | null = null,
+    recognition: Pick<RecognitionCommands, "setTypedCalloutText"> | null = null,
     deletion: DeleteCheckApi = commands,
   ) {
     this.#project = project;
@@ -316,30 +309,29 @@ export class BalloonToolsStore {
   }
 
   /**
-   * Stores the text typed in the value editor, if it changed. Rust parses and interprets it like
-   * a box selection (M2 decision 5): kind, nominal, limits and rule are set in the same command.
-   * Text that does not parse is stored as requirement text only.
+   * Stores the text typed in the value editor, if it changed. One Rust command stores it and
+   * reads it like a box selection (M2 decision 5, MF D.6): kind, nominal, limits and rule are
+   * set in the same undo step, with the stored shorter leg of an angle (T2.9a). Text that does
+   * not parse is stored as requirement text only. Without recognition the text alone is set.
    */
   async commitText(id: CharId, text: string): Promise<void> {
     const current = this.#project.characteristicById.get(id);
     if (current === undefined || current.requirement_text === text.trim()) {
       return;
     }
-    let values: FieldValue[] = [{ field: "requirement_text", value: text }];
-    const sheet = this.#sheet();
-    if (this.#recognition && sheet !== undefined) {
-      // The stored shorter leg of an angle is read with the text, in its own unit (T2.9a).
-      const leg: LegInput | null = current.shorter_leg
-        ? { kind: "stored", value: current.shorter_leg }
-        : null;
-      const read = await this.#recognition
-        .readCalloutText(sheet, text, leg, explainLanguage())
-        .catch(() => null);
-      if (read?.status === "ok") {
-        values = read.data.values;
-      }
+    const recognition = this.#recognition;
+    if (recognition === null) {
+      await this.#project.execute({
+        type: "update_fields",
+        ids: [id],
+        values: [{ field: "requirement_text", value: text }],
+      });
+      return;
     }
-    await this.#project.execute({ type: "update_fields", ids: [id], values });
+    await this.#project.editWith(
+      () => recognition.setTypedCalloutText(id, text),
+      (patched) => patched,
+    );
   }
 
   /** Moves balloons or leader anchors as one undoable command (FR-BAL-12). */

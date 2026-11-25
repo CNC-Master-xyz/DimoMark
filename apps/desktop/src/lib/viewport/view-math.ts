@@ -54,26 +54,6 @@ export function viewRotation(rotation: Rotation): ViewRotation {
   return ROTATION_DEGREES[rotation];
 }
 
-/** The stored `Rotation` of a view rotation. */
-export function storedRotation(rotation: ViewRotation): Rotation {
-  switch (rotation) {
-    case 0:
-      return "deg0";
-    case 90:
-      return "deg90";
-    case 180:
-      return "deg180";
-    case 270:
-      return "deg270";
-  }
-}
-
-/** The rotation after `steps` clockwise quarter turns; negative steps turn counterclockwise. */
-export function rotatedBy(rotation: ViewRotation, steps: number): ViewRotation {
-  const quarter = (((rotation / 90 + steps) % 4) + 4) % 4;
-  return (quarter * 90) as ViewRotation;
-}
-
 /** The size of a sheet as it appears on screen: width and height swap at 90 and 270 degrees. */
 export function rotatedSize(size: Size, rotation: ViewRotation): Size {
   return rotation === 90 || rotation === 270 ? { width: size.height, height: size.width } : size;

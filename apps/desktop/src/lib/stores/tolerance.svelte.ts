@@ -23,7 +23,7 @@ import {
   type Project,
   type ProjectPatched,
   type Reinterpreted,
-  type TableClass,
+  type SettingsUpdated,
   type TableImport,
   type TableImportReason,
   type Unit,
@@ -43,7 +43,7 @@ export interface ToleranceApi {
   importToleranceTable(): Promise<Result<TableImport>>;
   setShorterLeg(id: CharId, leg: string | null): Promise<Result<LegSet>>;
   shorterLegUnit(id: CharId): Promise<Result<Unit>>;
-  generalToleranceCandidates(): Promise<Result<CharId[]>>;
+  updateToleranceSettings(values: ToleranceField[]): Promise<Result<SettingsUpdated>>;
   applyGeneralTolerance(): Promise<Result<Reinterpreted>>;
 }
 
@@ -53,6 +53,11 @@ export interface ToleranceProject {
   /** Revision of the open project; every applied patch raises it. */
   readonly revision: number;
   execute(command: Command): Promise<Patch | undefined>;
+  /** Runs an edit whose command Rust builds, in turn with the other edits. */
+  editWith<T>(
+    send: () => Promise<Result<T>>,
+    patchedOf: (answer: T) => ProjectPatched | null,
+  ): Promise<T | undefined>;
   applyPatched(event: ProjectPatched): void;
 }
 
@@ -151,18 +156,26 @@ export class ToleranceStore {
   /**
    * Sets single tolerance settings as one undo step (`update_tolerance_settings`); the command
    * carries only these fields, so a fast second edit keeps the first one (T3.18, MF F4). Limits
-   * of characteristics do not change. If the general tolerance changed, asks Rust which
-   * characteristics it would update and offers that (M3 decision 22); other edits withdraw an
-   * open offer.
+   * of characteristics do not change. Rust says in its answer whether the general tolerance
+   * changed and how many characteristics would follow it, which is offered (M3 decision 22,
+   * MF D.6); other edits withdraw an open offer.
    */
   async setSettings(values: ToleranceField[]): Promise<boolean> {
-    let general: TableClass | null | undefined;
-    for (const v of values) {
-      if (v.field === "general") {
-        general = v.value;
-      }
+    if (this.settings === null) {
+      return false;
     }
-    return this.#send({ type: "update_tolerance_settings", values }, general);
+    this.#offer = null;
+    this.generalUpdated = null;
+    const answer = await this.#project.editWith(
+      () => this.#api.updateToleranceSettings(values),
+      (updated) => updated.patched,
+    );
+    if (answer === undefined) {
+      return false;
+    }
+    const offer = answer.general_offer;
+    this.#offer = offer === null ? null : { ...offer, revision: this.#project.revision };
+    return true;
   }
 
   /** Adds a decimal place rule (`add_decimal_rule`); Rust refuses a second rule for its places. */
@@ -186,36 +199,14 @@ export class ToleranceStore {
     });
   }
 
-  /**
-   * Sends a tolerance settings command. `general` is the general tolerance it sets, `undefined`
-   * if it does not set one; a changed general tolerance leads to the offer of decision 22.
-   */
-  async #send(command: Command, general?: TableClass | null): Promise<boolean> {
-    const settings = this.settings;
-    if (settings === null) {
+  /** Sends a decimal rule command; it withdraws an open offer of decision 22. */
+  async #send(command: Command): Promise<boolean> {
+    if (this.settings === null) {
       return false;
     }
-    const generalChanged = general !== undefined && !sameChoice(general, settings.general);
     this.#offer = null;
     this.generalUpdated = null;
-    const patch = await this.#project.execute(command);
-    if (patch === undefined) {
-      return false;
-    }
-    if (generalChanged) {
-      await this.#offerGeneralUpdate(general === null);
-    }
-    return true;
-  }
-
-  async #offerGeneralUpdate(removing: boolean): Promise<void> {
-    const result = await call(() => this.#api.generalToleranceCandidates());
-    if (result.status === "error") {
-      this.error = result.error;
-      return;
-    }
-    const count = result.data.length;
-    this.#offer = count > 0 ? { count, removing, revision: this.#project.revision } : null;
+    return (await this.#project.execute(command)) !== undefined;
   }
 
   /** Not now: the offer goes away, nothing changes. */
@@ -362,14 +353,6 @@ export class ToleranceStore {
     this.#offer = null;
     this.generalUpdated = null;
   }
-}
-
-/** True if two table and class choices name the same table version and class. */
-function sameChoice(a: TableClass | null, b: TableClass | null): boolean {
-  if (a === null || b === null) {
-    return a === b;
-  }
-  return a.table.id === b.table.id && a.table.version === b.table.version && a.class === b.class;
 }
 
 /** Tolerance state of the app window. */
