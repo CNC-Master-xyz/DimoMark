@@ -1,8 +1,8 @@
 //! The open project of the app window and its IPC payloads (T1.5, 05 Architecture principle 1).
 //!
 //! [`AppSession`] holds at most one open project: the [`ProjectSession`] from `dimo-io` (document,
-//! undo history, journal), the lock that keeps other instances away, and the drawing opened in
-//! the tile service. It has no Tauri types, so tests drive it directly; `project.rs` wraps it in
+//! undo history, journal and the lock that keeps other instances away), and the drawing opened
+//! in the tile service. It has no Tauri types, so tests drive it directly; `project.rs` wraps it in
 //! commands and events.
 //!
 //! # What the frontend receives
@@ -32,7 +32,7 @@ use std::sync::Arc;
 
 use dimo_core::{Command, Environment, ImageEdit, Patch, ProjectInfo, Sha256Hex};
 use dimo_io::autosave;
-use dimo_io::lock::{LockOwner, ProjectLock};
+use dimo_io::lock::LockOwner;
 use dimo_io::project::{
     AutosaveTarget, Layout, NewProject, ProjectSession, create_from_drawing_file, open_drawing,
 };
@@ -224,7 +224,6 @@ impl AppSession {
             hash: created.source.render_key(),
             source: created.source,
             project: created.session,
-            lock: created.lock,
             revision: 0,
             journal_error: created
                 .autosave_error
@@ -253,9 +252,8 @@ impl AppSession {
             self.close(Some(tiles), discard)?;
         }
         let owner = self.owner();
-        let lock = ProjectLock::acquire(path, &owner)?;
-        let (project, report) = ProjectSession::open(path)?;
-        let open = Self::with_drawing(tiles, project, Some(lock))?;
+        let (project, report) = ProjectSession::open(path, &owner)?;
+        let open = Self::with_drawing(tiles, project)?;
         let notice = OpenNotice::from_report(&report, false);
         Ok(self.replace(tiles, open, discard, notice))
     }
@@ -274,7 +272,7 @@ impl AppSession {
         let Some(recovered) = autosave::recover_unsaved(&dir, &owner)? else {
             return Ok(false);
         };
-        let open = Self::with_drawing(tiles, recovered.session, Some(recovered.lock))?;
+        let open = Self::with_drawing(tiles, recovered.session)?;
         let notice = OpenNotice::from_report(&recovered.report, true);
         let loaded = self.replace(tiles, open, false, notice);
         self.pending_notice = loaded.notice;
@@ -286,7 +284,6 @@ impl AppSession {
     fn with_drawing(
         tiles: &TileService,
         project: ProjectSession,
-        lock: Option<ProjectLock>,
     ) -> Result<OpenProject, CommandError> {
         let opened = open_drawing(&project, tiles)?;
         let name = project
@@ -299,7 +296,6 @@ impl AppSession {
             hash: opened.source.render_key(),
             source: opened.source,
             project,
-            lock,
             revision: 0,
             journal_error: None,
             reported: Autosave::Clean,
@@ -370,7 +366,7 @@ impl AppSession {
         {
             tiles.close_document(&old.hash);
         }
-        // Dropping `old` releases its lock.
+        // Dropping `old` drops its project session, which releases the lock.
     }
 
     /// Saves to the project file. Fails with [`CommandError::Project`] (`no_file`) if it has
@@ -386,7 +382,7 @@ impl AppSession {
     }
 
     /// Saves to `path` as a ZIP file (or a project folder, if `path` is one), which becomes the
-    /// project file. Locks the new file first.
+    /// project file. The project session locks the new file first.
     pub fn save_as(&mut self, path: &Path) -> Result<ProjectStatusChanged, CommandError> {
         if self
             .open
@@ -398,9 +394,7 @@ impl AppSession {
         }
         let owner = self.owner();
         let open = self.open.as_mut().ok_or(CommandError::NoProject)?;
-        let lock = ProjectLock::acquire(path, &owner)?;
-        open.project.save_as(path, Layout::of(path))?;
-        open.lock = Some(lock);
+        open.project.save_as(path, Layout::of(path), &owner)?;
         open.journal_error = None;
         Ok(ProjectStatusChanged {
             session: self.session,
@@ -528,21 +522,22 @@ impl AppSession {
     /// Undoes the last command (NFR-REL-02).
     pub fn undo(&mut self) -> Result<ProjectPatched, CommandError> {
         let open = self.open.as_mut().ok_or(CommandError::NoProject)?;
-        let patch = open.project.document_mut().undo(&mut self.env)?;
+        let patch = open.project.undo(&mut self.env)?;
         Ok(Self::patched(self.session, open, patch))
     }
 
     /// Applies the last undone command again.
     pub fn redo(&mut self) -> Result<ProjectPatched, CommandError> {
         let open = self.open.as_mut().ok_or(CommandError::NoProject)?;
-        let patch = open.project.document_mut().redo(&mut self.env)?;
+        let patch = open.project.redo(&mut self.env)?;
         Ok(Self::patched(self.session, open, patch))
     }
 
     fn patched(session: u32, open: &mut OpenProject, patch: Patch) -> ProjectPatched {
         if !patch.is_empty() {
             open.revision += 1;
-            open.flush();
+            // The project session journaled the change; this keeps a failure for the status.
+            open.note_journal();
         }
         ProjectPatched {
             session,

@@ -83,10 +83,15 @@ fn create(name: &str, bytes: &[u8]) -> (CreatedProject, tempfile::TempDir) {
 fn saves_byte_identical(created: CreatedProject, dir: &std::path::Path) -> ProjectSession {
     let mut session = created.session;
     let first = dir.join("first.dimo");
-    session.save_as(&first, Layout::Zip).unwrap();
-    let (mut reopened, _) = ProjectSession::open(&first).unwrap();
+    session
+        .save_as(&first, Layout::Zip, &common::owner())
+        .unwrap();
+    drop(session); // releases the lock
+    let (mut reopened, _) = ProjectSession::open(&first, &common::owner()).unwrap();
     let second = dir.join("second.dimo");
-    reopened.save_as(&second, Layout::Zip).unwrap();
+    reopened
+        .save_as(&second, Layout::Zip, &common::owner())
+        .unwrap();
     assert_eq!(
         std::fs::read(&first).unwrap(),
         std::fs::read(&second).unwrap(),
@@ -187,8 +192,11 @@ fn reopening_uses_the_stored_edit_settings() {
     let plan = plan_image_edit(session.project(), created.source.as_ref(), 0, &turned).unwrap();
     session.execute(plan.command, &mut env).unwrap();
     let path = dir.path().join("turned.dimo");
-    session.save_as(&path, Layout::Zip).unwrap();
-    let (reopened, _) = ProjectSession::open(&path).unwrap();
+    session
+        .save_as(&path, Layout::Zip, &common::owner())
+        .unwrap();
+    drop(session); // releases the lock
+    let (reopened, _) = ProjectSession::open(&path, &common::owner()).unwrap();
     let source: Arc<dyn RasterSource> = open_drawing(&reopened, &ImagesOnly).unwrap().source;
     assert_ne!(source.render_key(), created.source.render_key());
     let size = source.sheet_size(0).unwrap();
@@ -280,13 +288,13 @@ fn an_edit_keeps_balloons_on_their_features_and_undo_restores_it() {
         "{r} {g} {b}"
     );
 
-    session.document_mut().undo(&mut env).unwrap();
+    session.undo(&mut env).unwrap();
     assert_eq!(
         *session.project(),
         before,
         "undo restores edit, sheet and balloon"
     );
-    session.document_mut().redo(&mut env).unwrap();
+    session.redo(&mut env).unwrap();
     assert_eq!(session.project().balloons[0].anchor, anchor);
 }
 

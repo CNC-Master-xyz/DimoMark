@@ -27,13 +27,12 @@ fn saved_project(dir: &Path, layout: Layout) -> (PathBuf, FixedEnvironment) {
     )
     .unwrap();
     let path = dir.join("part.dimo");
-    session.save_as(&path, layout).unwrap();
+    session.save_as(&path, layout, &common::owner()).unwrap();
     (path, env)
 }
 
 fn rename(session: &mut ProjectSession, env: &mut FixedEnvironment, name: &str) {
     session
-        .document_mut()
         .execute(
             Command::UpdateProjectInfo {
                 values: vec![ProjectInfoField::PartName(name.into())],
@@ -50,28 +49,28 @@ fn crash_after_journal_write_restores_all_commands() {
         let (path, mut env) = saved_project(dir.path(), layout);
         let saved = fs::read(&path).ok();
 
-        let (mut session, report) = ProjectSession::open(&path).unwrap();
+        let (mut session, report) = ProjectSession::open(&path, &common::owner()).unwrap();
         assert_eq!(report.recovered_entries, 0);
         assert!(
             session.journal_path().is_none(),
             "no journal without changes"
         );
 
-        // Two command batches, each flushed as the shell does after every batch.
-        common::edit(session.document_mut(), &mut env);
-        let written = session.flush_journal().unwrap();
+        // Every command, undo and redo journals itself.
+        common::edit(&mut session, &mut env);
+        let written = session.audit().len();
         assert!(written >= 8, "{written}");
-        session.document_mut().undo(&mut env).unwrap();
-        session.document_mut().undo(&mut env).unwrap();
-        session.document_mut().redo(&mut env).unwrap();
-        session.flush_journal().unwrap();
+        assert_eq!(session.flush_journal().unwrap(), 0, "nothing left to write");
+        session.undo(&mut env).unwrap();
+        session.undo(&mut env).unwrap();
+        session.redo(&mut env).unwrap();
         let expected: Project = session.project().clone();
         let expected_audit = session.audit().to_vec();
         assert!(journal_path(&path).exists());
         drop(session); // crash
 
         assert_eq!(fs::read(&path).ok(), saved, "the project file is untouched");
-        let (session, report) = ProjectSession::open(&path).unwrap();
+        let (session, report) = ProjectSession::open(&path, &common::owner()).unwrap();
         assert_eq!(report.recovered_entries, written + 3);
         assert!(!report.dropped_incomplete_line);
         assert_eq!(*session.project(), expected, "{layout:?}");
@@ -87,28 +86,28 @@ fn crash_after_journal_write_restores_all_commands() {
 fn crash_restores_samples_results_and_report_data() {
     let dir = tempfile::tempdir().unwrap();
     let (path, mut env) = saved_project(dir.path(), Layout::Zip);
-    let (mut session, _) = ProjectSession::open(&path).unwrap();
-    common::edit(session.document_mut(), &mut env);
-    common::edit_v2(session.document_mut(), &mut env);
-    session.flush_journal().unwrap();
-    common::edit_v3(session.document_mut(), &mut env);
+    let (mut session, _) = ProjectSession::open(&path, &common::owner()).unwrap();
+    common::edit(&mut session, &mut env);
+    // The session refuses settings that list a table it does not hold (M2 decision 4).
+    session.insert_table(common::TABLE.to_vec());
+    common::edit_v2(&mut session, &mut env);
+    common::edit_v3(&mut session, &mut env);
     let first = session.project().characteristics[0].id;
-    let doc = session.document_mut();
-    doc.execute(
-        Command::DeleteCharacteristics { ids: vec![first] },
-        &mut env,
-    )
-    .unwrap();
-    doc.undo(&mut env).unwrap();
-    doc.redo(&mut env).unwrap();
-    doc.undo(&mut env).unwrap();
-    session.flush_journal().unwrap();
+    session
+        .execute(
+            Command::DeleteCharacteristics { ids: vec![first] },
+            &mut env,
+        )
+        .unwrap();
+    session.undo(&mut env).unwrap();
+    session.redo(&mut env).unwrap();
+    session.undo(&mut env).unwrap();
     let expected: Project = session.project().clone();
     assert_eq!(expected.samples.len(), 3);
     assert!(!expected.results.is_empty() && !expected.issued_reports.is_empty());
     drop(session); // crash
 
-    let (session, report) = ProjectSession::open(&path).unwrap();
+    let (session, report) = ProjectSession::open(&path, &common::owner()).unwrap();
     assert!(report.recovered_entries > 0);
     assert_eq!(*session.project(), expected);
     assert_eq!(
@@ -123,18 +122,16 @@ fn recovery_survives_repeated_crashes_and_save_compacts() {
     let dir = tempfile::tempdir().unwrap();
     let (path, mut env) = saved_project(dir.path(), Layout::Zip);
 
-    let (mut session, _) = ProjectSession::open(&path).unwrap();
+    let (mut session, _) = ProjectSession::open(&path, &common::owner()).unwrap();
     rename(&mut session, &mut env, "first");
-    session.flush_journal().unwrap();
     drop(session); // crash
 
-    let (mut session, report) = ProjectSession::open(&path).unwrap();
+    let (mut session, report) = ProjectSession::open(&path, &common::owner()).unwrap();
     assert_eq!(report.recovered_entries, 1);
     rename(&mut session, &mut env, "second");
-    session.flush_journal().unwrap();
     drop(session); // crash again
 
-    let (mut session, report) = ProjectSession::open(&path).unwrap();
+    let (mut session, report) = ProjectSession::open(&path, &common::owner()).unwrap();
     assert_eq!(report.recovered_entries, 2);
     assert_eq!(session.project().info.part_name, "second");
 
@@ -148,8 +145,9 @@ fn recovery_survives_repeated_crashes_and_save_compacts() {
         2,
         "recovered entries are in the audit log"
     );
+    drop(session); // releases the lock
 
-    let (session, report) = ProjectSession::open(&path).unwrap();
+    let (session, report) = ProjectSession::open(&path, &common::owner()).unwrap();
     assert_eq!(report.recovered_entries, 0);
     assert_eq!(session.project().info.part_name, "second");
 }
@@ -158,9 +156,8 @@ fn recovery_survives_repeated_crashes_and_save_compacts() {
 fn an_incomplete_last_line_is_dropped() {
     let dir = tempfile::tempdir().unwrap();
     let (path, mut env) = saved_project(dir.path(), Layout::Zip);
-    let (mut session, _) = ProjectSession::open(&path).unwrap();
+    let (mut session, _) = ProjectSession::open(&path, &common::owner()).unwrap();
     rename(&mut session, &mut env, "kept");
-    session.flush_journal().unwrap();
     drop(session);
 
     // The crash hit in the middle of the next append.
@@ -172,16 +169,15 @@ fn an_incomplete_last_line_is_dropped() {
         .unwrap();
     drop(file);
 
-    let (mut session, report) = ProjectSession::open(&path).unwrap();
+    let (mut session, report) = ProjectSession::open(&path, &common::owner()).unwrap();
     assert_eq!(report.recovered_entries, 1);
     assert!(report.dropped_incomplete_line);
     assert_eq!(session.project().info.part_name, "kept");
 
     // Appending continues after the cut, so the next recovery reads every line.
     rename(&mut session, &mut env, "later");
-    session.flush_journal().unwrap();
     drop(session);
-    let (session, report) = ProjectSession::open(&path).unwrap();
+    let (session, report) = ProjectSession::open(&path, &common::owner()).unwrap();
     assert_eq!(report.recovered_entries, 2);
     assert!(!report.dropped_incomplete_line);
     assert_eq!(session.project().info.part_name, "later");
@@ -191,9 +187,8 @@ fn an_incomplete_last_line_is_dropped() {
 fn a_journal_for_another_state_is_moved_aside() {
     let dir = tempfile::tempdir().unwrap();
     let (path, mut env) = saved_project(dir.path(), Layout::Zip);
-    let (mut session, _) = ProjectSession::open(&path).unwrap();
+    let (mut session, _) = ProjectSession::open(&path, &common::owner()).unwrap();
     rename(&mut session, &mut env, "lost");
-    session.flush_journal().unwrap();
     drop(session);
 
     // The project file changed behind the journal's back (for example replaced by a copy).
@@ -201,7 +196,7 @@ fn a_journal_for_another_state_is_moved_aside() {
     other.project.info.customer = "someone else".into();
     other.save(&path, Layout::Zip).unwrap();
 
-    let (session, report) = ProjectSession::open(&path).unwrap();
+    let (session, report) = ProjectSession::open(&path, &common::owner()).unwrap();
     assert_eq!(report.recovered_entries, 0);
     let (reason, moved_to) = report.discarded_journal.unwrap();
     assert!(reason.contains("another state"), "{reason}");
@@ -218,9 +213,8 @@ fn entries_that_do_not_apply_are_never_half_replayed() {
     let (path, mut env) = saved_project(dir.path(), Layout::Zip);
     let base = ProjectFile::load(&path).unwrap().file.project;
 
-    let (mut session, _) = ProjectSession::open(&path).unwrap();
+    let (mut session, _) = ProjectSession::open(&path, &common::owner()).unwrap();
     rename(&mut session, &mut env, "one");
-    session.flush_journal().unwrap();
     let mut journal = OpenOptions::new()
         .append(true)
         .open(journal_path(&path))
@@ -242,9 +236,8 @@ fn entries_that_do_not_apply_are_never_half_replayed() {
 fn save_as_moves_the_project_and_drops_the_old_journal() {
     let dir = tempfile::tempdir().unwrap();
     let (path, mut env) = saved_project(dir.path(), Layout::Zip);
-    let (mut session, _) = ProjectSession::open(&path).unwrap();
+    let (mut session, _) = ProjectSession::open(&path, &common::owner()).unwrap();
     session
-        .document_mut()
         .execute(
             Command::LockNumbering {
                 reason: LockReason::Manual,
@@ -252,11 +245,12 @@ fn save_as_moves_the_project_and_drops_the_old_journal() {
             &mut env,
         )
         .unwrap();
-    session.flush_journal().unwrap();
     assert!(journal_path(&path).exists());
 
     let copy = dir.path().join("copy");
-    session.save_as(&copy, Layout::Folder).unwrap();
+    session
+        .save_as(&copy, Layout::Folder, &common::owner())
+        .unwrap();
     assert!(!journal_path(&path).exists());
     assert_eq!(
         session.location().unwrap(),
@@ -282,12 +276,11 @@ fn save_as_moves_the_project_and_drops_the_old_journal() {
 fn closing_without_saving_discards_the_journal() {
     let dir = tempfile::tempdir().unwrap();
     let (path, mut env) = saved_project(dir.path(), Layout::Zip);
-    let (mut session, _) = ProjectSession::open(&path).unwrap();
+    let (mut session, _) = ProjectSession::open(&path, &common::owner()).unwrap();
     rename(&mut session, &mut env, "unwanted");
-    session.flush_journal().unwrap();
     session.discard_journal().unwrap();
     drop(session);
-    let (session, report) = ProjectSession::open(&path).unwrap();
+    let (session, report) = ProjectSession::open(&path, &common::owner()).unwrap();
     assert_eq!(report, dimo_io::project::OpenReport::default());
     assert_eq!(session.project().info.part_name, "Bracket");
 }
@@ -304,7 +297,12 @@ fn unsaved_projects_keep_entries_in_the_audit_log() {
     )
     .unwrap();
     rename(&mut session, &mut env, "draft");
-    assert_eq!(session.flush_journal().unwrap(), 1);
+    assert_eq!(
+        session.flush_journal().unwrap(),
+        0,
+        "the command moved its entry"
+    );
+    assert!(session.journal_error().is_none());
     assert!(session.journal_path().is_none());
     assert_eq!(session.audit().len(), 1);
     assert!(matches!(
@@ -328,9 +326,6 @@ fn modified_follows_the_audit_log_not_the_clock() {
     assert!(session.current_drawing().is_some_and(|d| !d.is_empty()));
     common::at(&mut env, "2026-03-02T09:30:00Z");
     rename(&mut session, &mut env, "draft");
-    // Pending in the document, not yet flushed.
-    assert_eq!(session.modified().as_str(), "2026-03-02T09:30:00Z");
-    session.flush_journal().unwrap();
     assert_eq!(session.modified().as_str(), "2026-03-02T09:30:00Z");
 }
 
@@ -354,16 +349,14 @@ fn a_table_imported_before_a_crash_is_kept() {
     for layout in [Layout::Zip, Layout::Folder] {
         let dir = tempfile::tempdir().unwrap();
         let (path, mut env) = saved_project(dir.path(), layout);
-        let (mut session, _) = ProjectSession::open(&path).unwrap();
+        let (mut session, _) = ProjectSession::open(&path, &common::owner()).unwrap();
         let hash = session.insert_table(common::TABLE.to_vec());
         let command = with_table(&session, hash);
         assert_eq!(session.missing_table(&command), None);
-        session.document_mut().execute(command, &mut env).unwrap();
-        session.flush_journal().unwrap();
+        session.execute(command, &mut env).unwrap();
         // Undo and redo after the table line: the table is written once.
-        session.document_mut().undo(&mut env).unwrap();
-        session.document_mut().redo(&mut env).unwrap();
-        session.flush_journal().unwrap();
+        session.undo(&mut env).unwrap();
+        session.redo(&mut env).unwrap();
         let expected = session.project().clone();
         drop(session); // crash
 
@@ -373,15 +366,14 @@ fn a_table_imported_before_a_crash_is_kept() {
             1,
             "{layout:?}"
         );
-        let (mut session, report) = ProjectSession::open(&path).unwrap();
+        let (mut session, report) = ProjectSession::open(&path, &common::owner()).unwrap();
         assert_eq!(report.recovered_entries, 3);
         assert_eq!(*session.project(), expected);
         assert_eq!(session.table(&hash), Some(common::TABLE));
         // Another crash after more changes still has the table.
         rename(&mut session, &mut env, "after");
-        session.flush_journal().unwrap();
         drop(session);
-        let (mut session, report) = ProjectSession::open(&path).unwrap();
+        let (mut session, report) = ProjectSession::open(&path, &common::owner()).unwrap();
         assert_eq!(report.recovered_entries, 4);
         assert_eq!(session.table(&hash), Some(common::TABLE));
         session.save().unwrap();
@@ -407,15 +399,16 @@ fn a_table_of_an_unsaved_project_survives_a_crash() {
     .unwrap();
     let hash = session.insert_table(common::TABLE.to_vec());
     let command = with_table(&session, hash);
-    session.document_mut().execute(command, &mut env).unwrap();
-    session.flush_journal().unwrap();
+    session.execute(command, &mut env).unwrap();
     drop(session); // crash
 
-    let (mut session, report) = ProjectSession::open_autosaved(&base).unwrap();
+    let (mut session, report) = ProjectSession::open_autosaved(&base, &common::owner()).unwrap();
     assert_eq!(report.recovered_entries, 1);
     assert_eq!(session.table(&hash), Some(common::TABLE));
     let target = dir.path().join("saved.dimo");
-    session.save_as(&target, Layout::Zip).unwrap();
+    session
+        .save_as(&target, Layout::Zip, &common::owner())
+        .unwrap();
     assert_eq!(
         ProjectFile::load(&target).unwrap().file.table(&hash),
         Some(common::TABLE)
@@ -427,11 +420,10 @@ fn a_table_of_an_unsaved_project_survives_a_crash() {
 fn a_damaged_table_line_sets_the_journal_aside() {
     let dir = tempfile::tempdir().unwrap();
     let (path, mut env) = saved_project(dir.path(), Layout::Zip);
-    let (mut session, _) = ProjectSession::open(&path).unwrap();
+    let (mut session, _) = ProjectSession::open(&path, &common::owner()).unwrap();
     let hash = session.insert_table(common::TABLE.to_vec());
     let command = with_table(&session, hash);
-    session.document_mut().execute(command, &mut env).unwrap();
-    session.flush_journal().unwrap();
+    session.execute(command, &mut env).unwrap();
     drop(session);
     let journal = fs::read_to_string(journal_path(&path)).unwrap();
     fs::write(
@@ -439,7 +431,69 @@ fn a_damaged_table_line_sets_the_journal_aside() {
         journal.replace("Shop general tolerances", "Changed"),
     )
     .unwrap();
-    let (_, report) = ProjectSession::open(&path).unwrap();
+    let (_, report) = ProjectSession::open(&path, &common::owner()).unwrap();
     let (reason, _) = report.discarded_journal.unwrap();
     assert!(reason.contains("damaged table"), "{reason}");
+}
+
+// MF D.1: the session journals every change itself, also undo and redo. Nobody calls
+// `flush_journal` here, and the crash still loses nothing (NFR-REL-01).
+#[test]
+fn execute_undo_and_redo_journal_themselves() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, mut env) = saved_project(dir.path(), Layout::Zip);
+    let (mut session, _) = ProjectSession::open(&path, &common::owner()).unwrap();
+    assert_eq!(session.change_stamp(), 0);
+    rename(&mut session, &mut env, "one");
+    rename(&mut session, &mut env, "two");
+    session.undo(&mut env).unwrap();
+    assert_eq!(session.change_stamp(), 3, "one per change");
+    assert!(session.journal_error().is_none());
+    let expected = session.project().clone();
+    drop(session); // crash
+
+    let (mut session, report) = ProjectSession::open(&path, &common::owner()).unwrap();
+    assert_eq!(report.recovered_entries, 3);
+    assert_eq!(*session.project(), expected);
+    assert_eq!(session.project().info.part_name, "one");
+    session.redo(&mut env).unwrap_err(); // the undo history does not survive a crash
+    assert_eq!(session.change_stamp(), 0, "a refused redo is no change");
+}
+
+// MF D.1: the session holds the project lock (T1.5). A second session on the same file is
+// refused until the first is dropped, and "save as" moves the lock to the new file.
+#[test]
+fn the_session_holds_the_project_lock() {
+    use dimo_io::lock::lock_path;
+    use dimo_io::project::ProjectError;
+
+    let dir = tempfile::tempdir().unwrap();
+    let (path, _) = saved_project(dir.path(), Layout::Zip);
+    let (mut session, _) = ProjectSession::open(&path, &common::owner()).unwrap();
+    assert!(lock_path(&path).exists());
+    assert!(matches!(
+        ProjectSession::open(&path, &common::owner()),
+        Err(ProjectError::InUse { .. })
+    ));
+
+    let copy = dir.path().join("copy.dimo");
+    session
+        .save_as(&copy, Layout::Zip, &common::owner())
+        .unwrap();
+    assert!(lock_path(&copy).exists());
+    assert!(!lock_path(&path).exists(), "the old file is free again");
+    let (other, _) = ProjectSession::open(&path, &common::owner()).unwrap();
+    // Saving again to its own file needs no second lock.
+    session
+        .save_as(&copy, Layout::Zip, &common::owner())
+        .unwrap();
+    // A file another session holds is refused, and the session keeps its own file.
+    assert!(matches!(
+        session.save_as(&path, Layout::Zip, &common::owner()),
+        Err(ProjectError::InUse { .. })
+    ));
+    assert_eq!(session.location().unwrap().0, copy.as_path());
+    drop(other);
+    drop(session);
+    assert!(!lock_path(&copy).exists());
 }

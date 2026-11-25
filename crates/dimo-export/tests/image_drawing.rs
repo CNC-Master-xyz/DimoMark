@@ -141,8 +141,14 @@ fn an_image_project_exports_the_same_bytes_after_save_and_reopen() {
 
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("photo.dimo");
-    session.save_as(&path, Layout::Zip).unwrap();
-    let (reopened, _) = ProjectSession::open(&path).unwrap();
+    let owner = dimo_io::lock::LockOwner {
+        user: "tester".to_owned(),
+        pid: 1,
+        since: Timestamp::parse("2026-03-01T08:00:00Z").unwrap(),
+    };
+    session.save_as(&path, Layout::Zip, &owner).unwrap();
+    drop(session); // releases the lock
+    let (reopened, _) = ProjectSession::open(&path, &owner).unwrap();
     // The reopened drawing has the stored edit (A4) and the sheets the project records.
     let source = open_drawing(&reopened, &ImagesOnly).unwrap().source;
     let sheet = reopened.project().current_revision().unwrap().sheets[0].size;

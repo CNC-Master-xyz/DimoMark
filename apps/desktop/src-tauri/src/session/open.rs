@@ -1,11 +1,10 @@
-//! The project that is open in the app: its session from `dimo-io`, lock, drawing, revision
-//! and autosave state.
+//! The project that is open in the app: its session from `dimo-io`, drawing, revision and
+//! autosave state.
 
 use std::path::Path;
 use std::sync::Arc;
 
 use dimo_core::Sha256Hex;
-use dimo_io::lock::ProjectLock;
 use dimo_io::project::ProjectSession;
 use dimo_pdf::RasterSource;
 
@@ -15,16 +14,15 @@ use crate::ipc::{AutosaveReason, DocumentInfo};
 /// A project that is open in the app.
 #[derive(Debug)]
 pub(super) struct OpenProject {
+    /// Holds the project lock; dropping it releases the project for other instances.
     pub(super) project: ProjectSession,
-    /// Held while open; dropping it releases the project for other instances.
-    #[allow(dead_code, reason = "held for its Drop")]
-    pub(super) lock: Option<ProjectLock>,
     pub(super) drawing: DocumentInfo,
     pub(super) hash: Sha256Hex,
     /// The drawing source registered in the tile service under `hash`.
     pub(super) source: Arc<dyn RasterSource>,
     pub(super) revision: u32,
-    /// Error of the last journal write, cleared by the next successful one.
+    /// Error of the last journal write, cleared by the next successful one. A new project
+    /// that could not get an autosave file starts with that error.
     pub(super) journal_error: Option<(AutosaveReason, String)>,
     /// Autosave state last sent to the frontend.
     pub(super) reported: Autosave,
@@ -77,16 +75,19 @@ impl OpenProject {
         }
     }
 
-    /// Writes pending audit entries to the journal and remembers a failure (D-28).
+    /// Retries the journal write, for the autosave timer and before the app ends (D-28).
     pub(super) fn flush(&mut self) {
-        self.journal_error = match self.project.flush_journal() {
-            Ok(_) => None,
-            Err(error) => {
-                // The session target, as before the split, so log searches keep working.
-                tracing::warn!(target: "dimo_desktop::session", "autosave journal write failed: {error}");
-                Some((AutosaveReason::of(&error), error.to_string()))
-            }
-        };
+        self.project.autosave();
+        self.note_journal();
+    }
+
+    /// Takes over the result of the project session's last journal write for the status.
+    pub(super) fn note_journal(&mut self) {
+        self.journal_error = self.project.journal_error().map(|error| {
+            // The session target, as before the split, so log searches keep working.
+            tracing::warn!(target: "dimo_desktop::session", "autosave journal write failed: {error}");
+            (AutosaveReason::of(error), error.to_string())
+        });
     }
 
     pub(super) fn path(&self) -> Option<&Path> {

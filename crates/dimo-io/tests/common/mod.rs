@@ -23,6 +23,51 @@ use dimo_io::project::{ImportedDrawing, ProjectFile, SheetInfo, import_drawing, 
 /// Stand-in drawing file. `dimo-io` never parses it, it only stores and hashes it.
 pub const DRAWING: &[u8] = b"%PDF-1.7\n% dimo-io test drawing, not a renderable PDF\n%%EOF\n";
 
+/// What the edit scripts run on: a bare document, or a session that journals each command.
+pub trait Edits {
+    fn project(&self) -> &Project;
+    fn execute(
+        &mut self,
+        command: Command,
+        env: &mut dyn dimo_core::Environment,
+    ) -> Result<dimo_core::Patch, dimo_core::CommandError>;
+}
+
+impl Edits for Document {
+    fn project(&self) -> &Project {
+        Document::project(self)
+    }
+    fn execute(
+        &mut self,
+        command: Command,
+        env: &mut dyn dimo_core::Environment,
+    ) -> Result<dimo_core::Patch, dimo_core::CommandError> {
+        Document::execute(self, command, env)
+    }
+}
+
+impl Edits for dimo_io::project::ProjectSession {
+    fn project(&self) -> &Project {
+        dimo_io::project::ProjectSession::project(self)
+    }
+    fn execute(
+        &mut self,
+        command: Command,
+        env: &mut dyn dimo_core::Environment,
+    ) -> Result<dimo_core::Patch, dimo_core::CommandError> {
+        dimo_io::project::ProjectSession::execute(self, command, env)
+    }
+}
+
+/// Who holds the locks of the test sessions.
+pub fn owner() -> dimo_io::lock::LockOwner {
+    dimo_io::lock::LockOwner {
+        user: "tester".to_owned(),
+        pid: 1,
+        since: Timestamp::parse("2026-03-01T08:00:00Z").unwrap(),
+    }
+}
+
 pub fn env() -> FixedEnvironment {
     let mut env = FixedEnvironment::new();
     env.set_user("tester");
@@ -81,7 +126,7 @@ fn dec(text: &str) -> FieldValue {
 /// Commands that touch every kind of change: adds with decimals and regions, field updates,
 /// balloon moves and styles, deletion and a numbering lock.
 #[allow(clippy::too_many_lines, reason = "one linear script of test commands")]
-pub fn edit(document: &mut Document, env: &mut FixedEnvironment) {
+pub fn edit(document: &mut impl Edits, env: &mut FixedEnvironment) {
     let sheet = document.project().revisions[0].sheets[0].id;
     let add = |x: f64, y: f64, values: Vec<FieldValue>| Command::AddCharacteristic {
         sheet,
@@ -235,7 +280,7 @@ fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
 /// settings with a custom table, zone grid and views, an accepted proposal inserted with a
 /// letter suffix while locked, and a rule derivation (T2.4).
 #[allow(clippy::too_many_lines, reason = "one linear script of test commands")]
-pub fn edit_v2(document: &mut Document, env: &mut FixedEnvironment) {
+pub fn edit_v2(document: &mut impl Edits, env: &mut FixedEnvironment) {
     let sheet = document.project().revisions[0].sheets[0].id;
     let first = document.project().characteristics[0].id;
     let second = document.project().characteristics[1].id;
@@ -391,7 +436,7 @@ pub fn crate_dir() -> PathBuf {
 /// typed and cleared (variable with typed digits, attribute, comment), a result type, report
 /// info, a revision label and an issued report record.
 #[allow(clippy::too_many_lines, reason = "one linear script of test commands")]
-pub fn edit_v3(document: &mut Document, env: &mut FixedEnvironment) {
+pub fn edit_v3(document: &mut impl Edits, env: &mut FixedEnvironment) {
     at(env, "2026-03-02T07:30:00Z");
     document
         .execute(Command::AddSamples { count: 3 }, env)

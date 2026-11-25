@@ -89,12 +89,11 @@ pub struct NewProject {
 /// A new project and the opened drawing.
 #[derive(Debug)]
 pub struct CreatedProject {
-    /// The project, not saved yet.
+    /// The project, not saved yet. If it is autosaved, it holds the lock of its autosave base
+    /// file.
     pub session: ProjectSession,
     /// The drawing of its revision, open in the opener (the tile service in the app).
     pub source: Arc<dyn RasterSource>,
-    /// Lock of the autosave base file, if the project is autosaved.
-    pub lock: Option<ProjectLock>,
     /// Why the project is not autosaved although an autosave folder was given. The project is
     /// created anyway; its changes are not protected until the first save.
     pub autosave_error: Option<ProjectError>,
@@ -184,10 +183,9 @@ pub fn create_from_drawing(
         Ok::<_, CreateError>(start_session(drawing, options, env)?)
     })();
     match created {
-        Ok((session, lock, autosave_error)) => Ok(CreatedProject {
+        Ok((session, autosave_error)) => Ok(CreatedProject {
             session,
             source: handle.source,
-            lock,
             autosave_error,
         }),
         Err(error) => {
@@ -223,7 +221,7 @@ fn start_session(
     drawing: ImportedDrawing,
     options: NewProject,
     env: &mut dyn Environment,
-) -> Result<(ProjectSession, Option<ProjectLock>, Option<ProjectError>), ProjectError> {
+) -> Result<(ProjectSession, Option<ProjectError>), ProjectError> {
     let NewProject {
         info,
         report_info,
@@ -240,10 +238,12 @@ fn start_session(
                 report_info: report_info.clone(),
                 autosave_base: Some(base),
             };
-            Ok::<_, ProjectError>((ProjectSession::create(drawing.clone(), options)?, lock))
+            let mut session = ProjectSession::create(drawing.clone(), options)?;
+            session.hold(lock);
+            Ok::<_, ProjectError>(session)
         })();
         match autosaved {
-            Ok((session, lock)) => return Ok((session, Some(lock), None)),
+            Ok(session) => return Ok((session, None)),
             Err(error) => {
                 tracing::warn!("new project without autosave: {error}");
                 autosave_error = Some(error);
@@ -255,11 +255,7 @@ fn start_session(
         report_info,
         autosave_base: None,
     };
-    Ok((
-        ProjectSession::create(drawing, options)?,
-        None,
-        autosave_error,
-    ))
+    Ok((ProjectSession::create(drawing, options)?, autosave_error))
 }
 
 /// Opens the drawing of the current revision of `project` through the source its revision

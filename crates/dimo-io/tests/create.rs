@@ -156,7 +156,7 @@ fn a_pdf_becomes_a_project_with_the_sheets_the_reader_found() {
         "initial state, no undo step"
     );
     assert_eq!(created.source.content_hash(), &revision.sha256);
-    assert!(created.lock.is_none() && created.autosave_error.is_none());
+    assert!(created.autosave_error.is_none());
     assert_eq!(
         created.session.drawing(&revision.sha256),
         Some(common::DRAWING)
@@ -258,7 +258,11 @@ fn a_new_project_is_autosaved_or_created_without_autosave() {
     .unwrap();
     let base = created.session.autosave_path().unwrap().to_owned();
     assert!(base.starts_with(&autosave_dir) && base.is_file());
-    assert!(created.lock.is_some() && created.autosave_error.is_none());
+    assert!(
+        dimo_io::lock::lock_path(&base).exists(),
+        "the session holds the lock"
+    );
+    assert!(created.autosave_error.is_none());
     let saved = ProjectFile::load(&base).unwrap().file;
     assert_eq!(saved.project, *created.session.project());
 
@@ -281,7 +285,6 @@ fn a_new_project_is_autosaved_or_created_without_autosave() {
     )
     .unwrap();
     assert!(created.session.autosave_path().is_none());
-    assert!(created.lock.is_none());
     assert!(matches!(
         created.autosave_error,
         Some(ProjectError::Io { .. })
@@ -376,8 +379,10 @@ fn test_drawing_1_creates_saves_and_reopens() {
 
     let dir = tempfile::tempdir().unwrap();
     let saved = dir.path().join("test_drawing_1.dimo");
-    session.save_as(&saved, Layout::Zip).unwrap();
-    let (reopened, _) = ProjectSession::open(&saved).unwrap();
+    session
+        .save_as(&saved, Layout::Zip, &common::owner())
+        .unwrap();
+    let (reopened, _) = ProjectSession::open(&saved, &common::owner()).unwrap();
     assert_eq!(
         reopened.drawing(&revision.sha256).unwrap(),
         bytes.as_slice(),

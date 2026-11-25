@@ -43,6 +43,10 @@
   Mechanics: `command::execute` compiles a `Command` into primitive `patch::Change`s with
   before and after state; undo applies the inverted changes in reverse order, redo the same
   changes again; `document::Document` keeps the history and the audit entries.
+- An open project changes only through `dimo_io::project::ProjectSession::execute`, `undo` and
+  `redo`. They write the autosave journal themselves (D-28); a failed write is kept in
+  `journal_error()` and retried by `autosave()`. The session also holds the project lock from
+  `open` or `save_as` until it is dropped. Callers never flush or lock (MF D.1).
 - `dimo-core` has no IO, clock or randomness. New IDs, the time and the audit user come from an
   `env::Environment` passed into each command (`FixedEnvironment` in tests), rule 11.
 - Parse errors in `dimo-notation` are values with a position, not panics.

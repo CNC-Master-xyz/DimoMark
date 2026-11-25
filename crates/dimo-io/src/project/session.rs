@@ -2,14 +2,19 @@
 //!
 //! The desktop shell keeps one [`ProjectSession`] per window and
 //!
-//! 1. executes commands on [`ProjectSession::document_mut`],
-//! 2. calls [`ProjectSession::flush_journal`] after each command batch and every
-//!    [`AUTOSAVE_INTERVAL`](crate::journal::AUTOSAVE_INTERVAL),
+//! 1. changes the project with [`ProjectSession::execute`], [`ProjectSession::undo`] and
+//!    [`ProjectSession::redo`], which write the journal themselves,
+//! 2. calls [`ProjectSession::autosave`] every
+//!    [`AUTOSAVE_INTERVAL`](crate::journal::AUTOSAVE_INTERVAL) to retry a failed journal write,
 //! 3. calls [`ProjectSession::save`] or [`ProjectSession::save_as`] on request, which writes the
 //!    project file and deletes the journal (compaction),
 //! 4. calls [`ProjectSession::discard_journal`] when the user closes without saving.
 //!
 //! If the process dies in between, the journal survives and [`ProjectSession::open`] replays it.
+//!
+//! The session holds the lock that keeps other instances away from its file
+//! ([`crate::lock`]): [`ProjectSession::open`] and [`ProjectSession::save_as`] take it, a new
+//! project holds the lock of its autosave base file. Dropping the session releases it.
 //!
 //! A project that was never saved has no file to continue. Created with an autosave base file
 //! ([`CreateOptions::autosave_base`]), its initial state is written to an autosave base file
@@ -29,6 +34,7 @@ use super::error::ProjectError;
 use super::import::ImportedDrawing;
 use super::{Layout, ProjectFile};
 use crate::journal::{self, Journal, Recovery};
+use crate::lock::{LockOwner, ProjectLock};
 
 /// How [`ProjectSession::create`] starts a project.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -69,6 +75,12 @@ pub struct ProjectSession {
     journaled_tables: BTreeSet<Sha256Hex>,
     /// The project differs from the file because the journal was replayed.
     recovered: bool,
+    /// Lock on the project file or the autosave base file, held for its `Drop`.
+    lock: Option<ProjectLock>,
+    /// Error of the last journal write, cleared by the next successful one and by a save.
+    journal_error: Option<ProjectError>,
+    /// Number of changes since the session started, see [`ProjectSession::change_stamp`].
+    changes: u64,
 }
 
 impl ProjectSession {
@@ -97,12 +109,31 @@ impl ProjectSession {
     }
 
     /// Restores an unsaved project from its autosave base file and journal. The project has no
-    /// location: it needs "save as" like any new project.
-    pub fn open_autosaved(base: &Path) -> Result<(Self, OpenReport), ProjectError> {
-        let (mut session, report) = Self::open(base)?;
+    /// location: it needs "save as" like any new project. Locks the base file for `owner`
+    /// first ([`ProjectError::InUse`] if another instance holds it).
+    pub fn open_autosaved(
+        base: &Path,
+        owner: &LockOwner,
+    ) -> Result<(Self, OpenReport), ProjectError> {
+        let lock = ProjectLock::acquire(base, owner)?;
+        Self::open_autosaved_locked(base, lock)
+    }
+
+    /// [`ProjectSession::open_autosaved`] for a base file the caller already locked.
+    pub(crate) fn open_autosaved_locked(
+        base: &Path,
+        lock: ProjectLock,
+    ) -> Result<(Self, OpenReport), ProjectError> {
+        let (mut session, report) = Self::load(base)?;
         session.location = None;
         session.autosave = Some(base.to_owned());
+        session.lock = Some(lock);
         Ok((session, report))
+    }
+
+    /// Hands the session the lock of its autosave base file, taken before the file was written.
+    pub(crate) fn hold(&mut self, lock: ProjectLock) {
+        self.lock = Some(lock);
     }
 
     /// Wraps project content that has no file yet (or whose file is managed elsewhere).
@@ -115,11 +146,24 @@ impl ProjectSession {
             journal: None,
             journaled_tables: BTreeSet::new(),
             recovered: false,
+            lock: None,
+            journal_error: None,
+            changes: 0,
         }
     }
 
     /// Opens a project file or folder and replays its journal if the last session crashed.
-    pub fn open(path: &Path) -> Result<(Self, OpenReport), ProjectError> {
+    /// Locks it for `owner` first: fails with [`ProjectError::InUse`] if another instance (or
+    /// another session of this one) has it open. Tools that only read use
+    /// [`ProjectFile::load`], which takes no lock and leaves the journal alone.
+    pub fn open(path: &Path, owner: &LockOwner) -> Result<(Self, OpenReport), ProjectError> {
+        let lock = ProjectLock::acquire(path, owner)?;
+        let (mut session, report) = Self::load(path)?;
+        session.lock = Some(lock);
+        Ok((session, report))
+    }
+
+    fn load(path: &Path) -> Result<(Self, OpenReport), ProjectError> {
         let loaded = ProjectFile::load(path)?;
         let mut report = OpenReport {
             migrated_from: loaded.migrated_from(),
@@ -158,6 +202,9 @@ impl ProjectSession {
             journal,
             journaled_tables,
             recovered,
+            lock: None,
+            journal_error: None,
+            changes: 0,
         };
         Ok((session, report))
     }
@@ -167,15 +214,11 @@ impl ProjectSession {
         &self.document
     }
 
-    /// The document, for executing commands, undo and redo. Call
-    /// [`ProjectSession::flush_journal`] after each batch.
-    pub fn document_mut(&mut self) -> &mut Document {
-        &mut self.document
-    }
-
-    /// Executes `command` as one undo step. Refuses a command that would list a custom table
-    /// whose file is not stored in the project ([`CommandError::MissingTable`], M2 decision 4),
-    /// since the project could then not be saved. Call [`ProjectSession::flush_journal`] after.
+    /// Executes `command` as one undo step and journals it (D-28). Refuses a command that
+    /// would list a custom table whose file is not stored in the project
+    /// ([`CommandError::MissingTable`], M2 decision 4), since the project could then not be
+    /// saved. A failed journal write does not undo the change: see
+    /// [`ProjectSession::journal_error`].
     pub fn execute(
         &mut self,
         command: Command,
@@ -184,7 +227,49 @@ impl ProjectSession {
         if let Some(id) = self.missing_table(&command) {
             return Err(CommandError::MissingTable(id));
         }
-        self.document.execute(command, env)
+        let patch = self.document.execute(command, env)?;
+        Ok(self.changed(patch))
+    }
+
+    /// Undoes the last command and journals that (NFR-REL-02, D-28).
+    pub fn undo(&mut self, env: &mut dyn Environment) -> Result<Patch, CommandError> {
+        let patch = self.document.undo(env)?;
+        Ok(self.changed(patch))
+    }
+
+    /// Applies the last undone command again and journals that (D-28).
+    pub fn redo(&mut self, env: &mut dyn Environment) -> Result<Patch, CommandError> {
+        let patch = self.document.redo(env)?;
+        Ok(self.changed(patch))
+    }
+
+    /// What every change of the document passes: counts it and writes the journal.
+    fn changed(&mut self, patch: Patch) -> Patch {
+        if !patch.is_empty() {
+            self.changes += 1;
+            self.autosave();
+        }
+        patch
+    }
+
+    /// A number that differs after every change of the project (execute, undo, redo) within
+    /// this session. Work that runs beside the session compares it to find out whether the
+    /// project it started from is still the current one.
+    pub fn change_stamp(&self) -> u64 {
+        self.changes
+    }
+
+    /// Writes pending audit entries to the journal and remembers a failure for
+    /// [`ProjectSession::journal_error`]. Runs after every change; the shell also calls it on
+    /// a timer, which retries a failed write.
+    pub fn autosave(&mut self) {
+        self.journal_error = self.flush_journal().err();
+    }
+
+    /// Why the last journal write failed, `None` if it worked. The changes are then only in
+    /// memory until a later write or a save succeeds.
+    pub fn journal_error(&self) -> Option<&ProjectError> {
+        self.journal_error.as_ref()
     }
 
     /// The current project state.
@@ -292,7 +377,8 @@ impl ProjectSession {
     /// The journal is created on the first entry after a save, so a project without changes
     /// leaves no file. A project without a file journals against its autosave base file;
     /// without one either, its entries only go to the audit log. On a write error the entries
-    /// stay pending and the next call retries.
+    /// stay pending and the next call retries. [`ProjectSession::autosave`] is this plus
+    /// remembering the error.
     pub fn flush_journal(&mut self) -> Result<usize, ProjectError> {
         let pending = self.document.audit().len();
         if pending == 0 {
@@ -330,10 +416,25 @@ impl ProjectSession {
     }
 
     /// Saves to a new file, which becomes the current file. The journal of the old file is
-    /// deleted after the save, since its changes are now in the new file.
-    pub fn save_as(&mut self, path: &Path, layout: Layout) -> Result<(), ProjectError> {
+    /// deleted after the save, since its changes are now in the new file. Locks the new file
+    /// for `owner` first and releases the lock of the old one after the save.
+    pub fn save_as(
+        &mut self,
+        path: &Path,
+        layout: Layout,
+        owner: &LockOwner,
+    ) -> Result<(), ProjectError> {
+        let same = self.location.as_ref().is_some_and(|(open, _)| open == path);
+        let lock = if same && self.lock.is_some() {
+            None
+        } else {
+            Some(ProjectLock::acquire(path, owner)?)
+        };
         self.write(path, layout)?;
         self.location = Some((path.to_owned(), layout));
+        if let Some(lock) = lock {
+            self.lock = Some(lock);
+        }
         Ok(())
     }
 
@@ -353,6 +454,7 @@ impl ProjectSession {
         self.document.take_audit();
         self.document.mark_saved();
         self.recovered = false;
+        self.journal_error = None;
         // The file is saved, so cleanup must not report a failed save. A journal left behind
         // no longer matches the saved state and is set aside as stale at the next open.
         let _ = self.discard_journal();

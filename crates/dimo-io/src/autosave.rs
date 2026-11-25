@@ -49,12 +49,11 @@ pub fn candidates(dir: &Path) -> Result<Vec<PathBuf>, ProjectError> {
 /// An unsaved project restored after a crash.
 #[derive(Debug)]
 pub struct RecoveredUnsaved {
-    /// The project, without a location, with the journal open for further changes.
+    /// The project, without a location, with the journal open for further changes. It holds
+    /// the lock on its autosave base file.
     pub session: ProjectSession,
     /// What was replayed.
     pub report: OpenReport,
-    /// The lock on the autosave base file, held while the project is open.
-    pub lock: ProjectLock,
 }
 
 /// Restores the newest unsaved project left in `dir` by a crash, or `None`.
@@ -72,7 +71,7 @@ pub fn recover_unsaved(
             Err(ProjectError::InUse { .. }) => continue,
             Err(e) => return Err(e),
         };
-        let (mut session, report) = match ProjectSession::open_autosaved(&base) {
+        let (mut session, report) = match ProjectSession::open_autosaved_locked(&base, lock) {
             Ok(opened) => opened,
             // Perhaps readable later, for example after a permission fix.
             Err(ProjectError::Io { .. }) => continue,
@@ -86,11 +85,7 @@ pub fn recover_unsaved(
             session.discard_journal()?;
             continue;
         }
-        return Ok(Some(RecoveredUnsaved {
-            session,
-            report,
-            lock,
-        }));
+        return Ok(Some(RecoveredUnsaved { session, report }));
     }
     Ok(None)
 }

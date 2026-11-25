@@ -38,8 +38,10 @@ fn crashed_unsaved(dir: &Path, id: &str) -> dimo_core::Project {
     )
     .unwrap();
     assert_eq!(session.autosave_path(), Some(base.as_path()));
-    common::edit(session.document_mut(), &mut env);
-    assert_eq!(session.flush_journal().unwrap(), 8);
+    common::edit(&mut session, &mut env);
+    // Every command journaled itself.
+    assert_eq!(session.audit().len(), 8);
+    assert!(session.journal_error().is_none());
     assert!(journal_path(&base).exists());
     session.project().clone()
     // Dropped without saving: the crash.
@@ -72,10 +74,14 @@ fn saving_a_restored_project_removes_the_autosave_files() {
         .unwrap();
     let mut session = recovered.session;
     let target = dir.path().join("part.dimo");
-    session.save_as(&target, Layout::Zip).unwrap();
-    drop(recovered.lock);
+    session
+        .save_as(&target, Layout::Zip, &common::owner())
+        .unwrap();
+    // The session let go of the autosave base file and its lock, and holds the new file.
     assert_eq!(fs::read_dir(&autosave_dir).unwrap().count(), 0);
-    let (reopened, report) = ProjectSession::open(&target).unwrap();
+    assert!(lock_path(&target).exists());
+    drop(session);
+    let (reopened, report) = ProjectSession::open(&target, &common::owner()).unwrap();
     assert_eq!(*reopened.project(), edited);
     assert_eq!(report.recovered_entries, 0);
 }
@@ -88,7 +94,7 @@ fn discarding_removes_the_autosave_files() {
         .unwrap()
         .unwrap();
     recovered.session.discard_journal().unwrap();
-    drop(recovered.lock);
+    drop(recovered);
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
     assert!(
         recover_unsaved(dir.path(), &owner("anna"))

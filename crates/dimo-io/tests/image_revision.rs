@@ -57,7 +57,6 @@ fn an_image_revision_saves_loads_and_keeps_its_edit() {
     let mut env = common::env();
     common::at(&mut env, "2026-03-02T09:00:00Z");
     let patch = session
-        .document_mut()
         .execute(
             Command::SetImageEdit {
                 revision: scan,
@@ -75,7 +74,9 @@ fn an_image_revision_saves_loads_and_keeps_its_edit() {
 
     let dir = tempfile::tempdir().unwrap();
     let file_path = dir.path().join("scan.dimo");
-    session.save_as(&file_path, Layout::Zip).unwrap();
+    session
+        .save_as(&file_path, Layout::Zip, &common::owner())
+        .unwrap();
     let loaded = ProjectFile::load(&file_path).unwrap().file;
     assert_eq!(loaded.project, *session.project());
     assert_eq!(loaded.drawing(&sha256(SCAN)), Some(SCAN));

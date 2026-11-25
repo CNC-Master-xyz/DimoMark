@@ -11,7 +11,7 @@ the smoke test pass unchanged in meaning; exports byte identical to before for t
 adding an image drawing source, a first run dialog and a new command each need only the documented
 touch points (checklists in `docs/dev/rust.md` and `docs/dev/frontend.md`).
 
-Status: **done 2026-10-15** (started 2026-10-14 by the owner). Open items carried forward: Windows opener through the system API (owner decision on `unsafe`), `ProjectSession::document_mut()` still public, `executeWith` left for numbering settings and default balloon style, tests partly still matching English text.
+Status: **done 2026-10-15** (started 2026-10-14 by the owner). Open items carried forward: Windows opener through the system API (owner decision on `unsafe`), `ProjectSession::document_mut()` still public (closed by D.1, 2026-11-25), `executeWith` left for numbering settings and default balloon style, tests partly still matching English text.
 
 Rules that matter most here: rule 2 (Rust owns the document), rule 4 (one coordinate system),
 rule 5 (exact decimals), rule 6 (generated IPC types), rule 11 (determinism), NFR-REL-03 (schema
@@ -183,6 +183,29 @@ Acceptance:
 - [x] Opening any dialog blocks drawing shortcuts (test)
 - [x] `SheetCanvas` renders a sheet without the balloon layer (component test)
 - [x] Release bundle contains no dev script code (CI check)
+
+---
+
+## Wave 4: deepening (2026-11)
+
+Source: architecture review of 2026-11-25 (owner request: do all nine findings). Each task moves
+an ordering rule or an invariant that callers had to keep into the module that owns it. Behaviour
+stays, except the bug D.2 fixes. Owner decisions: land on `main`, one commit per task (0.1 then
+ships this code, so the rc.2 installer tests no longer cover what ships); D.3 is the small step
+only (no text source trait before OCR adds a second adapter); D.5 keeps the callout-only fallback
+of recognition as a named choice; D.9 reports JSON, read with node.
+
+| Task | What | State |
+|---|---|---|
+| D.1 | `ProjectSession` owns its write protocol: `execute`, `undo` and `redo` journal themselves, the session holds the project lock, `document_mut()` is gone | done |
+| D.2 | `AppSession` owns its open drawing: every patch arrives with the drawing in step, also after undo and redo | open |
+| D.3 | The open drawing source is typed (PDF or image); no `as_image()` downcast | open |
+| D.4 | One export run (begin, produce, record) in `dimo-export` for the job, save copy, print and CLI | open |
+| D.5 | The tolerance engine of a project is built in one place; table import rules in the crates | open |
+| D.6 | Single Rust commands for sheet rotation, typed callout text, accepting a proposal card and the general tolerance offer | open |
+| D.7 | One edit path through the project store; a refusal is part of the result | open |
+| D.8 | Read models that follow the project themselves | open |
+| D.9 | Structured smoke report | open |
 
 ---
 
