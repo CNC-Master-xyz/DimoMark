@@ -2,61 +2,78 @@
 
 use std::path::{Path, PathBuf};
 
-use dimo_core::{Project, ReportInfo, Sha256Hex};
-use dimo_export::ExportFormat;
+use dimo_core::{Project, Sha256Hex};
+use dimo_export::{ExportFormat, Recorded, Stored};
 use dimo_io::project::ProjectSession;
 
-use super::{AppSession, ExportSnapshot, ProjectPatched, RecognitionTarget, SnapshotState};
-use crate::ipc::{CommandError, ProjectReason, RejectReason};
+use super::{
+    AppSession, ExportSnapshot, ExportStart, IssuePending, ProjectPatched, RecognitionTarget,
+};
+use crate::ipc::{CommandError, RejectReason};
 
 impl AppSession {
     /// What an export job needs: a copy of the project, its last change time and, if
     /// `with_drawing`, the drawing file of the current revision.
     pub fn export_snapshot(&self, with_drawing: bool) -> Result<ExportSnapshot, CommandError> {
         let open = self.open.as_ref().ok_or(CommandError::NoProject)?;
-        let drawing = if with_drawing {
-            Some(
-                open.project
-                    .current_drawing()
-                    .ok_or_else(|| CommandError::Project {
-                        reason: ProjectReason::MissingDrawing,
-                        message: "the drawing of the current revision is missing".to_owned(),
-                    })?
-                    .to_vec(),
-            )
-        } else {
-            None
-        };
-        Ok(ExportSnapshot {
-            project: open.project.project().clone(),
-            modified: open.project.modified(),
-            drawing,
-            state: SnapshotState {
-                session: self.session,
-                revision: open.revision,
-            },
+        Ok(ExportSnapshot::of_session(&open.project, with_drawing)?)
+    }
+
+    /// Starts an export as `format`, issued or not ([`dimo_export::begin`]): stores what the
+    /// export stores first (the numbering lock of an issued drawing or list export, T1.9, or
+    /// today's report date of a report export without one, T3.9) and takes the snapshot with
+    /// the report info the file prints. A report exported as issued changes nothing here; it
+    /// is recorded after the write (M3 decisions 15 and 17).
+    pub fn begin_export(
+        &mut self,
+        format: ExportFormat,
+        issued: bool,
+    ) -> Result<ExportStart, CommandError> {
+        let defaults = self.issue_defaults();
+        let session = self.session;
+        let open = self.open.as_mut().ok_or(CommandError::NoProject)?;
+        let begun =
+            dimo_export::begin(&mut open.project, &mut self.env, format, issued, &defaults)?;
+        let (mut lock, mut date) = (None, None);
+        match begun.stored {
+            Some(Stored::NumberingLock(patch)) => {
+                lock = Some(Self::patched(session, open, patch));
+            }
+            Some(Stored::ReportDate(patch)) => date = Some(Self::patched(session, open, patch)),
+            None => {}
+        }
+        Ok(ExportStart {
+            snapshot: begun.snapshot,
+            issued: begun
+                .pending
+                .map(|pending| IssuePending { session, pending }),
+            lock,
+            date,
         })
     }
 
-    /// Records a report written from the snapshot taken at `state` as issued (D-23, M3
-    /// decision 17): locks the numbering if it is not locked yet, stores `printed` (the report
-    /// info the file shows, see `dimo_export::plan`) and adds the [`dimo_core::IssuedReport`],
-    /// all as one undo step (`dimo_export::record_command`). Returns `None` and changes nothing
-    /// if the project changed since the snapshot, because the file then no longer shows it.
+    /// Records the report of `pending` as issued, now that its file with hash `output_sha256`
+    /// is written (D-23, M3 decision 17, [`dimo_export::PendingIssue::record`]): the lock, the
+    /// printed report info and the [`dimo_core::IssuedReport`] as one undo step. Returns
+    /// `None` and changes nothing if the project changed since the snapshot or another
+    /// project is open, because the file then does not show it.
     pub fn record_issued_report(
         &mut self,
-        state: SnapshotState,
-        printed: &ReportInfo,
-        format: ExportFormat,
+        pending: &IssuePending,
         output_sha256: Sha256Hex,
     ) -> Result<Option<ProjectPatched>, CommandError> {
-        let open = self.open.as_ref().ok_or(CommandError::NoProject)?;
-        if self.session != state.session || open.revision != state.revision {
+        let session = self.session;
+        let open = self.open.as_mut().ok_or(CommandError::NoProject)?;
+        if session != pending.session {
             return Ok(None);
         }
-        let command =
-            dimo_export::record_command(open.project.project(), printed, format, output_sha256)?;
-        self.execute(command).map(Some)
+        let recorded = pending
+            .pending
+            .record(&mut open.project, &mut self.env, output_sha256)?;
+        Ok(match recorded {
+            Recorded::Done(patch) => Some(Self::patched(session, open, patch)),
+            Recorded::ProjectChanged => None,
+        })
     }
 
     /// The journal file of the open project, if one is open.

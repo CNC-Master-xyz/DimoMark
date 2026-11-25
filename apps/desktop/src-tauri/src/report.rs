@@ -12,7 +12,7 @@
 //!   would fill company and inspector (decision 15). Computed in `dimo_report::issue`, never in
 //!   the webview (rule 2).
 //!
-//! All three print the report info of [`dimo_export::plan`], so they show the same report date
+//! All three print the report info of the export run ([`dimo_export::run`]), so they show the same report date
 //! as Save copy and the issued export (`dimo_report::issue::report_date`, MF F2).
 //! - **Print.** [`print_report`] writes the PDF that "Save copy" would write into a temporary
 //!   folder and opens it with the system's PDF viewer, which prints it with its own dialog. It
@@ -74,23 +74,16 @@ impl ReportView {
 }
 
 /// The snapshot "Save copy" of `view` would export, without changing the project: the report
-/// info of its [`dimo_export::plan`], so a project without a report date prints today's date,
+/// info of [`dimo_export::Snapshot::printed`], so a project without a report date prints today's date,
 /// as the export stores it first (T3.9). Used by the preview, so it shows the file that
 /// "Save copy" writes today.
 pub fn save_copy_snapshot(
     session: &AppSession,
     view: ReportView,
 ) -> Result<ExportSnapshot, CommandError> {
-    let mut snapshot = session.export_snapshot(false)?;
-    let request = view.save_copy();
-    dimo_export::plan(
-        &snapshot.project,
-        request.format,
-        request.issued,
-        &session.issue_defaults(),
-    )
-    .apply(&mut snapshot.project);
-    Ok(snapshot)
+    Ok(session
+        .export_snapshot(false)?
+        .printed(view.save_copy().format, &session.issue_defaults()))
 }
 
 /// The PDF bytes of the preview of `view`, from [`save_copy_snapshot`].

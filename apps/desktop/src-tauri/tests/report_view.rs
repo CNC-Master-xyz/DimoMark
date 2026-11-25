@@ -307,7 +307,7 @@ fn preview_save_copy_print_and_issued_export_print_one_report_date() {
         )
         .unwrap();
         assert_eq!(date(&issued.snapshot.project), expected, "issued export");
-        assert_eq!(issued.issued.unwrap().report_date, expected);
+        assert_eq!(issued.issued.unwrap().printed().report_date, expected);
         assert_eq!(
             session.project().unwrap(),
             &before,

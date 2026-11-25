@@ -1,8 +1,7 @@
 //! The IPC payloads of the open project (events and their parts) and the copies that exports
 //! and recognition read from it.
 
-use dimo_core::{Patch, Project, Sha256Hex};
-use dimo_export::Source;
+use dimo_core::{Patch, Project, ReportInfo, Sha256Hex};
 use dimo_io::project::OpenReport;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -159,38 +158,39 @@ pub struct ProjectStatusChanged {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type, Event)]
 pub struct CloseRequested;
 
-/// An immutable copy of what an export reads, so the job runs without the session.
+/// An immutable copy of what an export reads, so the job runs without the session
+/// ([`dimo_export::Snapshot`]).
+pub use dimo_export::Snapshot as ExportSnapshot;
+
+/// What an export starts from ([`AppSession::begin_export`](super::AppSession::begin_export)).
+#[derive(Debug)]
+pub struct ExportStart {
+    /// The copy the job renders.
+    pub snapshot: ExportSnapshot,
+    /// For a report exported as issued: the record to make after the write.
+    pub issued: Option<IssuePending>,
+    /// For an issued drawing or list export: the patch of the numbering lock, to emit.
+    pub lock: Option<ProjectPatched>,
+    /// For a normal report export of a project without a report date: the patch that stored
+    /// today's date, to emit (T3.9).
+    pub date: Option<ProjectPatched>,
+}
+
+/// A report exported as issued whose file is not written yet. It is recorded only if the
+/// project is still in the state of the snapshot when the file is written (M3 decision 17).
 #[derive(Debug, Clone, PartialEq)]
-pub struct ExportSnapshot {
-    /// The project state when the export started.
-    pub project: Project,
-    /// Time of the last change of the project, for dates written into exports (FR-EXP-11).
-    pub modified: dimo_core::Timestamp,
-    /// The drawing file of the current revision, when the export needs it.
-    pub drawing: Option<Vec<u8>>,
-    /// Session and patch revision the copy was taken at. An issued report is recorded only if
-    /// the project is still in this state when the file is written (M3 decision 17).
-    pub state: SnapshotState,
+pub struct IssuePending {
+    /// [`AppSession::session`](super::AppSession::session) the export started in: another
+    /// project must never get the record.
+    pub(super) session: u32,
+    pub(super) pending: dimo_export::PendingIssue,
 }
 
-impl ExportSnapshot {
-    /// What the export renders from (`dimo_export::render`).
-    pub fn source(&self) -> Source<'_> {
-        Source {
-            project: &self.project,
-            modified: &self.modified,
-            drawing: self.drawing.as_deref(),
-        }
+impl IssuePending {
+    /// The report info the file shows.
+    pub fn printed(&self) -> &ReportInfo {
+        self.pending.printed()
     }
-}
-
-/// Where in the history of the app session a snapshot was taken.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SnapshotState {
-    /// [`AppSession::session`].
-    pub session: u32,
-    /// Patch revision within the session.
-    pub revision: u32,
 }
 
 /// What recognition reads from the open project for one sheet (T2.6).

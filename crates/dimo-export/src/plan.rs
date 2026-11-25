@@ -1,4 +1,4 @@
-//! The plan of an export (D-23, T3.9, M3 decisions 15 and 17, MF F2): what to execute before
+//! The plan of an export, private to [`crate::run`] (D-23, T3.9, M3 decisions 15 and 17, MF F2): what to execute before
 //! the snapshot is taken, which report info a report prints, and what to record after a report
 //! exported as issued was written. The rules themselves live in [`dimo_report::issue`].
 //!
@@ -22,21 +22,21 @@ use crate::{ExportError, ExportFormat, bundled_template_ref};
 
 /// What an export does around its render (see the module docs).
 #[derive(Debug, Clone, PartialEq)]
-pub struct ExportPlan {
+pub(crate) struct ExportPlan {
     /// A command to execute as its own undo step before the snapshot: the numbering lock of an
     /// issued drawing or list export, or the report date a normal report export stores.
-    pub before: Option<Command>,
+    pub(crate) before: Option<Command>,
     /// For a report: the report info it prints, to put into the snapshot. `None` for drawing
     /// and list exports.
-    pub report_info: Option<ReportInfo>,
+    pub(crate) report_info: Option<ReportInfo>,
     /// True for a report exported as issued: record it with [`record_command`] once the file is
     /// written.
-    pub issued: bool,
+    pub(crate) issued: bool,
 }
 
 impl ExportPlan {
     /// `project` as the export prints it: with the report info of the plan.
-    pub fn apply(&self, project: &mut Project) {
+    pub(crate) fn apply(&self, project: &mut Project) {
         if let Some(info) = &self.report_info {
             project.report_info.clone_from(info);
         }
@@ -45,7 +45,7 @@ impl ExportPlan {
 
 /// The plan of exporting `project` as `format`, issued or not, with `defaults` from the app
 /// settings and today's date.
-pub fn plan(
+pub(crate) fn plan(
     project: &Project,
     format: ExportFormat,
     issued: bool,
@@ -77,7 +77,7 @@ pub fn plan(
 /// The one undo step that records a report written as issued (M3 decision 17): `project` is
 /// the project now, `printed` the report info the file shows, `output_sha256` the hash of the
 /// written file. Refused for a format that is not a report.
-pub fn record_command(
+pub(crate) fn record_command(
     project: &Project,
     printed: &ReportInfo,
     format: ExportFormat,
@@ -91,4 +91,116 @@ pub fn record_command(
         output_sha256,
     };
     Ok(issue_command(project, printed, file))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, reason = "tests")]
+mod tests {
+    #[path = "../../../../dimo-report/tests/common/fixture.rs"]
+    mod fixture;
+
+    use dimo_core::ReportInfoField;
+
+    use super::*;
+
+    fn defaults() -> IssueDefaults {
+        IssueDefaults {
+            company_name: "Muster GmbH".into(),
+            inspector: "Anna".into(),
+            today: "2026-10-13".into(),
+        }
+    }
+
+    fn undated() -> dimo_core::Project {
+        let mut project = fixture::project();
+        project.report_info = ReportInfo {
+            report_number: "IR-7".into(),
+            ..ReportInfo::default()
+        };
+        project
+    }
+
+    #[test]
+    fn drawing_and_list_exports_lock_only_when_issued() {
+        let project = undated();
+        for format in [
+            ExportFormat::BalloonedPdf,
+            ExportFormat::Csv,
+            ExportFormat::Xlsx,
+        ] {
+            let plain = plan(&project, format, false, &defaults());
+            assert_eq!(plain.before, None);
+            assert_eq!(plain.report_info, None);
+            let issued = plan(&project, format, true, &defaults());
+            assert!(matches!(issued.before, Some(Command::LockNumbering { .. })));
+            assert!(!issued.issued && issued.report_info.is_none());
+        }
+    }
+
+    #[test]
+    fn reports_print_one_date_and_store_it_only_when_not_issued() {
+        let project = undated();
+        for kind in [
+            ExportFormat::CheckSheetPdf,
+            ExportFormat::InspectionReportXlsx,
+        ] {
+            let plain = plan(&project, kind, false, &defaults());
+            assert_eq!(
+                plain.before,
+                Some(Command::UpdateReportInfo {
+                    values: vec![ReportInfoField::ReportDate("2026-10-13".into())]
+                })
+            );
+            let printed = plain.report_info.unwrap();
+            assert_eq!(printed.report_date, "2026-10-13");
+            assert_eq!(printed.company_name, "", "only issuing fills the company");
+            assert!(!plain.issued);
+
+            let issued = plan(&project, kind, true, &defaults());
+            assert_eq!(issued.before, None, "nothing changes before the write");
+            assert!(issued.issued);
+            let info = issued.report_info.unwrap();
+            assert_eq!(info.report_date, printed.report_date, "the same date rule");
+            assert_eq!(
+                (info.company_name.as_str(), info.inspected_by.as_str()),
+                ("Muster GmbH", "Anna")
+            );
+            assert_eq!(info.report_number, "IR-7");
+        }
+        // A stored date is printed and nothing is stored.
+        let mut dated = project;
+        dated.report_info.report_date = "2026-01-05".into();
+        let plain = plan(&dated, ExportFormat::CheckSheetPdf, false, &defaults());
+        assert_eq!(plain.before, None);
+        assert_eq!(plain.report_info.unwrap().report_date, "2026-01-05");
+        let mut applied = dated.clone();
+        plan(&dated, ExportFormat::CheckSheetPdf, true, &defaults()).apply(&mut applied);
+        assert_eq!(applied.report_info.report_date, "2026-01-05");
+        assert_eq!(applied.report_info.company_name, "Muster GmbH");
+    }
+
+    #[test]
+    fn records_are_for_reports_only() {
+        let project = undated();
+        let sha = Sha256Hex::of(b"file");
+        assert!(matches!(
+            record_command(&project, &project.report_info, ExportFormat::Csv, sha),
+            Err(ExportError::NotAReport(ExportFormat::Csv))
+        ));
+        let command = record_command(
+            &project,
+            &project.report_info,
+            ExportFormat::InspectionReportPdf,
+            sha,
+        )
+        .unwrap();
+        let Command::Batch { commands } = command else {
+            panic!("not a batch");
+        };
+        assert!(matches!(
+            commands.last(),
+            Some(Command::RecordIssuedReport { template, .. })
+                if template.id == crate::REPORT_TEMPLATE
+        ));
+    }
 }

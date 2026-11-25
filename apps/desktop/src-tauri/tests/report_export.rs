@@ -241,10 +241,11 @@ fn snapshots_lock_drawing_exports_at_once_and_fill_issued_reports_only() {
     let start = take_snapshot(&mut session, issued(ExportFormat::InspectionReportPdf)).unwrap();
     assert!(start.lock.is_none());
     assert!(!session.project().unwrap().is_numbering_locked());
-    let info = start.issued.unwrap();
+    let pending = start.issued.unwrap();
+    let info = pending.printed();
     assert_eq!(info.company_name, "Muster GmbH");
     assert_eq!(info.inspected_by, "Anna");
-    assert_eq!(start.snapshot.project.report_info, info);
+    assert_eq!(&start.snapshot.project.report_info, info);
     assert_eq!(session.project().unwrap().report_info.company_name, "");
 
     // Not issued: nothing filled.
@@ -338,16 +339,11 @@ fn issued_report_stores_the_report_date_in_its_one_undo_step() {
     let start = take_snapshot(&mut session, issued).unwrap();
     assert!(start.date.is_none(), "nothing is stored before the write");
     assert_eq!(session.project().unwrap(), &before);
-    let info = start.issued.unwrap();
-    assert_eq!(info.report_date, "2026-10-13");
+    let pending = start.issued.unwrap();
+    assert_eq!(pending.printed().report_date, "2026-10-13");
     assert_eq!(start.snapshot.project.report_info.report_date, "2026-10-13");
     session
-        .record_issued_report(
-            start.snapshot.state,
-            &info,
-            ExportFormat::CheckSheetPdf,
-            Sha256Hex::parse(&"c".repeat(64)).unwrap(),
-        )
+        .record_issued_report(&pending, Sha256Hex::parse(&"c".repeat(64)).unwrap())
         .unwrap()
         .expect("recorded");
     assert_eq!(
@@ -375,20 +371,27 @@ fn issued_report_locks_fills_and_records_in_one_undo_step() {
     let before = session.project().unwrap().clone();
     assert!(!before.is_numbering_locked());
 
-    let snapshot = session.export_snapshot(false).unwrap();
-    let filled = issued_info(&snapshot.project.report_info, &session.issue_defaults());
+    let as_issued = ExportRequest {
+        issued: true,
+        ..request(ExportFormat::InspectionReportPdf, Language::En)
+    };
+    let pending = take_snapshot(&mut session, as_issued)
+        .unwrap()
+        .issued
+        .unwrap();
+    let filled = pending.printed().clone();
+    assert_eq!(
+        filled,
+        issued_info(&before.report_info, &session.issue_defaults()),
+        "the one rule of dimo_report::issue"
+    );
     assert_eq!(filled.company_name, "Muster GmbH");
     assert_eq!(filled.inspected_by, "Anna");
     assert_eq!(filled.report_number, "IR-1", "set fields stay");
 
     let sha = |c: &str| Sha256Hex::parse(&c.repeat(64)).unwrap();
     let patched = session
-        .record_issued_report(
-            snapshot.state,
-            &filled,
-            ExportFormat::InspectionReportPdf,
-            sha("a"),
-        )
+        .record_issued_report(&pending, sha("a"))
         .unwrap()
         .expect("unchanged project is recorded");
     assert!(!patched.patch.is_empty());
@@ -408,7 +411,10 @@ fn issued_report_locks_fills_and_records_in_one_undo_step() {
     assert_eq!(session.project().unwrap(), &before);
 
     // A project that changed after the snapshot is not recorded.
-    let stale = session.export_snapshot(false).unwrap().state;
+    let stale = take_snapshot(&mut session, as_issued)
+        .unwrap()
+        .issued
+        .unwrap();
     session
         .execute(Command::UpdateReportInfo {
             values: vec![ReportInfoField::Remarks("changed".into())],
@@ -417,11 +423,21 @@ fn issued_report_locks_fills_and_records_in_one_undo_step() {
     let changed = session.project().unwrap().clone();
     assert!(
         session
-            .record_issued_report(stale, &filled, ExportFormat::InspectionReportPdf, sha("b"))
+            .record_issued_report(&stale, sha("b"))
             .unwrap()
             .is_none()
     );
     assert_eq!(session.project().unwrap(), &changed);
+
+    // A record never lands in another project, even one at the same point of its history.
+    let mut other = self::session(&tiles);
+    assert!(
+        other
+            .record_issued_report(&pending, sha("c"))
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(other.project().unwrap().issued_reports, []);
 }
 
 /// Render time of the inspection report for 300 characteristics by 10 samples (T3.8). Not a

@@ -344,8 +344,7 @@ impl ProjectSession {
         self.document
             .audit()
             .last()
-            .or_else(|| self.file.audit.last())
-            .map_or_else(|| self.file.created.clone(), |e| e.timestamp.clone())
+            .map_or_else(|| self.file.modified(), |e| e.timestamp.clone())
     }
 
     /// The project file and its layout, `None` before the first save.

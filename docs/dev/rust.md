@@ -193,9 +193,12 @@ Domain rules of exports live in the crates, the shell only runs them (MF F2):
   the report info of new projects and of issued reports, the record command, the checks and
   warnings before issuing. Today's date, company name and audit user come in as
   `IssueDefaults`; no crate reads a clock.
-- `dimo_export`: the formats (`ExportFormat`), `plan` (what to execute before the snapshot,
-  the report info a report prints, whether to record it), `record_command`, and `render`, the
-  one function the desktop job and the CLI (`dimo export`) render through.
+- `dimo_export`: the formats (`ExportFormat`), `render`, the one function the desktop job and
+  the CLI (`dimo export`) render through, and the export run (`dimo_export::run`, MF D.4):
+  `begin` on the project session (stores the numbering lock or the report date, takes the
+  `Snapshot`), `produce` into a `Sink` (steps, cancel, write) and `PendingIssue::record` once
+  the file is written. The order is in the types; no caller assembles it. Readers (preview,
+  CLI) use `Snapshot::printed`, which stores nothing.
 - A new export format: a variant of `ExportFormat` and its arms (exhaustive), then the frontend
-  menu. Preview, Save copy, Print and the issued export must take their report info from
-  `plan`, never from the project directly.
+  menu. Preview, Save copy, Print and the issued export must take their report info from the
+  run (`begin` or `Snapshot::printed`), never from the project directly.

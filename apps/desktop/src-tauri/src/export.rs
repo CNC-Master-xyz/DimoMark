@@ -15,11 +15,11 @@
 //! ends. A cancelled job writes nothing.
 //!
 //! Formats, rendering and the rules of "export as issued" and of the report date live in the
-//! crates (MF F2): `dimo_export` (registry, [`dimo_export::render`], [`dimo_export::plan`]) and
+//! crates (MF F2, D.4): `dimo_export` (registry, [`dimo_export::render`], [`dimo_export::run`]) and
 //! `dimo_report::issue`. The shell keeps:
 //!
 //! - [`request`]: the IPC request, its dialog filter and the outcome events;
-//! - [`pipeline`]: the snapshot following the plan, the job steps and the file write;
+//! - [`pipeline`]: the export run on the app session, with progress, cancel and the file write;
 //! - this module: the Tauri commands and the job thread. A report exported as issued is
 //!   recorded after the write; if the project changed while the job ran, nothing is recorded and
 //!   the outcome says so (M3 decision 17).
@@ -30,7 +30,7 @@ mod request;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
-use dimo_core::{ReportInfo, ReportKind, Sha256Hex};
+use dimo_core::{ReportKind, Sha256Hex};
 use dimo_pdf::PdfEngine;
 use dimo_report::issue::ReportWarnings;
 use tauri::{AppHandle, Manager, WebviewWindow};
@@ -42,7 +42,7 @@ pub(crate) use crate::job::next_job_id;
 pub use crate::job::{JobRegistry, JobStop};
 pub(crate) use crate::opener::{open_with_system, open_written_file};
 use crate::project::{SessionState, emit, emit_patched, with_session};
-use crate::session::ExportSnapshot;
+use crate::session::{ExportSnapshot, IssuePending};
 use crate::tiles::TileState;
 pub use dimo_export::ExportFormat;
 pub use pipeline::{ExportStart, render, run_steps, take_snapshot, write_file};
@@ -137,7 +137,7 @@ struct Job<'a> {
 }
 
 impl Job<'_> {
-    fn run(&self, cancel: &AtomicBool, issued: Option<ReportInfo>) {
+    fn run(&self, cancel: &AtomicBool, issued: Option<IssuePending>) {
         let mut progress =
             |fraction: f64, message: &str| job::progress(self.app, self.id, fraction, message);
         let result = run_steps(
@@ -150,7 +150,7 @@ impl Job<'_> {
         );
         let outcome = match result {
             Ok(sha256) => {
-                let issued = issued.map(|info| self.record(&info, sha256));
+                let issued = issued.map(|pending| self.record(&pending, sha256));
                 let open_error = self
                     .request
                     .open_after
@@ -189,7 +189,7 @@ impl Job<'_> {
     }
 
     /// Records the written report as issued (M3 decision 17).
-    fn record(&self, info: &ReportInfo, output_sha256: Sha256Hex) -> IssuedRecord {
+    fn record(&self, pending: &IssuePending, output_sha256: Sha256Hex) -> IssuedRecord {
         // Loads the template reference before the session lock; the record reuses it.
         if let Err(error) = dimo_export::bundled_template_ref() {
             return IssuedRecord::Refused {
@@ -198,12 +198,7 @@ impl Job<'_> {
         }
         let state = self.app.state::<SessionState>();
         let mut session = state.lock();
-        match session.record_issued_report(
-            self.snapshot.state,
-            info,
-            self.request.format,
-            output_sha256,
-        ) {
+        match session.record_issued_report(pending, output_sha256) {
             Ok(Some(patched)) => {
                 emit_patched(self.app, patched);
                 IssuedRecord::Recorded

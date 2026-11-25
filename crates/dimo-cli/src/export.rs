@@ -1,5 +1,5 @@
 //! `dimo export`: exports a saved project through the same registry as the desktop app
-//! ([`dimo_export::plan`] and [`dimo_export::render`], MF F2), so the same project, options and
+//! ([`dimo_export::Snapshot`] and [`dimo_export::render`], MF F2 and D.4), so the same project, options and
 //! report date give byte identical files (FR-EXP-11).
 //!
 //! The command never changes the project file or its journal: it reads the saved file only
@@ -11,7 +11,7 @@
 use std::path::Path;
 
 use dimo_core::Language;
-use dimo_export::{ExportError, ExportFormat, RenderOptions, Source};
+use dimo_export::{ExportError, ExportFormat, RenderOptions, Snapshot};
 use dimo_io::project::{ProjectError, ProjectFile};
 use dimo_pdf::PdfEngine;
 use dimo_report::issue::{IssueDefaults, report_date};
@@ -85,42 +85,22 @@ pub fn export_project(
         return Err(CliExportError::InvalidDate(date.to_owned()));
     }
     let file = ProjectFile::load(path)?.file;
-    let mut project = file.project.clone();
     let defaults = IssueDefaults {
         today: today.unwrap_or_default().to_owned(),
         ..IssueDefaults::default()
     };
     if options.format.report().is_some()
-        && report_date(&project.report_info, &defaults.today)
+        && report_date(&file.project.report_info, &defaults.today)
             .trim()
             .is_empty()
     {
         return Err(CliExportError::NoReportDate);
     }
-    dimo_export::plan(&project, options.format, false, &defaults).apply(&mut project);
-    let drawing = if options.format.needs_drawing() {
-        let revision = project
-            .current_revision()
-            .ok_or(CliExportError::NoDrawing)?;
-        Some(
-            file.drawing(&revision.sha256)
-                .ok_or(CliExportError::NoDrawing)?,
-        )
-    } else {
-        None
-    };
-    // The time of the last saved change, as `ProjectSession::modified` gives it for a project
-    // opened without a journal.
-    let modified = file
-        .audit
-        .last()
-        .map_or_else(|| file.created.clone(), |e| e.timestamp.clone());
-    let source = Source {
-        project: &project,
-        modified: &modified,
-        drawing,
-    };
-    Ok(dimo_export::render(&source, options, pdf)?)
+    // The saved file as a not issued export of the app prints it; nothing is stored.
+    let snapshot = Snapshot::of_file(&file, options.format.needs_drawing())
+        .map_err(|_| CliExportError::NoDrawing)?
+        .printed(options.format, &defaults);
+    Ok(dimo_export::render(&snapshot.source(), options, pdf)?)
 }
 
 #[cfg(test)]

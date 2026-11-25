@@ -51,9 +51,9 @@ use crate::env::DesktopEnvironment;
 use crate::ipc::{AutosaveReason, CommandError, DocumentInfo};
 use open::{OpenProject, same_file};
 pub use payload::{
-    Autosave, CloseRequested, ExportSnapshot, ImageEditOutcome, OpenNotice, ProjectLoaded,
-    ProjectPatched, ProjectSnapshot, ProjectStatus, ProjectStatusChanged, RecognitionTarget,
-    SnapshotState,
+    Autosave, CloseRequested, ExportSnapshot, ExportStart, ImageEditOutcome, IssuePending,
+    OpenNotice, ProjectLoaded, ProjectPatched, ProjectSnapshot, ProjectStatus,
+    ProjectStatusChanged, RecognitionTarget,
 };
 
 /// The project state of the app window. See the module docs.

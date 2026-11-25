@@ -538,6 +538,33 @@ impl From<dimo_io::export::ExportError> for CommandError {
     }
 }
 
+impl From<dimo_export::MissingDrawing> for CommandError {
+    fn from(error: dimo_export::MissingDrawing) -> Self {
+        Self::Project {
+            reason: ProjectReason::MissingDrawing,
+            message: error.to_string(),
+        }
+    }
+}
+
+impl From<dimo_export::BeginError> for CommandError {
+    fn from(error: dimo_export::BeginError) -> Self {
+        match error {
+            dimo_export::BeginError::Command(e) => e.into(),
+            dimo_export::BeginError::MissingDrawing(e) => e.into(),
+        }
+    }
+}
+
+impl From<dimo_export::RecordError> for CommandError {
+    fn from(error: dimo_export::RecordError) -> Self {
+        match error {
+            dimo_export::RecordError::Export(e) => e.into(),
+            dimo_export::RecordError::Command(e) => e.into(),
+        }
+    }
+}
+
 impl From<dimo_export::ExportError> for CommandError {
     fn from(error: dimo_export::ExportError) -> Self {
         use dimo_export::ExportError as E;

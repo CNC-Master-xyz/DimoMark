@@ -170,6 +170,14 @@ impl ProjectFile {
         self.drawings.get(hash).map(Vec::as_slice)
     }
 
+    /// When the saved project was last changed: the time of its newest audit entry, else its
+    /// creation time. Exports take dates from here, never from the clock (FR-EXP-11).
+    pub fn modified(&self) -> Timestamp {
+        self.audit
+            .last()
+            .map_or_else(|| self.created.clone(), |e| e.timestamp.clone())
+    }
+
     /// Adds a custom tolerance table file and returns its hash, for a
     /// [`CustomTable`](dimo_core::CustomTable) entry of the tolerance settings. The bytes are
     /// stored as given; `dimo-tolerance` validates them (FR-TOL-07).

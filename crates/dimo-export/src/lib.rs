@@ -1,6 +1,7 @@
 //! Export registry of DimoMark (MF F2): the export formats, one [`render`] function used by the
-//! desktop app and the command line tool, and the [`plan`] of an export (what to store before
-//! the snapshot, what the report prints, what to record when it is issued).
+//! desktop app and the command line tool, and the export [`run`] (what to store before the
+//! snapshot, what the report prints, writing through a sink, what to record when it is
+//! issued; MF D.4).
 //!
 //! Formats: ballooned PDF (FR-EXP-01, D-33), the characteristic list as CSV or XLSX
 //! (FR-EXP-09, D-32), and the check sheet and inspection report as PDF or XLSX (FR-EXP-04).
@@ -8,9 +9,11 @@
 //! files come from the project, never from a clock (FR-EXP-11, rule 11).
 //!
 //! A facade over `dimo-io` (list exporters), `dimo-report` (report model and templates) and
-//! `dimo-pdf` (ballooned PDF). It does no file IO; writing the bytes is the caller's job.
+//! `dimo-pdf` (ballooned PDF). It does no file IO; writing the bytes is the job of the
+//! caller's [`run::Sink`].
 
-pub mod plan;
+mod plan;
+pub mod run;
 
 use dimo_core::{
     DrawingSource, Language, Project, ReportFormat, ReportKind, TemplateRef, Timestamp,
@@ -20,7 +23,10 @@ use dimo_pdf::{BalloonOutput, ImageSource, PdfDate, PdfEngine, PdfError, project
 use dimo_report::{ReportError, ReportModel, ReportOptions, TemplateSet};
 use serde::{Deserialize, Serialize};
 
-pub use plan::{ExportPlan, plan, record_command};
+pub use run::{
+    BeginError, Begun, Cancelled, MissingDrawing, PendingIssue, ProduceError, RecordError,
+    Recorded, Sink, Snapshot, Step, Stored, begin, produce,
+};
 
 /// The bundled report template set (M3 decision 10).
 pub const REPORT_TEMPLATE: &str = "dimo-default";
@@ -142,7 +148,8 @@ pub struct RenderOptions {
 /// ballooned PDF, the drawing file of the current revision.
 #[derive(Debug, Clone, Copy)]
 pub struct Source<'a> {
-    /// The project. For reports, its report info is the one of [`ExportPlan::report_info`].
+    /// The project. For reports, its report info is the one the export prints
+    /// ([`run::begin`], [`run::Snapshot::printed`]).
     pub project: &'a Project,
     /// Time of the last change of the project, for dates written into exports (FR-EXP-11).
     pub modified: &'a Timestamp,
