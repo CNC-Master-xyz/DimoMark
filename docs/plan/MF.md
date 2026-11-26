@@ -205,7 +205,7 @@ of recognition as a named choice; D.9 reports JSON, read with node.
 | D.6 | Rust does the read and the write in one step for sheet rotation (`rotate_by`), typed callout text and the general tolerance offer. Accepting a proposal card stays as it is (decisions.md) | done |
 | D.7 | One edit path through the project store; a refusal is part of the result | done |
 | D.8 | Values asked from Rust follow the project themselves (`Followed`): tolerance tables, numbering preview, detail panel. Measurement state and report preview stay with their views | done |
-| D.9 | Structured smoke report | open |
+| D.9 | Structured smoke report: `SmokeReport` sections, a JSON line next to the unchanged text line, `report.mjs`, object form of `until`. The checks of `e2e-smoke.sh` still read the text line | done, owner: smoke run on macOS |
 
 ---
 

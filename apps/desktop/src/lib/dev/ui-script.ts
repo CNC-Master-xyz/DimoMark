@@ -51,14 +51,18 @@
  *   typing and leaving the field would (input and change events), e.g. the shorter leg (T2.9a).
  * - `check`: `[label, checked]` sets the check box (or turns on the radio button) of the label
  *   that starts with this text.
- * - `wait`: milliseconds; `mark` and `report` write a line (report: balloons, selection, tool
- *   and limits).
+ * - `wait`: milliseconds; `mark` writes a line. `report` writes two lines from one reading of
+ *   the app (`report.ts`): the text line `<label>: ...` and `report-json <label> {...}` with
+ *   the same facts in sections (balloons, selection, card, exports, numbering, limits, ...).
  * - `alerts`: writes a line with the rendered text of every visible alert (`role="alert"`),
  *   for example error messages, so a test can check their language (MF F3). Collapsed
  *   "Details" are not rendered, so their diagnostic text is not part of it.
- * - `until`: waits until the text of a report contains this text, for example `"\"P5\""`
- *   once the fifth typed value is stored, at most 20 s; then the step fails. Use it instead of
- *   a fixed `wait` where the next step needs a change that Rust has applied.
+ * - `until`: waits until the report shows something, at most 20 s; then the step fails. Use it
+ *   instead of a fixed `wait` where the next step needs a change that Rust has applied. Give
+ *   an object that the report must contain, for example `{ "project": { "locked":
+ *   "issued_report" } }` or `{ "balloons": [{}, {}, {}, {}, { "text": "P5" }] }` (an array is
+ *   matched item by item, `{}` matches any item). A text is still accepted and waits for that
+ *   text in the text line, for example `"\"P5\""`; prefer the object in new scripts.
  *
  * Steps wait for what they act on instead of a fixed time (MF F8): `type` for a text field with
  * the focus, `button`, `select`, `fill`, `check`, `row`, `cell` and `balloon` for their target,
@@ -68,6 +72,7 @@
  */
 
 import { commands, type ExportFormat } from "$lib/ipc/bindings";
+import { contains, formatReport, type ReportedExport, type SmokeReport } from "./report";
 import { isMacPlatform } from "$lib/shortcuts";
 import { balloonTools } from "$lib/stores/balloon-tools.svelte";
 import { boxSelect } from "$lib/stores/box-select.svelte";
@@ -114,7 +119,7 @@ export type UiStep =
   | { reveal: string }
   | { fill: [string, string] }
   | { wait: number }
-  | { until: string }
+  | { until: string | Record<string, unknown> }
   | { mark: string }
   | { alerts: string }
   | { report: string };
@@ -281,112 +286,163 @@ function labelledField<T extends Element>(text: string, selector: string): T | u
   return label?.querySelector<T>(selector) ?? undefined;
 }
 
-function exportState(format: ExportFormat): string {
+function exportState(format: ExportFormat): ReportedExport {
   const job = exportStore.job(format);
   switch (job?.state) {
     case undefined:
-      return `${format} -`;
+      return { format, state: "none" };
     case "running":
-      return `${format} running ${String(job.fraction)}`;
+      return { format, state: "running", fraction: job.fraction };
     case "done":
-      return `${format} done ${job.fileName}${job.issued ? ` issued ${job.issued.state}` : ""}`;
+      return {
+        format,
+        state: "done",
+        file: job.fileName,
+        ...(job.issued ? { issued: job.issued.state } : {}),
+      };
     case "failed":
-      return `${format} failed ${job.error.kind}`;
+      return { format, state: "failed", error: job.error.kind };
     case "cancelled":
-      return `${format} cancelled`;
+      return { format, state: "cancelled" };
   }
 }
 
-function report(label: string): string {
+/** What the app shows now, read from the stores and the page (see `report.ts`). */
+function gather(): SmokeReport {
   const project = projectStore.project;
-  const balloons = (project?.balloons ?? []).map((b) => {
-    const c = projectStore.characteristicById.get(b.characteristic);
-    const shape = b.style.shape ?? "default";
-    const at = `${b.position.x?.toFixed(1) ?? "?"},${b.position.y?.toFixed(1) ?? "?"}`;
-    return `#${String(c?.number ?? "?")} ${shape} at ${at} "${c?.requirement_text ?? ""}"`;
-  });
+  const numberOf = (id: string): string =>
+    String(projectStore.characteristicById.get(id)?.number ?? "?");
   const field = document.activeElement;
   const box = field?.getBoundingClientRect();
-  const focus = field
-    ? `${field.tagName.toLowerCase()}#${field.id} at ${String(Math.round(box?.x ?? 0))},${String(Math.round(box?.y ?? 0))}`
-    : "none";
-  const editor = document.getElementById("balloon-value") !== null;
-  const chosen = [...selection.ids]
-    .map((id) => String(projectStore.characteristicById.get(id)?.number ?? "?"))
-    .join(",");
-  const rows = [...document.querySelectorAll('[role="row"][aria-selected="true"]')]
-    .map((r) => String(Number(r.getAttribute("aria-rowindex")) - 1))
-    .join(",");
-  // Report exports (T3.8) are listed only once they ran, so the list of the M1 flow stays as is.
-  const exports = [...EXPORT_FORMATS, ...REPORT_FORMATS.filter((f) => exportStore.job(f) !== null)]
-    .map(exportState)
-    .join(", ");
-  const theme = document.documentElement.dataset.theme ?? "-";
   // Size of the sheet on screen in sheet units: shows that an image edit was applied (R.22).
-  const size = projectStore.sheets[documentStore.sheet]?.size;
-  const sheetSize = size ? `${(size.width ?? 0).toFixed(1)}x${(size.height ?? 0).toFixed(1)}` : "-";
-  // The open proposal card of box select (T2.6): text, limits and rule of each proposal.
-  const card = boxSelect.proposals
-    .map(
-      (p) =>
-        `"${p.requirement_text}" ${p.upper_limit ?? "-"}/${p.lower_limit ?? "-"} ${p.derivation?.rule.rule ?? "none"}${p.shorter_leg ? ` leg ${p.shorter_leg.value}` : ""}`,
-    )
-    .join("; ");
-  const ghosts = Object.entries(numberingStore.ghosts)
-    .map(
-      ([id, n]) => `${String(projectStore.characteristicById.get(id)?.number ?? "?")}>${n ?? "?"}`,
-    )
-    .join(" ");
   const sheet = projectStore.sheets[documentStore.sheet];
+  const size = sheet?.size;
   const grid = sheet?.zone_grid;
-  const zones = grid
-    ? `${String(grid.column_labels.length)}x${String(grid.row_labels.length)}`
-    : "none";
   // Measurement grid (T3.5): verdicts per measured row as one letter per sample.
   const letter = { pass: "p", fail: "f", not_evaluated: "n", missing: "-" } as const;
-  const verdicts = measurementStore.rows
-    .map(
-      (r) =>
-        `${projectStore.characteristicById.get(r.characteristic)?.number ?? "?"}:${r.cells.map((v) => letter[v]).join("")}`,
-    )
-    .join(" ");
   const times = devTools.commitTimes;
-  const commits =
-    times.length === 0
-      ? "-"
-      : `${String(times.length)} mean ${(times.reduce((a, b) => a + b, 0) / times.length).toFixed(1)} ms max ${Math.max(...times).toFixed(1)} ms`;
-  // The active tool and the tool button shown as on (T3.13), and the limits and rule of each
-  // characteristic in number order (M3 decision 22).
-  const toolOn = [...document.querySelectorAll('[data-state="on"]')]
-    .filter((e) => e.getAttribute("role") === "radio" || e.hasAttribute("data-toggle-group-item"))
-    .map((e) => e.textContent.trim())
-    .join(",");
-  const limits = [...(project?.characteristics ?? [])]
-    .map(
-      (c) =>
-        `#${String(c.number)} ${c.upper_limit ?? "-"}/${c.lower_limit ?? "-"} ${c.derivation?.rule.rule ?? "none"}`,
-    )
-    .join("; ");
-  const measure = `samples ${String(project?.samples.length ?? 0)} results ${String(project?.results.length ?? 0)} verdicts [${verdicts}] overall ${measurementStore.state?.verdict ?? "-"} commits ${commits}`;
   // The box the open card was read from, in sheet space: shows where a box select landed.
   const r = boxSelect.region;
-  const region = r
-    ? ` region ${r.x.toFixed(1)},${r.y.toFixed(1)} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`
-    : "";
   // Ribbon fit (T3.20 German length check): groups in the row, whether "More" is shown, and
   // command labels that wrap to more than two lines.
   const rowGroups = [...document.querySelectorAll<HTMLElement>("[role=group][data-group]")];
-  const groupsInRow = rowGroups.length;
-  const groupWidths = rowGroups.map((g) => `${g.dataset.group ?? "?"}:${String(g.offsetWidth)}`);
-  const more = document.querySelector("[data-ribbon-more]") !== null;
-  const tall = [...document.querySelectorAll<HTMLElement>("button.cmd > span")]
-    .filter((s) => {
-      const line = parseFloat(getComputedStyle(s).lineHeight);
-      return line > 0 && s.getBoundingClientRect().height > line * 2.5;
-    })
-    .map((s) => s.textContent.trim());
-  const ribbon = `ribbon ${String(groupsInRow)} groups more ${more ? "yes" : "no"} tall [${tall.join("; ")}] width ${String(window.innerWidth)} [${groupWidths.join(" ")}]`;
-  return `${label}: ${measure}, card [${card}]${region}, view ${view.current}, theme ${theme}, lang ${document.documentElement.lang}, exports [${exports}], locked ${String(project?.numbering.lock?.reason ?? "no")}, ${String(balloons.length)} balloons [${balloons.join("; ")}], selected ${String(selection.size)} [${chosen}], table rows [${rows}], rotation ${String(viewport.view.rotation)}, sheet ${sheetSize}, undo ${String(projectStore.canUndo)}, restored ${String(projectStore.notice?.restored_unsaved ?? false)}, focus ${focus}, editor ${String(editor)} ${balloonTools.editing ?? "-"}, ${document.visibilityState}, numbering ${projectStore.project?.settings.numbering.strategy ?? "-"} ghosts [${ghosts}] zones ${zones} views ${String(sheet?.views.length ?? 0)}, tool ${balloonTools.tool} on [${toolOn}], limits [${limits}], ${ribbon}`;
+  return {
+    measure: {
+      samples: project?.samples.length ?? 0,
+      results: project?.results.length ?? 0,
+      verdicts: measurementStore.rows.map((row) => ({
+        number: numberOf(row.characteristic),
+        cells: row.cells.map((v) => letter[v]).join(""),
+      })),
+      overall: measurementStore.state?.verdict ?? null,
+      commits:
+        times.length === 0
+          ? null
+          : {
+              count: times.length,
+              mean: times.reduce((sum, t) => sum + t, 0) / times.length,
+              max: Math.max(...times),
+            },
+    },
+    // The open proposal card of box select (T2.6): text, limits and rule of each proposal.
+    card: {
+      proposals: boxSelect.proposals.map((p) => ({
+        text: p.requirement_text,
+        upper: p.upper_limit ?? null,
+        lower: p.lower_limit ?? null,
+        rule: p.derivation?.rule.rule ?? null,
+        leg: p.shorter_leg?.value ?? null,
+      })),
+      region: r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null,
+    },
+    view: {
+      current: view.current,
+      theme: document.documentElement.dataset.theme ?? "-",
+      lang: document.documentElement.lang,
+      visibility: document.visibilityState,
+      rotation: viewport.view.rotation,
+      sheet: size ? { width: size.width ?? 0, height: size.height ?? 0 } : null,
+    },
+    // Report exports (T3.8) are listed only once they ran, so the list of the M1 flow stays as is.
+    exports: [...EXPORT_FORMATS, ...REPORT_FORMATS.filter((f) => exportStore.job(f) !== null)].map(
+      exportState,
+    ),
+    project: {
+      locked: project?.numbering.lock?.reason ?? null,
+      undo: projectStore.canUndo,
+      restored: projectStore.notice?.restored_unsaved ?? false,
+    },
+    balloons: (project?.balloons ?? []).map((b) => {
+      const c = projectStore.characteristicById.get(b.characteristic);
+      return {
+        number: String(c?.number ?? "?"),
+        shape: b.style.shape ?? "default",
+        x: b.position.x ?? null,
+        y: b.position.y ?? null,
+        text: c?.requirement_text ?? "",
+      };
+    }),
+    selection: {
+      count: selection.size,
+      numbers: [...selection.ids].map(numberOf),
+      rows: [...document.querySelectorAll('[role="row"][aria-selected="true"]')].map((row) =>
+        String(Number(row.getAttribute("aria-rowindex")) - 1),
+      ),
+    },
+    focus: field
+      ? {
+          tag: field.tagName.toLowerCase(),
+          id: field.id,
+          x: Math.round(box?.x ?? 0),
+          y: Math.round(box?.y ?? 0),
+        }
+      : null,
+    editor: {
+      open: document.getElementById("balloon-value") !== null,
+      editing: balloonTools.editing,
+    },
+    numbering: {
+      strategy: project?.settings.numbering.strategy ?? null,
+      ghosts: Object.entries(numberingStore.ghosts).map(([id, n]) => ({
+        from: numberOf(id),
+        to: n ?? "?",
+      })),
+      zones: grid ? { columns: grid.column_labels.length, rows: grid.row_labels.length } : null,
+      views: sheet?.views.length ?? 0,
+    },
+    // The active tool and the tool button shown as on (T3.13).
+    tools: {
+      tool: balloonTools.tool,
+      on: [...document.querySelectorAll('[data-state="on"]')]
+        .filter(
+          (e) => e.getAttribute("role") === "radio" || e.hasAttribute("data-toggle-group-item"),
+        )
+        .map((e) => e.textContent.trim()),
+    },
+    // The limits and rule of each characteristic in number order (M3 decision 22).
+    limits: (project?.characteristics ?? []).map((c) => ({
+      number: String(c.number),
+      upper: c.upper_limit ?? null,
+      lower: c.lower_limit ?? null,
+      rule: c.derivation?.rule.rule ?? null,
+    })),
+    ribbon: {
+      groups: rowGroups.map((g) => ({ name: g.dataset.group ?? "?", width: g.offsetWidth })),
+      more: document.querySelector("[data-ribbon-more]") !== null,
+      tall: [...document.querySelectorAll<HTMLElement>("button.cmd > span")]
+        .filter((span) => {
+          const line = parseFloat(getComputedStyle(span).lineHeight);
+          return line > 0 && span.getBoundingClientRect().height > line * 2.5;
+        })
+        .map((span) => span.textContent.trim()),
+      width: window.innerWidth,
+    },
+  };
+}
+
+/** The text line of a report, for the checks that read it with regular expressions. */
+function report(label: string): string {
+  return formatReport(label, gather());
 }
 
 async function run(step: UiStep): Promise<void> {
@@ -576,9 +632,18 @@ async function run(step: UiStep): Promise<void> {
   } else if ("until" in step) {
     // Polls the store state that `report` describes, so the step ends as soon as the change
     // arrived, however loaded the machine is (smoke step 4 read too early, 2026-10-13).
-    for (let waited = 0; !report("until").includes(step.until); waited += 50) {
+    // A text waits for that text in the report line; an object waits until the report
+    // contains it (`contains` in report.ts), which does not depend on the wording of the line.
+    const expected = step.until;
+    const reached = (): boolean =>
+      typeof expected === "string"
+        ? report("until").includes(expected)
+        : contains(gather(), expected);
+    for (let waited = 0; !reached(); waited += 50) {
       if (waited >= UNTIL_WAIT_MS) {
-        throw new Error(`"${step.until}" not reported within ${String(UNTIL_WAIT_MS)} ms`);
+        throw new Error(
+          `${JSON.stringify(expected)} not reported within ${String(UNTIL_WAIT_MS)} ms`,
+        );
       }
       await sleep(50);
     }
@@ -591,7 +656,10 @@ async function run(step: UiStep): Promise<void> {
       .filter((t) => t !== "");
     await log(`${step.alerts}: alerts [${texts.join(" | ")}]`);
   } else {
-    await log(report(step.report));
+    // Both from one reading: the text line the smoke checks know, and the same as JSON.
+    const data = gather();
+    await log(formatReport(step.report, data));
+    await log(`report-json ${step.report} ${JSON.stringify(data)}`);
   }
 }
 

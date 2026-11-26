@@ -1,0 +1,175 @@
+/**
+ * What a UI script reports about the app (development builds only, MF D.9): one object with a
+ * section per area, so a check reads the section it is about and a new feature adds a section
+ * instead of a field somewhere in a long line.
+ *
+ * `ui-script.ts` gathers the object from the stores and the page. From it come the JSON line
+ * `report-json <label> {...}` (read with `scripts/e2e/report.mjs`) and, for the checks of
+ * `scripts/e2e-smoke.sh` written before it, the text line of {@link formatReport}, which must
+ * keep its wording and field order.
+ */
+
+/** A proposal of the open box select card, or the limits of a characteristic. */
+export interface ReportedLimits {
+  upper: string | null;
+  lower: string | null;
+  /** Machine name of the rule, `null` without a derivation. */
+  rule: string | null;
+}
+
+export interface ReportedExport {
+  format: string;
+  state: "none" | "running" | "done" | "failed" | "cancelled";
+  /** Progress of a running job, 0 to 1. */
+  fraction?: number;
+  /** File name of a finished job. */
+  file?: string;
+  /** What became of the record of a report exported as issued. */
+  issued?: string;
+  /** Error kind of a failed job. */
+  error?: string;
+}
+
+export interface SmokeReport {
+  /** Measurement grid (T3.5): one letter per sample (`p`, `f`, `n`, `-`) for each measured row. */
+  measure: {
+    samples: number;
+    results: number;
+    verdicts: { number: string; cells: string }[];
+    overall: string | null;
+    /** Commit times of the grid in ms (dev tools), `null` when none were taken. */
+    commits: { count: number; mean: number; max: number } | null;
+  };
+  /** The open proposal card of box select (T2.6) and the box it was read from, in sheet space. */
+  card: {
+    proposals: ({ text: string; leg: string | null } & ReportedLimits)[];
+    region: { x: number; y: number; width: number; height: number } | null;
+  };
+  view: {
+    current: string;
+    theme: string;
+    lang: string;
+    visibility: string;
+    rotation: number;
+    /** Size of the sheet on screen in sheet units: shows that an image edit was applied (R.22). */
+    sheet: { width: number; height: number } | null;
+  };
+  exports: ReportedExport[];
+  project: {
+    /** Why the numbering is locked, `null` if it is not. */
+    locked: string | null;
+    undo: boolean;
+    restored: boolean;
+  };
+  balloons: { number: string; shape: string; x: number | null; y: number | null; text: string }[];
+  selection: {
+    count: number;
+    /** Numbers of the selected characteristics. */
+    numbers: string[];
+    /** Indexes of the table rows shown as selected. */
+    rows: string[];
+  };
+  /** The element with the keyboard focus and its top left corner in CSS px, `null` for none. */
+  focus: { tag: string; id: string; x: number; y: number } | null;
+  editor: { open: boolean; editing: string | null };
+  numbering: {
+    strategy: string | null;
+    /** Ghost numbers of the preview: current number and new number. */
+    ghosts: { from: string; to: string }[];
+    zones: { columns: number; rows: number } | null;
+    views: number;
+  };
+  /** The active tool and the tool buttons shown as on (T3.13). */
+  tools: { tool: string; on: string[] };
+  /** Limits and rule of each characteristic in number order (M3 decision 22). */
+  limits: ({ number: string } & ReportedLimits)[];
+  /** Ribbon fit (T3.20): the groups in the row, "More", labels on more than two lines. */
+  ribbon: {
+    groups: { name: string; width: number }[];
+    more: boolean;
+    tall: string[];
+    width: number;
+  };
+}
+
+function limitsText(l: ReportedLimits): string {
+  return `${l.upper ?? "-"}/${l.lower ?? "-"} ${l.rule ?? "none"}`;
+}
+
+function exportText(e: ReportedExport): string {
+  switch (e.state) {
+    case "none":
+      return `${e.format} -`;
+    case "running":
+      return `${e.format} running ${String(e.fraction)}`;
+    case "done":
+      return `${e.format} done ${e.file ?? ""}${e.issued === undefined ? "" : ` issued ${e.issued}`}`;
+    case "failed":
+      return `${e.format} failed ${e.error ?? ""}`;
+    case "cancelled":
+      return `${e.format} cancelled`;
+  }
+}
+
+/**
+ * The text line of a report, as `scripts/e2e-smoke.sh` picks it apart with regular expressions.
+ * Wording and field order are fixed; new facts go into {@link SmokeReport} and the JSON line.
+ */
+export function formatReport(label: string, r: SmokeReport): string {
+  const verdicts = r.measure.verdicts.map((v) => `${v.number}:${v.cells}`).join(" ");
+  const c = r.measure.commits;
+  const commits =
+    c === null ? "-" : `${String(c.count)} mean ${c.mean.toFixed(1)} ms max ${c.max.toFixed(1)} ms`;
+  const measure = `samples ${String(r.measure.samples)} results ${String(r.measure.results)} verdicts [${verdicts}] overall ${r.measure.overall ?? "-"} commits ${commits}`;
+  const card = r.card.proposals
+    .map((p) => `"${p.text}" ${limitsText(p)}${p.leg === null ? "" : ` leg ${p.leg}`}`)
+    .join("; ");
+  const box = r.card.region;
+  const region = box
+    ? ` region ${box.x.toFixed(1)},${box.y.toFixed(1)} ${box.width.toFixed(1)}x${box.height.toFixed(1)}`
+    : "";
+  const exports = r.exports.map(exportText).join(", ");
+  const balloons = r.balloons.map(
+    (b) =>
+      `#${b.number} ${b.shape} at ${b.x?.toFixed(1) ?? "?"},${b.y?.toFixed(1) ?? "?"} "${b.text}"`,
+  );
+  const sheet = r.view.sheet
+    ? `${r.view.sheet.width.toFixed(1)}x${r.view.sheet.height.toFixed(1)}`
+    : "-";
+  const focus = r.focus
+    ? `${r.focus.tag}#${r.focus.id} at ${String(r.focus.x)},${String(r.focus.y)}`
+    : "none";
+  const ghosts = r.numbering.ghosts.map((g) => `${g.from}>${g.to}`).join(" ");
+  const zones = r.numbering.zones
+    ? `${String(r.numbering.zones.columns)}x${String(r.numbering.zones.rows)}`
+    : "none";
+  const limits = r.limits.map((l) => `#${l.number} ${limitsText(l)}`).join("; ");
+  const groups = r.ribbon.groups.map((g) => `${g.name}:${String(g.width)}`).join(" ");
+  const ribbon = `ribbon ${String(r.ribbon.groups.length)} groups more ${r.ribbon.more ? "yes" : "no"} tall [${r.ribbon.tall.join("; ")}] width ${String(r.ribbon.width)} [${groups}]`;
+  return `${label}: ${measure}, card [${card}]${region}, view ${r.view.current}, theme ${r.view.theme}, lang ${r.view.lang}, exports [${exports}], locked ${r.project.locked ?? "no"}, ${String(r.balloons.length)} balloons [${balloons.join("; ")}], selected ${String(r.selection.count)} [${r.selection.numbers.join(",")}], table rows [${r.selection.rows.join(",")}], rotation ${String(r.view.rotation)}, sheet ${sheet}, undo ${String(r.project.undo)}, restored ${String(r.project.restored)}, focus ${focus}, editor ${String(r.editor.open)} ${r.editor.editing ?? "-"}, ${r.view.visibility}, numbering ${r.numbering.strategy ?? "-"} ghosts [${ghosts}] zones ${zones} views ${String(r.numbering.views)}, tool ${r.tools.tool} on [${r.tools.on.join(",")}], limits [${limits}], ${ribbon}`;
+}
+
+/**
+ * True if `actual` contains `expected`: every key of an expected object is contained in the
+ * actual one, an expected array has the same length with each item contained, and everything
+ * else is equal. An `until` step of a UI script waits with it for a part of the report, for
+ * example `{ "balloons": [{}, {}, {}] }` for three balloons or
+ * `{ "project": { "locked": "issued_report" } }`.
+ */
+export function contains(actual: unknown, expected: unknown): boolean {
+  if (Array.isArray(expected)) {
+    return (
+      Array.isArray(actual) &&
+      actual.length === expected.length &&
+      expected.every((item, i) => contains(actual[i], item))
+    );
+  }
+  if (typeof expected === "object" && expected !== null) {
+    if (typeof actual !== "object" || actual === null || Array.isArray(actual)) {
+      return false;
+    }
+    const have = actual as Record<string, unknown>;
+    return Object.entries(expected).every(([key, value]) => contains(have[key], value));
+  }
+  return actual === expected;
+}

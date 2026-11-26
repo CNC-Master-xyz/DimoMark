@@ -143,9 +143,30 @@ Work happens in a temporary folder below the target directory with its own `DIMO
 your settings and your own unsaved work are untouched. The language is forced to English because
 the scripts click buttons by their label.
 
-To add a step to the flow, extend `scripts/e2e/main-flow.json` and the checks in the script. A
-`report` step writes balloons, selection, rotation, exports and focus to the log, which is what
-the script compares.
+To add a step to the flow, extend `scripts/e2e/main-flow.json` and the checks in the script.
+
+A `report` step reads the app once and writes two lines to the log (MF D.9):
+
+- `ui: report-json <label> {...}`: one JSON object with a section per area (`measure`, `card`,
+  `view`, `exports`, `project`, `balloons`, `selection`, `focus`, `editor`, `numbering`,
+  `tools`, `limits`, `ribbon`; the type is `SmokeReport` in `apps/desktop/src/lib/dev/report.ts`).
+  Read it with `node scripts/e2e/report.mjs <log> <label> [path]`, for example
+  `node scripts/e2e/report.mjs "$WORK/main.log" final project.locked` or `balloons.length`.
+  Write new checks against this line, and put new facts into a section of `SmokeReport`.
+- `ui: <label>: ...`: the older text line, built from the same object by `formatReport`. The
+  checks in `scripts/e2e-smoke.sh` still pick it apart with regular expressions, so its wording
+  and field order are fixed (`report.test.ts` holds a line word for word). Move a check to the
+  JSON line when you touch it; when none is left, the text line can go.
+
+An `until` step takes an object that the report must contain (see the header of
+`apps/desktop/src/lib/dev/ui-script.ts`); the scripts still use the text form.
+
+The smoke script has only run on macOS. On Windows it does not start (it needs `jq` and knows
+only the macOS and Linux PDFium paths), but the app and the UI scripts do run there: start
+Vite with `DIMO_E2E=1`, then `target/debug/dimo-desktop.exe` with `DIMO_DEV_HOME`,
+`DIMO_DEV_OPEN`, `DIMO_DEV_UI_SCRIPT` and `DIMO_PDFIUM_PATH` set, and read the `ui:` lines of
+its output. On the owner's Windows PC an app start within a few seconds after the previous
+instance was killed sometimes showed no page (no `ui:` line at all); a second start worked.
 
 ### Manual test
 
