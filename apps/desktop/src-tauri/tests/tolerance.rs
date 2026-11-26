@@ -598,15 +598,46 @@ fn typed_text_is_stored_with_its_reading_in_one_step() {
     set_typed_text(&mut session, id, "SEE NOTE").unwrap();
     let c = session.project().unwrap().characteristic(id).unwrap();
     assert_eq!(c.requirement_text, "SEE NOTE");
+    let gone = add(&mut session, "gone");
+    session
+        .execute(Command::DeleteCharacteristics { ids: vec![gone] })
+        .unwrap();
+    let before = session.project().unwrap().clone();
+    assert!(set_typed_text(&mut session, gone, "50").is_err());
+    assert_eq!(session.project().unwrap(), &before);
 
-    // The stored shorter leg of an angle is read with the new text.
+    // The stored shorter leg of an angle is read with the new text, in its own unit (T2.9a).
     let angle = add(&mut session, "x");
     tolerance::apply_shorter_leg(&mut session, angle, Some("25")).unwrap();
     set_typed_text(&mut session, angle, "30°").unwrap();
-    let with_leg = session.project().unwrap().characteristic(angle).unwrap();
-    assert!(with_leg.shorter_leg.is_some(), "the leg stays");
+    let with_leg = session
+        .project()
+        .unwrap()
+        .characteristic(angle)
+        .unwrap()
+        .clone();
+    let leg = with_leg.shorter_leg.unwrap();
+    assert_eq!(leg.unit, dimo_core::Unit::Mm);
     assert!(
         with_leg.upper_limit.is_some(),
         "the angle got its general tolerance"
+    );
+
+    // The sheet changes to inch: the stored leg keeps its millimetres, so the same text read
+    // again gives the same limits. A leg taken as 25 in would fall into another size range.
+    let sheet = session.project().unwrap().revisions[0].sheets[0].id;
+    session
+        .execute(Command::UpdateSheet {
+            sheet,
+            values: vec![dimo_core::SheetField::Unit(dimo_core::Unit::In)],
+        })
+        .unwrap();
+    set_typed_text(&mut session, angle, "31°").unwrap();
+    set_typed_text(&mut session, angle, "30°").unwrap();
+    let again = session.project().unwrap().characteristic(angle).unwrap();
+    assert_eq!(again.shorter_leg, Some(leg));
+    assert_eq!(
+        (again.upper_limit, again.lower_limit),
+        (with_leg.upper_limit, with_leg.lower_limit)
     );
 }

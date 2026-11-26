@@ -293,8 +293,14 @@ pub fn set_typed_text(
         });
     }
     let leg = c.shorter_leg;
-    let target =
-        dimo_detect::sheet_of(project, c).and_then(|sheet| session.recognition_target(sheet).ok());
+    let target = dimo_detect::sheet_of(project, c).and_then(|sheet| {
+        session
+            .recognition_target(sheet)
+            .inspect_err(|error| {
+                tracing::warn!("typed text of {id} is stored without a reading: {error}");
+            })
+            .ok()
+    });
     let values = match target {
         // The explanation is not used here, so its language does not matter.
         Some(target) => read_typed(&target, text, leg, Language::En).values,

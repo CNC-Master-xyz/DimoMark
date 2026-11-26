@@ -288,8 +288,11 @@ export class ToleranceStore {
     }
     this.busy = true;
     try {
+      // The command opens a file dialog, so it is asked outside the edit queue: other edits
+      // must not wait for the user to pick a file. Only its patch takes its turn in the queue.
+      const answer = await callCommand(() => this.#api.importToleranceTable());
       const result = await this.#project.attemptWith(
-        () => this.#api.importToleranceTable(),
+        () => Promise.resolve(answer),
         (outcome) => (outcome.result === "imported" ? outcome.patched : null),
       );
       if (result.status === "error") {
