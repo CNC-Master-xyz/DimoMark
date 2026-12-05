@@ -1,4 +1,5 @@
-//! Validated tolerance tables and range lookup (T2.2, D-43, FR-TOL-02, FR-TOL-07).
+//! Validated tolerance tables and range lookup (T2.2, D-43, FR-TOL-02, FR-TOL-03, FR-TOL-05,
+//! FR-TOL-07).
 //!
 //! A [`Table`] can only be built by [`Table::parse`], which validates the whole file, so every
 //! loaded table satisfies the rules listed there.
@@ -11,8 +12,8 @@ use rust_decimal::Decimal;
 use crate::designation::{Fit, Grade};
 use crate::error::TableError;
 use crate::format::{
-    AppliesTo, DATE_PATTERN, Deviation, Feature, Part, PartKind, RangeOf, Row, Status, TableFile,
-    TableHeader, TableKind, ValueUnit,
+    AppliesTo, Bounds, DATE_PATTERN, Deviation, Feature, GeometricCharacteristic, Part, PartKind,
+    RangeOf, Row, Status, TableFile, TableHeader, TableKind, ValueUnit,
 };
 
 /// One end of a size range.
@@ -77,27 +78,35 @@ impl Range {
     }
 
     fn of_row(row: &Row) -> Self {
-        let min = row
-            .min_inclusive
-            .map(|value| Bound {
-                value,
-                inclusive: true,
-            })
-            .or(row.min_exclusive.map(|value| Bound {
-                value,
-                inclusive: false,
-            }));
-        let max = row
-            .max_inclusive
-            .map(|value| Bound {
-                value,
-                inclusive: true,
-            })
-            .or(row.max_exclusive.map(|value| Bound {
-                value,
-                inclusive: false,
-            }));
-        Self { min, max }
+        Self::of_bounds(&Bounds {
+            min_inclusive: row.min_inclusive,
+            min_exclusive: row.min_exclusive,
+            max_inclusive: row.max_inclusive,
+            max_exclusive: row.max_exclusive,
+        })
+    }
+
+    fn of_bounds(bounds: &Bounds) -> Self {
+        let bound = |inclusive: Option<Decimal>, exclusive: Option<Decimal>| {
+            inclusive
+                .map(|value| Bound {
+                    value,
+                    inclusive: true,
+                })
+                .or(exclusive.map(|value| Bound {
+                    value,
+                    inclusive: false,
+                }))
+        };
+        Self {
+            min: bound(bounds.min_inclusive, bounds.min_exclusive),
+            max: bound(bounds.max_inclusive, bounds.max_exclusive),
+        }
+    }
+
+    /// Whether the range has no bounds: it holds for any size.
+    pub fn is_unbounded(&self) -> bool {
+        self.min.is_none() && self.max.is_none()
     }
 }
 
@@ -177,6 +186,36 @@ pub enum LookupError {
         /// Range of the row that covers the size.
         range: Range,
     },
+    /// The table has no part for this geometric characteristic.
+    #[error("table {table} has no part for {characteristic}")]
+    NoGeometricPart {
+        /// Table id.
+        table: String,
+        /// Requested characteristic.
+        characteristic: GeometricCharacteristic,
+    },
+    /// The values of the part depend on a length, and none was given.
+    #[error("part {part} of table {table} needs a length")]
+    LengthRequired {
+        /// Table id.
+        table: String,
+        /// Part id.
+        part: String,
+    },
+    /// The values of the table depend on the workpiece thickness, and none was given.
+    #[error("table {table} needs the workpiece thickness")]
+    ThicknessRequired {
+        /// Table id.
+        table: String,
+    },
+    /// No part covers the workpiece thickness.
+    #[error("thickness {thickness} is outside the thickness ranges of table {table}")]
+    ThicknessOutOfRange {
+        /// Table id.
+        table: String,
+        /// Requested thickness.
+        thickness: Decimal,
+    },
 }
 
 /// A value found in a part, with the row it came from.
@@ -209,6 +248,31 @@ pub struct GeneralTolerance {
     pub value: Decimal,
     /// Unit of `value`.
     pub unit: ValueUnit,
+    /// Thickness range of the part, for tables by workpiece thickness (FR-TOL-05).
+    pub thickness: Option<Range>,
+}
+
+/// A general geometric tolerance found by [`Table::geometric`] (FR-TOL-03, FR-TOL-05).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GeometricTolerance {
+    /// Table id.
+    pub table: String,
+    /// Table version.
+    pub version: u32,
+    /// Whether the table is still a draft (D-43 badge).
+    pub draft: bool,
+    /// Part id, e.g. `perpendicularity`.
+    pub part: String,
+    /// The characteristic asked for.
+    pub characteristic: GeometricCharacteristic,
+    /// Class (column), e.g. `K`.
+    pub class: String,
+    /// Which length selected the row.
+    pub range_of: RangeOf,
+    /// Range of the row that covers the length. Without bounds the value holds for any length.
+    pub range: Range,
+    /// Width of the tolerance zone in mm.
+    pub value: Decimal,
 }
 
 /// A validated part, see [`Table::parse`].
@@ -216,9 +280,24 @@ pub struct GeneralTolerance {
 pub struct TablePart {
     part: Part,
     ranges: Vec<Range>,
+    thickness: Option<Range>,
 }
 
 impl TablePart {
+    /// Workpiece thickness range the part holds for, if the table goes by thickness.
+    pub fn thickness(&self) -> Option<&Range> {
+        self.thickness.as_ref()
+    }
+
+    fn holds(&self, characteristic: GeometricCharacteristic) -> bool {
+        self.part.kind == PartKind::Geometric
+            && self
+                .part
+                .characteristics
+                .as_ref()
+                .is_some_and(|c| c.contains(&characteristic))
+    }
+
     /// The part as written in the file.
     pub fn data(&self) -> &Part {
         &self.part
@@ -326,8 +405,10 @@ impl Table {
     /// - rows are ascending and contiguous: a row starts where the previous one ends, with the
     ///   bound belonging to exactly one of them; only the first row may lack a lower bound and
     ///   only the last row may lack an upper bound;
-    /// - general and custom tables hold only `symmetric` parts with non negative values and
-    ///   one part per dimension type; fit tables hold the parts that the fit expansion needs.
+    /// - general and custom tables hold only `symmetric` and `geometric` parts with non
+    ///   negative values; one `symmetric` part per dimension type, or one per workpiece
+    ///   thickness range, ascending and contiguous like rows; each geometric characteristic in
+    ///   at most one part; fit tables hold the parts that the fit expansion needs.
     pub fn parse(origin: &str, text: &str) -> Result<Self, TableError> {
         let file: TableFile = toml::from_str(text).map_err(|e| TableError::Parse {
             origin: origin.to_owned(),
@@ -348,22 +429,69 @@ impl Table {
 
         let mut ids = HashSet::new();
         let mut roles = HashSet::new();
-        let mut parts = Vec::with_capacity(file.parts.len());
+        let mut characteristics = HashSet::new();
+        let mut parts: Vec<TablePart> = Vec::with_capacity(file.parts.len());
         for part in file.parts {
             let location = format!("part {}", part.id);
             if !ids.insert(part.id.clone()) {
                 return Err(invalid(&location, "part id is used twice".to_owned()));
             }
             check_part(header.kind, &part).map_err(|m| invalid(&location, m))?;
-            let role = (part.kind, part.applies_to, part.feature, part.deviation);
-            if !roles.insert(role) {
-                return Err(invalid(
-                    &location,
-                    "another part has the same kind, applies_to, feature and deviation".to_owned(),
-                ));
+            if let Some(b) = &part.thickness {
+                check_bound_keys(
+                    b.min_inclusive,
+                    b.min_exclusive,
+                    b.max_inclusive,
+                    b.max_exclusive,
+                )
+                .map_err(|m| invalid(&location, format!("thickness: {m}")))?;
+            }
+            let thickness = part.thickness.as_ref().map(Range::of_bounds);
+            if let Some(range) = &thickness {
+                check_range(range).map_err(|m| invalid(&location, format!("thickness: {m}")))?;
+                // Parts by thickness follow each other like rows.
+                let previous = parts
+                    .iter()
+                    .rev()
+                    .find(|p| p.part.applies_to == part.applies_to);
+                if let Some(previous) = previous {
+                    let follows = previous
+                        .thickness
+                        .as_ref()
+                        .ok_or_else(|| {
+                            "the previous part for this dimension type has no thickness".to_owned()
+                        })
+                        .and_then(|prev| check_follows(prev, range, "part"));
+                    follows.map_err(|m| invalid(&location, format!("thickness: {m}")))?;
+                }
+            } else {
+                let role = (part.kind, part.applies_to, part.feature, part.deviation);
+                let taken = part.kind != PartKind::Geometric && !roles.insert(role);
+                let after_thickness = parts
+                    .iter()
+                    .any(|p| p.thickness.is_some() && p.part.applies_to == part.applies_to);
+                if taken || after_thickness {
+                    return Err(invalid(
+                        &location,
+                        "another part has the same kind, applies_to, feature and deviation"
+                            .to_owned(),
+                    ));
+                }
+            }
+            for characteristic in part.characteristics.iter().flatten() {
+                if !characteristics.insert(*characteristic) {
+                    return Err(invalid(
+                        &location,
+                        format!("{characteristic} is used twice in the table"),
+                    ));
+                }
             }
             let ranges = check_rows(&part).map_err(|m| invalid(&location, m))?;
-            parts.push(TablePart { part, ranges });
+            parts.push(TablePart {
+                part,
+                ranges,
+                thickness,
+            });
         }
         let table = Self {
             origin: origin.to_owned(),
@@ -451,20 +579,59 @@ impl Table {
     ///
     /// `size` is the nominal size, or the shorter leg length for parts with
     /// `range_of = "shorter_leg"` (angles in ISO 2768-1).
+    ///
+    /// A table by workpiece thickness ([`Table::needs_thickness`]) gives no value here, see
+    /// [`Table::general_at`].
     pub fn general(
         &self,
         applies_to: AppliesTo,
         class: &str,
         size: Decimal,
     ) -> Result<GeneralTolerance, LookupError> {
-        let part = self
-            .parts
-            .iter()
-            .find(|p| p.part.kind == PartKind::Symmetric && p.part.applies_to == Some(applies_to))
-            .ok_or_else(|| LookupError::NoPart {
-                table: self.header.id.clone(),
-                applies_to,
-            })?;
+        self.general_at(applies_to, class, size, None)
+    }
+
+    /// Whether the general tolerances for this dimension type depend on the workpiece
+    /// thickness (thermal cutting, FR-TOL-05).
+    pub fn needs_thickness(&self, applies_to: AppliesTo) -> bool {
+        self.symmetric_parts(applies_to)
+            .next()
+            .is_some_and(|p| p.thickness.is_some())
+    }
+
+    fn symmetric_parts(&self, applies_to: AppliesTo) -> impl Iterator<Item = &TablePart> {
+        self.parts.iter().filter(move |p| {
+            p.part.kind == PartKind::Symmetric && p.part.applies_to == Some(applies_to)
+        })
+    }
+
+    /// [`Table::general`] with the workpiece thickness in mm, which selects the part of a
+    /// table by thickness (FR-TOL-05). Other tables ignore it.
+    pub fn general_at(
+        &self,
+        applies_to: AppliesTo,
+        class: &str,
+        size: Decimal,
+        thickness: Option<Decimal>,
+    ) -> Result<GeneralTolerance, LookupError> {
+        let table = || self.header.id.clone();
+        let part = if self.needs_thickness(applies_to) {
+            let thickness =
+                thickness.ok_or_else(|| LookupError::ThicknessRequired { table: table() })?;
+            self.symmetric_parts(applies_to)
+                .find(|p| p.thickness.is_some_and(|r| r.contains(thickness)))
+                .ok_or_else(|| LookupError::ThicknessOutOfRange {
+                    table: table(),
+                    thickness,
+                })?
+        } else {
+            self.symmetric_parts(applies_to)
+                .next()
+                .ok_or_else(|| LookupError::NoPart {
+                    table: table(),
+                    applies_to,
+                })?
+        };
         let found = part.lookup(&self.header.id, class, size)?;
         Ok(GeneralTolerance {
             table: self.header.id.clone(),
@@ -476,6 +643,67 @@ impl Table {
             range: found.range,
             value: found.value,
             unit: part.part.value_unit,
+            thickness: part.thickness,
+        })
+    }
+
+    /// Class columns of the geometric parts, in first seen order (FR-TOL-03).
+    pub fn geometric_classes(&self) -> Vec<String> {
+        let mut classes: Vec<String> = Vec::new();
+        for part in &self.parts {
+            if part.part.kind != PartKind::Geometric {
+                continue;
+            }
+            for column in &part.part.columns {
+                if !classes.contains(column) {
+                    classes.push(column.clone());
+                }
+            }
+        }
+        classes
+    }
+
+    /// The general geometric tolerance for a characteristic and class (FR-TOL-03, FR-TOL-05).
+    ///
+    /// `length` in mm selects the row: the length the part's `range_of` names (the feature
+    /// length, the shorter side of a right angle, the longer side of a surface). A part with
+    /// one row without bounds needs no length (circular run-out in ISO 2768-2).
+    pub fn geometric(
+        &self,
+        characteristic: GeometricCharacteristic,
+        class: &str,
+        length: Option<Decimal>,
+    ) -> Result<GeometricTolerance, LookupError> {
+        let part = self
+            .parts
+            .iter()
+            .find(|p| p.holds(characteristic))
+            .ok_or_else(|| LookupError::NoGeometricPart {
+                table: self.header.id.clone(),
+                characteristic,
+            })?;
+        let any_length = part.ranges.len() == 1 && part.ranges[0].is_unbounded();
+        let length = match length {
+            Some(length) => length,
+            None if any_length => Decimal::ONE,
+            None => {
+                return Err(LookupError::LengthRequired {
+                    table: self.header.id.clone(),
+                    part: part.part.id.clone(),
+                });
+            }
+        };
+        let found = part.lookup(&self.header.id, class, length)?;
+        Ok(GeometricTolerance {
+            table: self.header.id.clone(),
+            version: self.header.version,
+            draft: self.is_draft(),
+            part: part.part.id.clone(),
+            characteristic,
+            class: class.to_owned(),
+            range_of: part.part.range_of,
+            range: found.range,
+            value: found.value,
         })
     }
 }
@@ -590,17 +818,30 @@ fn check_part(kind: TableKind, part: &Part) -> Result<(), String> {
         }
     }
     let symmetric = part.kind == PartKind::Symmetric;
+    let geometric = part.kind == PartKind::Geometric;
     match kind {
-        TableKind::General | TableKind::Custom if !symmetric => {
-            return Err("general and custom tables hold only symmetric parts".to_owned());
+        TableKind::General | TableKind::Custom if !symmetric && !geometric => {
+            return Err(
+                "general and custom tables hold only symmetric and geometric parts".to_owned(),
+            );
         }
-        TableKind::Fit if symmetric => {
-            return Err("fit tables hold no symmetric parts".to_owned());
+        TableKind::Fit if symmetric || geometric => {
+            return Err("fit tables hold no symmetric parts and no geometric parts".to_owned());
         }
         _ => {}
     }
     if symmetric != part.applies_to.is_some() {
         return Err("applies_to is required for symmetric parts and absent otherwise".to_owned());
+    }
+    if geometric != part.characteristics.as_ref().is_some_and(|c| !c.is_empty())
+        || (!geometric && part.characteristics.is_some())
+    {
+        return Err(
+            "characteristics is required for geometric parts and absent otherwise".to_owned(),
+        );
+    }
+    if part.thickness.is_some() && !symmetric {
+        return Err("thickness is only for symmetric parts".to_owned());
     }
     let fundamental = part.kind == PartKind::FundamentalDeviation;
     if fundamental != (part.feature.is_some() && part.deviation.is_some())
@@ -628,10 +869,62 @@ fn check_part(kind: TableKind, part: &Part) -> Result<(), String> {
                 return Err(format!("column {c:?} is not a tolerance class such as M6"));
             }
         }
-        PartKind::Symmetric | PartKind::FundamentalDeviation => {}
+        PartKind::Symmetric | PartKind::FundamentalDeviation | PartKind::Geometric => {}
     }
     if part.range_of == RangeOf::ShorterLeg && part.applies_to != Some(AppliesTo::Angular) {
         return Err("range_of shorter_leg is only for angular parts".to_owned());
+    }
+    if matches!(part.range_of, RangeOf::ShorterSide | RangeOf::LongerSide) && !geometric {
+        return Err(
+            "range_of shorter_side and longer_side are only for geometric parts".to_owned(),
+        );
+    }
+    Ok(())
+}
+
+/// At most one key per end of a range.
+fn check_bound_keys(
+    min_inclusive: Option<Decimal>,
+    min_exclusive: Option<Decimal>,
+    max_inclusive: Option<Decimal>,
+    max_exclusive: Option<Decimal>,
+) -> Result<(), &'static str> {
+    if min_inclusive.is_some() && min_exclusive.is_some() {
+        return Err("min_inclusive and min_exclusive together");
+    }
+    if max_inclusive.is_some() && max_exclusive.is_some() {
+        return Err("max_inclusive and max_exclusive together");
+    }
+    Ok(())
+}
+
+/// A range on its own: no negative lower bound, lower bound below the upper bound.
+fn check_range(range: &Range) -> Result<(), &'static str> {
+    if let Some(min) = range.min
+        && min.value < Decimal::ZERO
+    {
+        return Err("negative lower bound");
+    }
+    if let (Some(min), Some(max)) = (range.min, range.max)
+        && min.value >= max.value
+    {
+        return Err("lower bound is not below the upper bound");
+    }
+    Ok(())
+}
+
+/// `range` continues `prev` without a gap or an overlap. `what` is `row` or `part`.
+fn check_follows(prev: &Range, range: &Range, what: &str) -> Result<(), String> {
+    let Some(end) = prev.max else {
+        return Err(format!("only the last {what} may omit the upper bound"));
+    };
+    let Some(start) = range.min else {
+        return Err(format!("only the first {what} may omit the lower bound"));
+    };
+    if end.value != start.value || end.inclusive == start.inclusive {
+        return Err(format!(
+            "the {what} must start where the previous one ends, with the bound in exactly one of them"
+        ));
     }
     Ok(())
 }
@@ -641,12 +934,13 @@ fn check_rows(part: &Part) -> Result<Vec<Range>, String> {
     let last = part.rows.len().saturating_sub(1);
     for (i, row) in part.rows.iter().enumerate() {
         let at = |m: &str| format!("row {}: {m}", i + 1);
-        if row.min_inclusive.is_some() && row.min_exclusive.is_some() {
-            return Err(at("min_inclusive and min_exclusive together"));
-        }
-        if row.max_inclusive.is_some() && row.max_exclusive.is_some() {
-            return Err(at("max_inclusive and max_exclusive together"));
-        }
+        check_bound_keys(
+            row.min_inclusive,
+            row.min_exclusive,
+            row.max_inclusive,
+            row.max_exclusive,
+        )
+        .map_err(at)?;
         if row.values.len() != part.columns.len() {
             return Err(at(&format!(
                 "{} values for {} columns",
@@ -655,32 +949,19 @@ fn check_rows(part: &Part) -> Result<Vec<Range>, String> {
             )));
         }
         let range = Range::of_row(row);
-        if let Some(min) = range.min
-            && min.value < Decimal::ZERO
-        {
-            return Err(at("negative lower bound"));
-        }
-        if let (Some(min), Some(max)) = (range.min, range.max)
-            && min.value >= max.value
-        {
-            return Err(at("lower bound is not below the upper bound"));
-        }
+        check_range(&range).map_err(at)?;
         if range.max.is_none() && i != last {
             return Err(at("only the last row may omit the upper bound"));
         }
         if let Some(prev) = ranges.last() {
-            let (Some(end), Some(start)) = (prev.max, range.min) else {
-                return Err(at("only the first row may omit the lower bound"));
-            };
-            if end.value != start.value || end.inclusive == start.inclusive {
-                return Err(at(
-                    "the row must start where the previous one ends, with the bound in exactly one of them",
-                ));
-            }
+            check_follows(prev, &range, "row").map_err(|m| at(&m))?;
         }
         let non_negative = matches!(
             part.kind,
-            PartKind::Symmetric | PartKind::StandardTolerance | PartKind::Delta
+            PartKind::Symmetric
+                | PartKind::StandardTolerance
+                | PartKind::Delta
+                | PartKind::Geometric
         );
         if non_negative
             && row

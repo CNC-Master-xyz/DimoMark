@@ -1,6 +1,7 @@
 //! Loading shipped and user tables (T2.2, D-43, FR-TOL-07).
 //!
-//! Shipped tables are embedded into the binary at compile time. User tables are read from a
+//! Shipped tables are embedded into the binary at compile time; a release build embeds only
+//! the verified ones (ADR 0011, `build.rs`). User tables are read from a
 //! folder. Every table is validated on load ([`Table::parse`]) and ids must be unique across
 //! all tables of a [`TableSet`].
 
@@ -21,18 +22,10 @@ pub struct ShippedTable {
     pub text: &'static str,
 }
 
-/// All shipped tables. A new table file in `data/tolerances/` must be added here; a test
-/// checks that the list matches the folder.
-pub const SHIPPED: &[ShippedTable] = &[
-    ShippedTable {
-        file_name: "iso-2768-1.toml",
-        text: include_str!("../../../data/tolerances/iso-2768-1.toml"),
-    },
-    ShippedTable {
-        file_name: "iso-286.toml",
-        text: include_str!("../../../data/tolerances/iso-286.toml"),
-    },
-];
+// `SHIPPED` and `DRAFT_TABLES_INCLUDED`, written by `build.rs` from the files in
+// `data/tolerances/`: every table in a development build, only the verified tables in a release
+// build (D-43, ADR 0011). A test compares the list with the folder.
+include!(concat!(env!("OUT_DIR"), "/shipped.rs"));
 
 /// Origin prefix of shipped tables in error messages and [`Table::origin`].
 pub const SHIPPED_ORIGIN: &str = "shipped:";

@@ -1,7 +1,7 @@
 //! File format of tolerance tables (T2.2, D-43, FR-TOL-02, FR-TOL-04, FR-TOL-07).
 //!
-//! One TOML format covers general tolerance tables (ISO 2768-1), fit tables (ISO 286) and
-//! custom tables written by users. A file has a `[table]` header and a list of `[[part]]`
+//! One TOML format covers general tolerance tables (ISO 2768-1, ISO 2768-2, ISO 13920,
+//! ISO 9013), fit tables (ISO 286) and custom tables written by users. A file has a `[table]` header and a list of `[[part]]`
 //! sections. Each part is a range table: rows of size ranges with one value per column.
 //! All values are decimal strings in the part's `value_unit`, never TOML numbers (rule 5).
 //! The format is documented for users in `data/tolerances/README.md`; the JSON Schema
@@ -102,7 +102,7 @@ pub enum SizeUnit {
 #[serde(rename_all = "snake_case")]
 pub enum Status {
     /// Drafted, not yet checked. Limits from draft tables carry a warning badge, and a
-    /// release build is blocked while any shipped table is a draft.
+    /// release build leaves draft tables out (ADR 0011).
     Draft,
     /// Every value checked by the owner against the printed source.
     Verified,
@@ -125,6 +125,57 @@ pub enum PartKind {
     /// Fundamental deviations that replace the computed one for a single tolerance class in a
     /// size range (special cases of ISO 286). Columns are tolerance classes such as `M6`.
     Override,
+    /// A value `t` is the width of a geometric tolerance zone (FR-TOL-03). Columns are
+    /// tolerance classes. Used by general and custom tables.
+    Geometric,
+}
+
+/// Geometric characteristic a `geometric` part holds general tolerances for (FR-TOL-03).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum GeometricCharacteristic {
+    /// Straightness of a line.
+    Straightness,
+    /// Flatness of a surface.
+    Flatness,
+    /// Parallelism of two features.
+    Parallelism,
+    /// Perpendicularity of two features.
+    Perpendicularity,
+    /// Symmetry of a feature to a datum.
+    Symmetry,
+    /// Circular run-out, radial or axial.
+    CircularRunOut,
+}
+
+impl GeometricCharacteristic {
+    /// Every characteristic, in declaration order.
+    pub const ALL: [Self; 6] = [
+        Self::Straightness,
+        Self::Flatness,
+        Self::Parallelism,
+        Self::Perpendicularity,
+        Self::Symmetry,
+        Self::CircularRunOut,
+    ];
+
+    /// The name in table files, e.g. `circular_run_out`.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Straightness => "straightness",
+            Self::Flatness => "flatness",
+            Self::Parallelism => "parallelism",
+            Self::Perpendicularity => "perpendicularity",
+            Self::Symmetry => "symmetry",
+            Self::CircularRunOut => "circular_run_out",
+        }
+    }
+}
+
+impl fmt::Display for GeometricCharacteristic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.id())
+    }
 }
 
 /// Dimension type a symmetric part applies to (FR-TOL-02).
@@ -148,6 +199,10 @@ pub enum RangeOf {
     Nominal,
     /// The length of the shorter leg of an angle.
     ShorterLeg,
+    /// The length of the shorter of the two sides that form a right angle (geometric parts).
+    ShorterSide,
+    /// The length of the longer side of a surface (geometric parts).
+    LongerSide,
 }
 
 /// Shaft or hole, for fundamental deviations.
@@ -207,6 +262,16 @@ pub struct Part {
     /// Dimension type, required for `symmetric` parts and absent otherwise.
     #[serde(default)]
     pub applies_to: Option<AppliesTo>,
+    /// Geometric characteristics the values hold for, required for `geometric` parts and
+    /// absent otherwise. Each characteristic is in at most one part of a table.
+    #[serde(default)]
+    #[schemars(length(min = 1))]
+    pub characteristics: Option<Vec<GeometricCharacteristic>>,
+    /// Workpiece thickness range the part holds for, in the unit of the table. Only for
+    /// `symmetric` parts. A table may then hold several parts for one dimension type, one per
+    /// thickness range, ascending and without gaps (thermal cutting, FR-TOL-05).
+    #[serde(default)]
+    pub thickness: Option<Bounds>,
     /// Which size selects the row. Default `nominal`.
     #[serde(default)]
     pub range_of: RangeOf,
@@ -224,6 +289,29 @@ pub struct Part {
     /// Rows in ascending order without gaps. Each row has one value per column.
     #[schemars(length(min = 1))]
     pub rows: Vec<Row>,
+}
+
+/// A range written with the bound keys of a row: at most one lower bound (`min_inclusive` or
+/// `min_exclusive`) and at most one upper bound (`max_inclusive` or `max_exclusive`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub struct Bounds {
+    /// Lower bound, the bound itself belongs to the range.
+    #[serde(default, with = "dimo_core::decimal::serde_str_option")]
+    #[schemars(schema_with = "decimal_schema")]
+    pub min_inclusive: Option<Decimal>,
+    /// Lower bound, the bound itself does not belong to the range.
+    #[serde(default, with = "dimo_core::decimal::serde_str_option")]
+    #[schemars(schema_with = "decimal_schema")]
+    pub min_exclusive: Option<Decimal>,
+    /// Upper bound, the bound itself belongs to the range.
+    #[serde(default, with = "dimo_core::decimal::serde_str_option")]
+    #[schemars(schema_with = "decimal_schema")]
+    pub max_inclusive: Option<Decimal>,
+    /// Upper bound, the bound itself does not belong to the range.
+    #[serde(default, with = "dimo_core::decimal::serde_str_option")]
+    #[schemars(schema_with = "decimal_schema")]
+    pub max_exclusive: Option<Decimal>,
 }
 
 /// One row of a part: a size range and one value per column.
