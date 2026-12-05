@@ -7,11 +7,21 @@
 //! (D-20). All numbers are `rust_decimal::Decimal` (rule 5).
 //!
 //! The callout describes what is written, not the limits. `dimo-tolerance` interprets it.
+//!
+//! [`parse_frame`] reads a feature control frame written as text (`⌖|Ø0.05 Ⓜ|A|B`, or typed as
+//! `POS DIA 0.05 (M) A B`) into the stored [`GeometricFrame`](dimo_core::geometric::GeometricFrame),
+//! [`parse_frame_cells`] the cell texts of a drawn frame, and [`frame_to_canonical`] prints a
+//! frame back (FR-REC-06, FR-CHR-03). See [`frame`].
 
 mod callout;
 mod error;
+pub mod frame;
 mod parser;
 
 pub use callout::{Callout, Fit, Kind, Number, NumberForm, Suffix, Tolerance, ToleranceClass};
 pub use error::ParseError;
+pub use frame::{
+    frame_to_canonical, join_frame_cells, parse_datum_label, parse_frame, parse_frame_cells,
+    symbol_char, symbol_of_char,
+};
 pub use parser::parse_callout;
