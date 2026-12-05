@@ -1090,7 +1090,7 @@ dependencies = [
 
 [[package]]
 name = "dimo-cli"
-version = "0.1.0"
+version = "0.2.0-alpha.1"
 dependencies = [
  "clap",
  "dimo-core",
@@ -1109,7 +1109,7 @@ dependencies = [
 
 [[package]]
 name = "dimo-core"
-version = "0.1.0"
+version = "0.2.0-alpha.1"
 dependencies = [
  "boon",
  "proptest",
@@ -1127,7 +1127,7 @@ dependencies = [
 
 [[package]]
 name = "dimo-desktop"
-version = "0.1.0"
+version = "0.2.0-alpha.1"
 dependencies = [
  "chrono",
  "dimo-cli",
@@ -1159,7 +1159,7 @@ dependencies = [
 
 [[package]]
 name = "dimo-detect"
-version = "0.1.0"
+version = "0.2.0-alpha.1"
 dependencies = [
  "dimo-core",
  "dimo-notation",
@@ -1170,7 +1170,7 @@ dependencies = [
 
 [[package]]
 name = "dimo-export"
-version = "0.1.0"
+version = "0.2.0-alpha.1"
 dependencies = [
  "dimo-core",
  "dimo-io",
@@ -1185,7 +1185,7 @@ dependencies = [
 
 [[package]]
 name = "dimo-io"
-version = "0.1.0"
+version = "0.2.0-alpha.1"
 dependencies = [
  "boon",
  "csv",
@@ -1207,7 +1207,7 @@ dependencies = [
 
 [[package]]
 name = "dimo-notation"
-version = "0.1.0"
+version = "0.2.0-alpha.1"
 dependencies = [
  "dimo-core",
  "proptest",
@@ -1218,7 +1218,7 @@ dependencies = [
 
 [[package]]
 name = "dimo-pdf"
-version = "0.1.0"
+version = "0.2.0-alpha.1"
 dependencies = [
  "chrono",
  "dimo-core",
@@ -1237,7 +1237,7 @@ dependencies = [
 
 [[package]]
 name = "dimo-report"
-version = "0.1.0"
+version = "0.2.0-alpha.1"
 dependencies = [
  "boon",
  "dimo-core",
@@ -1260,7 +1260,7 @@ dependencies = [
 
 [[package]]
 name = "dimo-synth"
-version = "0.1.0"
+version = "0.2.0-alpha.1"
 dependencies = [
  "boon",
  "clap",
@@ -1273,7 +1273,7 @@ dependencies = [
 
 [[package]]
 name = "dimo-tolerance"
-version = "0.1.0"
+version = "0.2.0-alpha.1"
 dependencies = [
  "boon",
  "dimo-core",
@@ -1290,7 +1290,7 @@ dependencies = [
 
 [[package]]
 name = "dimo-vision"
-version = "0.1.0"
+version = "0.2.0-alpha.1"
 
 [[package]]
 name = "dirs"

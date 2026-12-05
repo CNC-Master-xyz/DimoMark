@@ -41,20 +41,25 @@ A milestone is done when every task is done and its exit criteria from
 Releases are built by `.github/workflows/release.yml` (R.13). It never publishes anything itself.
 
 1. Set the version in `Cargo.toml` (`[workspace.package]`), `apps/desktop/src-tauri/tauri.conf.json`
-   and `apps/desktop/package.json`. `./scripts/check-version.sh` checks that the three agree.
+   and `apps/desktop/package.json`. It is `X.Y.Z`, or for a pre-release `X.Y.0-alpha.N`,
+   `X.Y.0-beta.N` or `X.Y.0-rc.N` (ADR 0011). For a pre-release also set the MSI version
+   `bundle.windows.wix.version` in `apps/desktop/src-tauri/tauri.release.windows.json`, because
+   Windows Installer takes numbers only: `X.Y.(1000+N)` for an alpha, `X.Y.(2000+N)` for a beta,
+   `X.Y.(3000+N)` for a release candidate (`0.2.0-alpha.1` is `0.2.1001`). Windows shows this
+   number in its list of installed apps. For a full release remove that entry.
+   `./scripts/check-version.sh` checks all of this.
 2. Commit, push, and wait until CI is green on all three platforms.
-3. Tag and push the tag: `git tag -s v0.1.0 -m "DimoMark 0.1.0"`, `git push origin v0.1.0`. A tag with
-   a suffix such as `v0.1.0-rc.1` is a pre-release of that version. Its files carry the same names as
-   the final ones (`DimoMark_0.1.0_...`; the MSI version must be numeric), only the release tag tells
-   them apart.
+3. Tag and push the tag: `git tag -s v0.2.0-alpha.1 -m "DimoMark 0.2.0-alpha.1"`,
+   `git push origin v0.2.0-alpha.1`. The tag is the version with a leading `v`, nothing else.
 4. The workflow checks the release gates (CI green on the tagged commit, tag equals the version,
    tolerance tables verified with
    `DIMO_RELEASE=1`, dependencies at least 14 days old, cargo deny, npm licenses), then builds:
    macOS universal DMG (ad-hoc signed, D-08), Windows MSI with the WebView2 bootstrapper and a
    portable zip (D-11), Linux AppImage and deb built on Ubuntu 22.04 (D-10). Every build bundles
    PDFium and its licenses (`scripts/stage-pdfium.sh`, `tauri.release.<os>.json`).
-5. It creates a **draft** GitHub Release with all files and `SHA256SUMS.txt`. Review the files,
-   replace the notes with the release notes, then publish the draft by hand.
+5. It creates a **draft** GitHub Release with all files and `SHA256SUMS.txt`, marked as
+   pre-release when the version is one. Review the files, replace the notes with the release
+   notes, then publish the draft by hand.
 
 To try the builds without a release, run the workflow by hand (Actions, Release, "Run workflow");
 the files are then workflow artifacts. A local installer build works the same way:
