@@ -1851,6 +1851,161 @@ fn a_profile_is_applied_and_kept_as_snapshot() {
     ));
 }
 
+/// FR-SET-01, D-23: while the numbering is locked a profile keeps strategy and multi-instance
+/// numbering and applies the rest; the preview names what is left out.
+#[test]
+fn a_profile_leaves_a_locked_numbering_alone() {
+    use dimo_core::{InsertPolicy, NumberingStrategy, ProfileSetting, ProfileSkip, SkipReason};
+    let (mut doc, mut env) = fresh();
+    for x in [50.0, 150.0] {
+        step!(
+            &mut doc,
+            &mut env,
+            common::add_at(doc.project(), x, 50.0, vec![]),
+        );
+    }
+    step!(
+        &mut doc,
+        &mut env,
+        Command::LockNumbering {
+            reason: LockReason::IssuedReport,
+        },
+    );
+    let numbers: Vec<_> = doc
+        .project()
+        .characteristics
+        .iter()
+        .map(|c| c.number)
+        .collect();
+    let mut profile = customer();
+    profile.numbering.strategy = NumberingStrategy::View;
+    profile.numbering.insert_when_locked = InsertPolicy::SubNumber;
+
+    let preview = profile.preview(doc.project(), None, None, &[]);
+    assert_eq!(preview.characteristics, 2);
+    assert!(preview.skipped.contains(&ProfileSkip {
+        setting: ProfileSetting::NumberingStrategy,
+        reason: SkipReason::NumberingLocked,
+    }));
+    assert!(preview.skipped.contains(&ProfileSkip {
+        setting: ProfileSetting::MultiInstance,
+        reason: SkipReason::NumberingLocked,
+    }));
+    for kept in [
+        ProfileSetting::NumberingStrategy,
+        ProfileSetting::MultiInstance,
+    ] {
+        assert!(!preview.changes.contains(&kept), "{kept:?}");
+    }
+    for changed in [
+        ProfileSetting::InsertWhenLocked,
+        ProfileSetting::LockOnIssue,
+        ProfileSetting::BalloonSize,
+        ProfileSetting::BalloonLeader,
+        ProfileSetting::DecimalRules,
+        ProfileSetting::CriticalMarkers,
+    ] {
+        assert!(preview.changes.contains(&changed), "{changed:?}");
+    }
+
+    let before = doc.project().settings.numbering;
+    step!(
+        &mut doc,
+        &mut env,
+        Command::ApplyProfile {
+            profile: Box::new(profile.clone()),
+            general: None,
+            general_geometric: None,
+        },
+    );
+    let project = doc.project();
+    assert_eq!(project.settings.numbering.strategy, before.strategy);
+    assert_eq!(
+        project.settings.numbering.multi_instance,
+        before.multi_instance
+    );
+    assert_eq!(
+        project.settings.numbering.insert_when_locked,
+        InsertPolicy::SubNumber
+    );
+    assert_eq!(project.settings.balloon_style.size_mm, 6.5);
+    assert_eq!(project.profile.as_ref(), Some(&profile));
+    assert_eq!(
+        project
+            .characteristics
+            .iter()
+            .map(|c| c.number)
+            .collect::<Vec<_>>(),
+        numbers
+    );
+    // Applied once, nothing is left to change except what the profile never sets.
+    let again = profile.preview(project, None, None, &[]);
+    assert!(again.changes.is_empty(), "{:?}", again.changes);
+}
+
+/// FR-SET-01: "save current settings as a profile" makes a profile that gives the same
+/// settings back when applied.
+#[test]
+fn a_profile_made_from_a_project_applies_to_the_same_settings() {
+    let (mut doc, mut env) = fresh();
+    step!(
+        &mut doc,
+        &mut env,
+        Command::ApplyProfile {
+            profile: Box::new(customer()),
+            general: None,
+            general_geometric: None,
+        },
+    );
+    let made = Profile::from_project(doc.project(), " Copy ", "ISO 2768-m");
+    assert_eq!(made.validate(), Ok(()));
+    assert_eq!(made.profile.name, "Copy");
+    assert_eq!(made.tolerance.default_general, "ISO 2768-m");
+    // The snapshot's markers carry over; lock_on_issue follows it too.
+    assert_eq!(made.classification, customer().classification);
+    assert!(!made.numbering.lock_on_issue);
+    let mut copy = customer();
+    copy.profile.name = "Copy".into();
+    copy.tolerance.default_general = "ISO 2768-m".into();
+    assert_eq!(made, copy);
+
+    let (other, _env) = fresh();
+    assert!(
+        made.preview(other.project(), None, None, &[])
+            .changes
+            .contains(&dimo_core::ProfileSetting::BalloonSize)
+    );
+    let plain = Profile::from_project(other.project(), "Plain", "");
+    assert_eq!(plain.numbering, dimo_core::ProfileNumbering::default());
+    assert!(plain.classification.critical_markers.is_empty());
+}
+
+/// The preview of an unlocked project lists changes only, and carries the parts the caller
+/// could not resolve.
+#[test]
+fn a_profile_preview_lists_changes_and_unresolved_parts() {
+    use dimo_core::{ProfileSetting, ProfileSkip, SkipReason};
+    let (doc, _env) = fresh();
+    let profile = customer();
+    let unresolved = [ProfileSkip {
+        setting: ProfileSetting::GeneralGeometric,
+        reason: SkipReason::TableUnavailable,
+    }];
+    let preview = profile.preview(
+        doc.project(),
+        Some(&table_class("iso-2768-1", "m")),
+        None,
+        &unresolved,
+    );
+    assert_eq!(preview.skipped, unresolved);
+    assert!(preview.changes.contains(&ProfileSetting::GeneralTolerance));
+    assert!(!preview.changes.contains(&ProfileSetting::GeneralGeometric));
+    assert!(preview.changes.contains(&ProfileSetting::MultiInstance));
+    assert!(!preview.changes.contains(&ProfileSetting::NumberingStrategy));
+    // The fresh project issues with a lock; the customer profile says it must not.
+    assert!(preview.changes.contains(&ProfileSetting::LockOnIssue));
+}
+
 /// The general geometric tolerance is a tolerance setting of its own (FR-GDT-03).
 #[test]
 fn general_geometric_tolerance_is_a_setting() {

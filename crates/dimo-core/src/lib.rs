@@ -91,7 +91,8 @@ pub use numbering::{NumberedCharacteristic, NumberingPreview};
 pub use patch::{Change, Patch};
 pub use profile::{
     Profile, ProfileBalloon, ProfileClassification, ProfileDecimalRule, ProfileExport,
-    ProfileHeader, ProfileNumbering, ProfileTolerance,
+    ProfileHeader, ProfileNumbering, ProfilePreview, ProfileSetting, ProfileSkip, ProfileTolerance,
+    SkipReason,
 };
 pub use project::{
     CustomTable, DecimalPlaceRule, DeleteCheck, InsertPolicy, LockReason, MultiInstance, Numbering,

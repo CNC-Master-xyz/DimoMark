@@ -17,8 +17,8 @@ use serde::{Deserialize, Serialize};
 use crate::balloon::{BalloonShape, BalloonStyle, Color};
 use crate::decimal::decimal_schema;
 use crate::project::{
-    DecimalPlaceRule, InsertPolicy, MultiInstance, NumberingSettings, NumberingStrategy,
-    ProjectSettings, UnitRounding,
+    DecimalPlaceRule, InsertPolicy, MultiInstance, NumberingSettings, NumberingStrategy, Project,
+    ProjectSettings, TableClass, UnitRounding,
 };
 
 /// Section `[profile]`: what the profile is.
@@ -201,6 +201,48 @@ impl Profile {
         Ok(())
     }
 
+    /// The profile that holds what `project` uses now (FR-SET-01 "save current settings as a
+    /// profile"): numbering strategy, multi-instance numbering, insert policy and whether
+    /// issuing locks; balloon shape, size, outline color and leader; the decimal place rules.
+    /// `default_general` is the general tolerance as a designation, which the tolerance engine
+    /// writes (`dimo-core` does not know tables). Critical markers and report templates are not
+    /// project settings: they come from the profile snapshot of the project, if it has one.
+    pub fn from_project(project: &Project, name: &str, default_general: &str) -> Self {
+        let settings = &project.settings;
+        let held = project.profile.clone().unwrap_or_default();
+        Self {
+            profile: ProfileHeader {
+                name: name.trim().to_owned(),
+            },
+            numbering: ProfileNumbering {
+                strategy: settings.numbering.strategy,
+                multi_instance: settings.numbering.multi_instance,
+                lock_on_issue: project.lock_on_issue(),
+                insert_when_locked: settings.numbering.insert_when_locked,
+            },
+            balloon: ProfileBalloon {
+                shape: settings.balloon_style.shape,
+                size_mm: settings.balloon_style.size_mm,
+                color: settings.balloon_style.outline_color.clone(),
+                leader: settings.balloon_style.leader,
+            },
+            tolerance: ProfileTolerance {
+                default_general: default_general.trim().to_owned(),
+                decimal_rules: settings
+                    .tolerance
+                    .decimal_rules
+                    .iter()
+                    .map(|r| ProfileDecimalRule {
+                        places: r.places,
+                        tol: r.tolerance,
+                    })
+                    .collect(),
+            },
+            classification: held.classification,
+            export: held.export,
+        }
+    }
+
     /// Writes what the profile says into project settings (FR-SET-01): numbering strategy,
     /// multi-instance numbering and insert policy; balloon shape, size, outline color and
     /// leader; the decimal place rules. Everything else stays: outline width, fill and number
@@ -226,6 +268,202 @@ impl Profile {
                 tolerance: r.tol,
             })
             .collect();
+    }
+}
+
+/// One thing a profile sets, as the summary of an application names it (FR-SET-01).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum ProfileSetting {
+    /// `[numbering] strategy`.
+    NumberingStrategy,
+    /// `[numbering] multi_instance`.
+    MultiInstance,
+    /// `[numbering] insert_when_locked`.
+    InsertWhenLocked,
+    /// `[numbering] lock_on_issue`.
+    LockOnIssue,
+    /// `[balloon] shape`.
+    BalloonShape,
+    /// `[balloon] size_mm`.
+    BalloonSize,
+    /// `[balloon] color`.
+    BalloonColor,
+    /// `[balloon] leader`.
+    BalloonLeader,
+    /// The size and angle part of `[tolerance] default_general`.
+    GeneralTolerance,
+    /// The geometric part of `[tolerance] default_general`.
+    GeneralGeometric,
+    /// `[tolerance] decimal_rules`.
+    DecimalRules,
+    /// `[classification] critical_markers`.
+    CriticalMarkers,
+    /// `[export] templates`.
+    ReportTemplates,
+}
+
+/// Why a part of a profile is not applied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum SkipReason {
+    /// The numbering of the project is locked, so strategy and multi-instance numbering stay
+    /// (D-23: numbers of a locked project are never given again or reordered).
+    NumberingLocked,
+    /// The general tolerance names a table or class that this build does not have.
+    TableUnavailable,
+    /// The general tolerance text is not a designation the tolerance engine knows.
+    NotUnderstood,
+    /// The settings of the project cannot be written as a profile entry (saving only).
+    NotExpressible,
+}
+
+/// A part of a profile that is not applied, and why.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub struct ProfileSkip {
+    /// The part.
+    pub setting: ProfileSetting,
+    /// Why it is left out.
+    pub reason: SkipReason,
+}
+
+/// What applying a profile to a project would do (FR-SET-01), computed before the command runs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub struct ProfilePreview {
+    /// Settings whose value differs from the project's now, in the order of the profile file.
+    pub changes: Vec<ProfileSetting>,
+    /// Parts that are left out, with the reason.
+    pub skipped: Vec<ProfileSkip>,
+    /// Number of characteristics in the project. Applying changes no limit of them.
+    pub characteristics: u32,
+}
+
+impl Profile {
+    /// The project settings after [`Command::ApplyProfile`](crate::command::Command::ApplyProfile)
+    /// with this profile: [`Profile::apply_to`], the resolved general tolerances where given,
+    /// and, while the numbering of the project is locked, the numbering strategy and
+    /// multi-instance numbering of the project unchanged (D-23). The policy for inserts while
+    /// locked is applied, it only governs numbers given from now on.
+    pub fn settings_after(
+        &self,
+        project: &Project,
+        general: Option<&TableClass>,
+        general_geometric: Option<&TableClass>,
+    ) -> ProjectSettings {
+        let mut settings = project.settings.clone();
+        self.apply_to(&mut settings);
+        if project.is_numbering_locked() {
+            settings.numbering.strategy = project.settings.numbering.strategy;
+            settings.numbering.multi_instance = project.settings.numbering.multi_instance;
+        }
+        if let Some(general) = general {
+            settings.tolerance.general = Some(general.clone());
+        }
+        if let Some(geometric) = general_geometric {
+            settings.tolerance.general_geometric = Some(geometric.clone());
+        }
+        settings
+    }
+
+    /// What applying this profile to `project` changes and leaves out. `general` and
+    /// `general_geometric` are the resolved classes as for the command; `unresolved` lists the
+    /// parts of `default_general` the caller could not resolve.
+    pub fn preview(
+        &self,
+        project: &Project,
+        general: Option<&TableClass>,
+        general_geometric: Option<&TableClass>,
+        unresolved: &[ProfileSkip],
+    ) -> ProfilePreview {
+        use ProfileSetting as S;
+        let after = self.settings_after(project, general, general_geometric);
+        let (now, then) = (&project.settings, &after);
+        // What the project would hold as profile snapshot today.
+        let held = project.profile.clone().unwrap_or_default();
+        let candidates = [
+            (
+                S::NumberingStrategy,
+                now.numbering.strategy != then.numbering.strategy,
+            ),
+            (
+                S::MultiInstance,
+                now.numbering.multi_instance != then.numbering.multi_instance,
+            ),
+            (
+                S::InsertWhenLocked,
+                now.numbering.insert_when_locked != then.numbering.insert_when_locked,
+            ),
+            (
+                S::LockOnIssue,
+                project.lock_on_issue() != self.numbering.lock_on_issue,
+            ),
+            (
+                S::BalloonShape,
+                now.balloon_style.shape != then.balloon_style.shape,
+            ),
+            (
+                S::BalloonSize,
+                now.balloon_style.size_mm != then.balloon_style.size_mm,
+            ),
+            (
+                S::BalloonColor,
+                now.balloon_style.outline_color != then.balloon_style.outline_color,
+            ),
+            (
+                S::BalloonLeader,
+                now.balloon_style.leader != then.balloon_style.leader,
+            ),
+            (
+                S::GeneralTolerance,
+                now.tolerance.general != then.tolerance.general,
+            ),
+            (
+                S::GeneralGeometric,
+                now.tolerance.general_geometric != then.tolerance.general_geometric,
+            ),
+            (
+                S::DecimalRules,
+                now.tolerance.decimal_rules != then.tolerance.decimal_rules,
+            ),
+            (
+                S::CriticalMarkers,
+                held.classification != self.classification,
+            ),
+            (S::ReportTemplates, held.export != self.export),
+        ];
+        let mut skipped: Vec<ProfileSkip> = unresolved.to_vec();
+        if project.is_numbering_locked() {
+            let wanted = &self.numbering;
+            let kept = &project.settings.numbering;
+            for (setting, differs) in [
+                (S::NumberingStrategy, wanted.strategy != kept.strategy),
+                (
+                    S::MultiInstance,
+                    wanted.multi_instance != kept.multi_instance,
+                ),
+            ] {
+                if differs {
+                    skipped.push(ProfileSkip {
+                        setting,
+                        reason: SkipReason::NumberingLocked,
+                    });
+                }
+            }
+        }
+        ProfilePreview {
+            changes: candidates
+                .into_iter()
+                .filter_map(|(setting, differs)| differs.then_some(setting))
+                .collect(),
+            skipped,
+            characteristics: u32::try_from(project.characteristics.len()).unwrap_or(u32::MAX),
+        }
     }
 }
 
