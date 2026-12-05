@@ -206,4 +206,6 @@ pub struct RecognitionTarget {
     pub settings: dimo_core::ProjectSettings,
     /// Custom tolerance tables stored in the project as (id, file text) (M2 decision 4).
     pub custom_tables: Vec<(String, String)>,
+    /// Critical markers of the project profile, empty without one (FR-SET-01, D-26).
+    pub critical_markers: Vec<String>,
 }

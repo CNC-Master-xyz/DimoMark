@@ -17,7 +17,7 @@ use crate::tiles::TileState;
 
 pub use crate::error::{
     ArgumentReason, AutosaveReason, CommandError, DocumentReason, ExportReason, InternalReason,
-    IoReason, ProjectReason, RecentReason, RejectReason, TableImportReason,
+    IoReason, ProfileReason, ProjectReason, RecentReason, RejectReason, TableImportReason,
 };
 
 /// Cargo profile the running binary was built with.

@@ -11,6 +11,8 @@
 use std::fmt::Display;
 use std::path::Path;
 
+use dimo_io::profile::ProfileError;
+use dimo_io::profile_library::LibraryError;
 use dimo_io::project::{CreateError, ProjectError};
 use dimo_pdf::PdfError;
 use dimo_report::ReportError;
@@ -98,6 +100,14 @@ pub enum CommandError {
         /// Why.
         reason: RecentReason,
         /// The entry.
+        message: String,
+    },
+    /// A customer profile cannot be used (FR-SET-01, FR-SET-02).
+    #[error("profile: {message}")]
+    Profile {
+        /// Why.
+        reason: ProfileReason,
+        /// The profile or file and what is wrong with it.
         message: String,
     },
     /// A background task stopped before it answered (it panicked or was cancelled).
@@ -256,6 +266,68 @@ pub enum RecentReason {
     NotListed,
     /// The file no longer exists. It stays on the list until the user removes it.
     Missing,
+}
+
+/// Why a customer profile cannot be used (FR-SET-01, FR-SET-02). Also the problem of a file in
+/// the profile library that is listed but cannot be applied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ProfileReason {
+    /// The library has no profile with this ID.
+    NotFound,
+    /// Another profile has this name (names are compared without regard to case).
+    NameTaken,
+    /// The ID is not one the library makes.
+    InvalidId,
+    /// The file cannot be read (listed files only; a failed command reports an `io` error).
+    Unreadable,
+    /// The file is larger than 1 MiB.
+    TooLarge,
+    /// The file is not UTF-8 text or not valid TOML, or a value has the wrong type.
+    NotToml,
+    /// The file has a section or key that profiles do not have, often a typing mistake.
+    UnknownEntry,
+    /// The values break a rule of profiles (empty name, size not positive, duplicate markers).
+    InvalidValue,
+}
+
+impl ProfileReason {
+    /// The reason of a profile file that cannot be read.
+    pub fn of(error: &ProfileError) -> Self {
+        match error {
+            ProfileError::Io { .. } => Self::Unreadable,
+            ProfileError::TooLarge => Self::TooLarge,
+            ProfileError::Toml(_) => Self::NotToml,
+            ProfileError::UnknownKey(_) => Self::UnknownEntry,
+            ProfileError::Invalid(_) => Self::InvalidValue,
+        }
+    }
+}
+
+impl From<ProfileError> for CommandError {
+    fn from(error: ProfileError) -> Self {
+        match &error {
+            ProfileError::Io { path, source } => Self::io(Path::new(path), source),
+            _ => Self::Profile {
+                reason: ProfileReason::of(&error),
+                message: error.to_string(),
+            },
+        }
+    }
+}
+
+impl From<LibraryError> for CommandError {
+    fn from(error: LibraryError) -> Self {
+        let message = error.to_string();
+        let reason = match error {
+            LibraryError::Profile(inner) => return inner.into(),
+            LibraryError::Io { path, source } => return Self::io(Path::new(&path), &source),
+            LibraryError::NotFound(_) => ProfileReason::NotFound,
+            LibraryError::InvalidId(_) => ProfileReason::InvalidId,
+            LibraryError::NameTaken(_) => ProfileReason::NameTaken,
+        };
+        Self::Profile { reason, message }
+    }
 }
 
 /// What inside the app is broken.
@@ -611,6 +683,44 @@ mod tests {
             ExportReason::of_io(&Error::from(ErrorKind::StorageFull)),
             ExportReason::DiskFull
         );
+    }
+
+    // FR-SET-01: every refusal of the profile library has a reason the webview translates.
+    #[test]
+    fn profile_refusals_get_a_reason() {
+        let reason = |error: LibraryError| match CommandError::from(error) {
+            CommandError::Profile { reason, .. } => reason,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(
+            reason(LibraryError::NotFound("a".into())),
+            ProfileReason::NotFound
+        );
+        assert_eq!(
+            reason(LibraryError::InvalidId("../a".into())),
+            ProfileReason::InvalidId
+        );
+        assert_eq!(
+            reason(LibraryError::NameTaken("A".into())),
+            ProfileReason::NameTaken
+        );
+        assert_eq!(
+            reason(LibraryError::Profile(ProfileError::UnknownKey(
+                "[x]".into()
+            ))),
+            ProfileReason::UnknownEntry
+        );
+        assert_eq!(
+            reason(LibraryError::Profile(ProfileError::TooLarge)),
+            ProfileReason::TooLarge
+        );
+        assert!(matches!(
+            CommandError::from(LibraryError::Io {
+                path: "p".into(),
+                source: Error::from(ErrorKind::PermissionDenied),
+            }),
+            CommandError::Io { .. }
+        ));
     }
 
     #[cfg(windows)]

@@ -21,7 +21,7 @@ use dimo_core::proposal::{BalloonPlacement, ParseIssue, Proposal};
 use dimo_core::{CharId, Command, Language, Length, SheetId, Unit};
 use dimo_detect::{
     BoxSelectContext, CalloutOnly, Interpreter, ToleranceEngine, box_select_with_notes,
-    read_callout,
+    read_callout_marked,
 };
 use dimo_pdf::tiles::TileService;
 use dimo_tolerance::{ExplainValues, Measures, Note};
@@ -180,6 +180,7 @@ pub fn propose(
             placement,
             job_id: Some(next_job_id().0),
             thickness: target.settings.tolerance.thickness,
+            critical_markers: &target.critical_markers,
         },
     );
     tracing::debug!(
@@ -253,13 +254,14 @@ pub fn read_typed(
     language: Language,
 ) -> TypedCallout {
     let interpreter = interpreter(target);
-    let r = read_callout(
+    let r = read_callout_marked(
         text,
         false,
         target.unit,
         interpreter.as_ref(),
         &Measures::with_shorter_leg(shorter_leg)
             .with_thickness(target.settings.tolerance.thickness),
+        &target.critical_markers,
     );
     let values = Values {
         nominal: r.nominal,

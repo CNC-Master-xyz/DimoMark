@@ -79,6 +79,19 @@ delete_check
 app_settings
 set_app_settings
 
+# profiles
+profile_library
+profile_choices
+save_profile
+rename_profile
+delete_profile
+import_profile
+export_profile
+save_project_as_profile
+preview_profile
+apply_profile
+profile_report
+
 # diagnostics
 diagnostics
 
