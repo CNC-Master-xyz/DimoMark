@@ -9,6 +9,7 @@ page, on the right the pane you chose. **Back** (or any other tab) returns to wh
 | **New project** | Starts a project from a PDF drawing, a photo or a scan (⌘N) |
 | **Open project** | Shows the recent projects and **Open project** for any other file (⌘O) |
 | **Save**, **Save as…** | Save the project ([Projects](projects.md)) |
+| **Profiles** | The library of customer profiles ([Customer profiles](profiles.md)) |
 | **Export** | Opens the **Report** tab ([Exports](exports.md)) |
 | **Print** | Opens the report chosen on the Report tab in your PDF viewer, where you print it ([Exports](exports.md)) |
 | **Close project** | Closes the project and keeps DimoMark open. DimoMark asks first if there are unsaved changes |
@@ -30,6 +31,8 @@ personal settings are under **Options** and are never saved in a project.
 - **Tolerances**: the **General tolerance** field (the same as on the Home and Drawing tabs),
   and the decimal place rules and company tables of the project. **Change on the Drawing tab**
   takes you to the place where you change the rules.
+- **Customer profile**: the name of the profile applied to the project, **Change…** to apply
+  another one and **Remove** ([Customer profiles](profiles.md)).
 - **Drawing**: the drawing file with its number of sheets, the revision, and the SHA-256
   fingerprint of the file with **Copy**.
 - **Progress**: the number of characteristics and of characteristics to inspect, how many parts

@@ -25,9 +25,7 @@
 //! Nothing here changes the project: the result are proposals that only an accept command
 //! turns into characteristics (ADR 0006).
 
-use dimo_core::characteristic::{
-    Classification, DimensionRole, Length, Origin, SourceRegion, TextSource, Unit,
-};
+use dimo_core::characteristic::{DimensionRole, Length, Origin, SourceRegion, TextSource, Unit};
 use dimo_core::geometry::{OrientedBox, Point};
 use dimo_core::id::SheetId;
 use dimo_core::proposal::{BalloonPlacement, ParseHint, Proposal};
@@ -41,7 +39,7 @@ use crate::grouping::{
     overlap,
 };
 use crate::interpret::Interpreter;
-use crate::read::read_callout;
+use crate::read::read_callout_marked;
 
 /// What box select needs besides the text of the region.
 pub struct BoxSelectContext<'a> {
@@ -57,6 +55,10 @@ pub struct BoxSelectContext<'a> {
     /// Workpiece thickness of the project, for general tolerances that depend on it
     /// (`ToleranceSettings::thickness`, FR-TOL-05).
     pub thickness: Option<Length>,
+    /// Critical markers of the project profile (FR-SET-01, D-26): a callout that carries one
+    /// is proposed with the classification `critical`, without the marker in its text. Empty
+    /// without a profile.
+    pub critical_markers: &'a [String],
 }
 
 /// Proposals for the text inside `region` of `sheet` (FR-REC-01, FR-REC-02). Empty when the
@@ -105,12 +107,13 @@ pub fn box_select_with_notes(
         .into_iter()
         .map(|line| {
             // No shorter leg yet: the user enters it on the card (T2.9a), detection is M4.
-            let reading = read_callout(
+            let reading = read_callout_marked(
                 &line.text,
                 line.framed,
                 context.drawing_unit,
                 context.interpreter,
                 &Measures::default().with_thickness(context.thickness),
+                context.critical_markers,
             );
             let source_box = if single { *region } else { line.bounds };
             let placement = if single {
@@ -124,7 +127,7 @@ pub fn box_select_with_notes(
             }
             let proposal = Proposal {
                 role: DimensionRole::of(reading.derivation.as_ref()),
-                classification: Classification::None,
+                classification: reading.classification,
                 geometric: reading.geometric,
                 parent: None,
                 flag_note: None,
@@ -301,6 +304,10 @@ mod tests {
     }
 
     fn select(runs: Vec<RegionRun>) -> Vec<Proposal> {
+        select_marked(runs, &[])
+    }
+
+    fn select_marked(runs: Vec<RegionRun>, markers: &[String]) -> Vec<Proposal> {
         let text = RegionText {
             chars: Vec::new(),
             runs,
@@ -314,6 +321,7 @@ mod tests {
             },
             job_id: Some(3),
             thickness: None,
+            critical_markers: markers,
         };
         let sheet = SheetId::from_uuid(dimo_core::FixedEnvironment::new().new_uuid());
         box_select(sheet, &region(), &text, &context)
@@ -349,6 +357,33 @@ mod tests {
         assert_eq!(p.source.region, region());
         assert_eq!(p.job_id, Some(3));
         assert_eq!(p.engines.len(), 2);
+    }
+
+    // FR-SET-01: a callout with a marker of the project's profile is proposed as critical, and the
+    // marker does not reach the requirement text. Without the marker in the profile it stays text.
+    #[test]
+    fn a_profile_marker_makes_the_proposal_critical() {
+        use dimo_core::characteristic::Classification;
+        let marked = || {
+            vec![
+                run("Ø8 f7", 100.0, 100.0, 10.0, 0.0),
+                run("CC", 140.0, 100.0, 10.0, 0.0),
+            ]
+        };
+        let p = select_marked(marked(), &["CC".to_owned()]);
+        assert_eq!(texts(&p), ["Ø8 f7"]);
+        assert_eq!(p[0].classification, Classification::Critical);
+        assert_eq!(p[0].kind, CharacteristicKind::Diameter);
+
+        let p = select_marked(marked(), &[]);
+        assert_eq!(p[0].classification, Classification::None);
+        assert!(p[0].requirement_text.contains("CC"));
+
+        let p = select_marked(
+            vec![run("31.05", 100.0, 100.0, 10.0, 0.0)],
+            &["CC".to_owned()],
+        );
+        assert_eq!(p[0].classification, Classification::None);
     }
 
     #[test]

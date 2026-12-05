@@ -30,6 +30,7 @@ import { guideStore } from "$lib/stores/guide.svelte";
 import { imageEditor } from "$lib/stores/image-editor.svelte";
 import { resultImport } from "$lib/stores/result-import.svelte";
 import { numberingStore } from "$lib/stores/numbering.svelte";
+import { profileStore } from "$lib/stores/profiles.svelte";
 import { projectStore } from "$lib/stores/project.svelte";
 import { selection } from "$lib/stores/selection.svelte";
 import { settingsStore } from "$lib/stores/settings.svelte";
@@ -416,6 +417,15 @@ export const COMMANDS = {
     pressed: () => view.paneTool === "views",
     run: () => {
       togglePaneTool("views", "view");
+    },
+  },
+  profile: {
+    label: () => m.cmd_profile(),
+    icon: icons.profile,
+    description: () => m.cmd_profile_desc(),
+    disabled: needProject,
+    run: () => {
+      profileStore.openApply();
     },
   },
   decimal_rules: {

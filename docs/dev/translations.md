@@ -120,6 +120,7 @@ with "du"; short hints may use the infinitive ("Leer lassen"), never "Sie".
 | title block | Schriftfeld | |
 | revision | Änderungsstand | Owner decision 2026-10-13 |
 | balloon (plural balloons) | Ballon (plural Ballons) | Never "Ballone" |
+| customer profile, profile library | Kundenprofil, Profilbibliothek | A named set of settings (A.13); "Profil" for short in buttons |
 | balloon the drawing, ballooning | Zeichnung ballonieren, Ballonieren | |
 | leader line | Bezugslinie | |
 | zone, zone grid | Zone, Zonenraster | |

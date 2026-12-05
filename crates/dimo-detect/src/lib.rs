@@ -70,7 +70,9 @@ pub use pipeline::{
     DETECT_ENGINE, DetectContext, DetectScope, DetectionResult, SheetDetection, SheetInput,
     UncoveredReason, UncoveredText, detect_sheet, detect_sheet_with, detect_tokens,
 };
-pub use read::{PARSER_ENGINE, Reading, read_callout, read_frame};
+pub use read::{
+    PARSER_ENGINE, Reading, read_callout, read_callout_marked, read_frame, strip_markers,
+};
 pub use reinterpret::{
     LegChange, LegOutcome, Reinterpretation, general_tolerance_update, reinterpret,
     set_shorter_leg, sheet_of, sheet_unit,

@@ -30,6 +30,8 @@
 //! - `DIMO_DEV_NEW_DRAWING=<path>`: "new project" skips the open dialog and creates the project
 //!   from this PDF, so a UI script can start on the start screen and click "New project from
 //!   drawing" (T3.17).
+//! - `DIMO_DEV_IMPORT_PROFILE=<path>`: "import profile" skips the open dialog and reads this
+//!   file. A profile export writes into `DIMO_DEV_EXPORT_DIR`.
 //! - `DIMO_DEV_IMPORT_TABLE=<path>`: "import custom table" skips the open dialog and reads this
 //!   table file (T2.8).
 //! - `DIMO_DEV_IMPORT_RESULTS=<path>[;<path>...]`: "import results" skips the open dialog and
@@ -106,6 +108,16 @@ pub fn dev_save_as() -> Option<PathBuf> {
 pub fn dev_new_drawing() -> Option<PathBuf> {
     if cfg!(debug_assertions) {
         var("DIMO_DEV_NEW_DRAWING").map(PathBuf::from)
+    } else {
+        None
+    }
+}
+
+/// Debug builds started with `DIMO_DEV_IMPORT_PROFILE`: the profile import skips the open
+/// dialog and reads this file (A.13).
+pub fn dev_import_profile() -> Option<PathBuf> {
+    if cfg!(debug_assertions) {
+        var("DIMO_DEV_IMPORT_PROFILE").map(PathBuf::from)
     } else {
         None
     }

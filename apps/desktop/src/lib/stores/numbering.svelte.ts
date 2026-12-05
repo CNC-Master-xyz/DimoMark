@@ -49,6 +49,17 @@ export const INSERT_POLICIES: readonly InsertPolicy[] = [
   "letter_suffix",
 ];
 
+/**
+ * What the numbering fields show (`NumberingFields`): the strategy and `lock_on_issue` only
+ * where the caller asks for them.
+ */
+export interface NumberingValues {
+  strategy?: NumberingStrategy;
+  multi_instance: MultiInstance;
+  insert_when_locked: InsertPolicy;
+  lock_on_issue?: boolean;
+}
+
 /** New numbers by characteristic ID. */
 export type Ghosts = Readonly<Partial<Record<CharId, string>>>;
 

@@ -100,11 +100,11 @@ pub struct IssuedFile {
 }
 
 /// The one undo step that records `file` as issued (D-23, M3 decision 17): locks the numbering
-/// if it is not locked yet, stores `printed` (the report info as printed, see [`issued_info`])
+/// if it is not locked yet and the project wants that ([`Project::lock_on_issue`], FR-SET-01), stores `printed` (the report info as printed, see [`issued_info`])
 /// and adds the [`dimo_core::IssuedReport`].
 pub fn issue_command(project: &Project, printed: &ReportInfo, file: IssuedFile) -> Command {
     let mut commands = Vec::new();
-    if !project.is_numbering_locked() {
+    if project.lock_on_issue() && !project.is_numbering_locked() {
         commands.push(Command::LockNumbering {
             reason: LockReason::IssuedReport,
         });

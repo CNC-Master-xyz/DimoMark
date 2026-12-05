@@ -135,6 +135,16 @@ drawing gestures ignore the real mouse, and the script prints how many real poin
     settings, every step is reported done by Rust, the report file exists and the closed pane is
     stored.
 
+The UI script `scripts/e2e/profiles.json` (A.13, customer profiles) is not part of
+`e2e-smoke.sh`; it runs by hand with the app as described below. It sets the repeated
+feature rule, the rule for features added while locked and the general tolerance on the Home tab,
+saves them as a profile on File > Profiles, changes them back, applies the profile from the
+Drawing tab (the More menu at 1280 px; one undo step: undo and redo are checked), imports a
+profile file (`DIMO_DEV_IMPORT_PROFILE` replaces the file dialog), applies it from File > Info
+(critical markers, `lock_on_issue`, report preselect `check_sheet`), removes it and chooses the
+saved profile in the setup pane of a new project. The facts are in the `profile` section of the
+report (applied name, the settings the project holds, markers, templates, the library).
+
 The last check makes sure the dev server never reloaded the page during the run.
 
 The first run after a build used to fail now and then while later runs passed (MF F8). Two
@@ -158,7 +168,7 @@ A `report` step reads the app once and writes two lines to the log (MF D.9):
 
 - `ui: report-json <label> {...}`: one JSON object with a section per area (`measure`, `card`,
   `view`, `exports`, `project`, `balloons`, `selection`, `focus`, `editor`, `numbering`,
-  `tools`, `limits`, `ribbon`, `guide`, `import`; the type is `SmokeReport` in `apps/desktop/src/lib/dev/report.ts`).
+  `tools`, `limits`, `ribbon`, `guide`, `import`, `profile`; the type is `SmokeReport` in `apps/desktop/src/lib/dev/report.ts`).
   Read it with `node scripts/e2e/report.mjs <log> <label> [path]`, for example
   `node scripts/e2e/report.mjs "$WORK/main.log" final project.locked` or `balloons.length`.
   Write new checks against this line, and put new facts into a section of `SmokeReport`.

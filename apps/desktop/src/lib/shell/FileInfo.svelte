@@ -7,7 +7,7 @@
    * Edits go through undoable commands (`update_project_info`,
    * `update_report_info`, `update_revision_label`); counts come from Rust (`measurement_state`).
    */
-  import { fieldClass } from "$lib/ui/fields";
+  import { buttonClass, fieldClass } from "$lib/ui/fields";
   import type { ProjectInfo, ReportInfo, ReportKind, TableClass } from "$lib/ipc/bindings";
   import { m } from "$lib/i18n";
   import {
@@ -25,6 +25,7 @@
     toleranceStore as appTolerance,
     type ToleranceStore,
   } from "$lib/stores/tolerance.svelte";
+  import { profileStore as appProfiles, type ProfileStore } from "$lib/stores/profiles.svelte";
   import { view } from "$lib/stores/view.svelte";
   import { untrack } from "svelte";
   import GeneralToleranceOffer from "$lib/components/GeneralToleranceOffer.svelte";
@@ -36,12 +37,14 @@
     projectStore?: ProjectStore;
     toleranceStore?: ToleranceStore;
     measurementStore?: MeasurementStore;
+    profiles?: ProfileStore;
   }
 
   let {
     projectStore = appProject,
     toleranceStore = appTolerance,
     measurementStore = appMeasurement,
+    profiles = appProfiles,
   }: Props = $props();
 
   const uid = $props.id();
@@ -194,6 +197,34 @@
               <dd>{tableName(tolerance.drawing_rule, toleranceStore.customTables)}</dd>
             {/if}
           </dl>
+        </section>
+
+        <section class={boxClass} aria-labelledby="{uid}-profile">
+          <h2 id="{uid}-profile" class={headingClass}>{m.info_profile()}</h2>
+          <p data-testid="info-profile">
+            {project.profile
+              ? m.info_profile_applied({ name: project.profile.profile.name })
+              : m.info_profile_none()}
+          </p>
+          <p class="text-xs text-text-muted">{m.info_profile_hint()}</p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              class={buttonClass.secondary}
+              data-action="profile-change"
+              onclick={() => {
+                profiles.openApply();
+              }}>{m.info_profile_change()}</button
+            >
+            {#if project.profile}
+              <button
+                type="button"
+                class={buttonClass.secondary}
+                data-action="profile-remove"
+                onclick={() => void profiles.clear()}>{m.info_profile_remove()}</button
+              >
+            {/if}
+          </div>
         </section>
 
         <section class={boxClass} aria-labelledby="{uid}-drawing">

@@ -479,7 +479,8 @@ pub enum Command {
     /// snapshot, as one undo step (FR-SET-01). Sets what
     /// [`Profile::apply_to`] names; limits of existing characteristics do not change. While
     /// unlocked, a change of multi-instance numbering renumbers as in
-    /// [`Command::SetNumberingSettings`].
+    /// [`Command::SetNumberingSettings`]. While the numbering is locked, strategy and
+    /// multi-instance numbering of the project stay ([`Profile::settings_after`]).
     ///
     /// `dimo-core` does not know tolerance tables, so the caller resolves the profile's
     /// `tolerance.default_general` text (such as `ISO 2768-mK`) with the tolerance engine and

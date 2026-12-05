@@ -10,6 +10,7 @@ Reiter) bringt dich dahin, wo du warst.
 | **Neues Projekt** | Startet ein Projekt aus einer PDF-Zeichnung, einem Foto oder einem Scan (⌘N) |
 | **Projekt öffnen** | Zeigt die zuletzt geöffneten Projekte und **Projekt öffnen** für jede andere Datei (⌘O) |
 | **Speichern**, **Speichern unter…** | Speichern das Projekt ([Projekte](projects.md)) |
+| **Profile** | Die Bibliothek der Kundenprofile ([Kundenprofile](profiles.md)) |
 | **Exportieren** | Öffnet den Reiter **Bericht** ([Exporte](exports.md)) |
 | **Drucken** | Öffnet den im Reiter Bericht gewählten Bericht in deinem PDF-Programm; dort druckst du ihn ([Exporte](exports.md)) |
 | **Projekt schließen** | Schließt das Projekt, DimoMark bleibt offen. Bei ungespeicherten Änderungen fragt DimoMark zuerst |
@@ -33,6 +34,8 @@ Rückgängig-Schritt.
 - **Toleranzen**: das Feld **Allgemeintoleranz** (dasselbe wie in den Reitern Start und
   Zeichnung) sowie die Dezimalregeln und die Firmentabellen des Projekts. **Im
   Reiter Zeichnung ändern** bringt dich dorthin, wo du die Regeln änderst.
+- **Kundenprofil**: der Name des Profils, das auf das Projekt angewendet wurde, **Ändern…** wendet
+  ein anderes an, **Entfernen** nimmt es weg ([Kundenprofile](profiles.md)).
 - **Zeichnung**: die Zeichnungsdatei mit der Anzahl Blätter, der Änderungsstand und der
   SHA-256-Fingerabdruck der Datei mit **Kopieren**.
 - **Fortschritt**: die Anzahl Merkmale und zu prüfender Merkmale, wie viele Teile für jedes

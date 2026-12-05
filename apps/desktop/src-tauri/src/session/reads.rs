@@ -108,6 +108,11 @@ impl AppSession {
             unit: found.unit,
             settings: project.settings.clone(),
             custom_tables: open.project.custom_tables(),
+            critical_markers: project
+                .profile
+                .as_ref()
+                .map(|p| p.classification.critical_markers.clone())
+                .unwrap_or_default(),
         })
     }
 

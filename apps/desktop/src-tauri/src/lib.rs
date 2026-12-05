@@ -18,6 +18,7 @@ pub mod logging;
 pub mod measurement;
 pub mod numbering;
 pub mod opener;
+pub mod profiles;
 pub mod project;
 pub mod recent;
 pub mod recognition;
@@ -106,6 +107,17 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             result_import::delete_result_import_profile,
             settings::app_settings,
             settings::set_app_settings,
+            profiles::profile_library,
+            profiles::profile_choices,
+            profiles::save_profile,
+            profiles::rename_profile,
+            profiles::delete_profile,
+            profiles::import_profile,
+            profiles::export_profile,
+            profiles::save_project_as_profile,
+            profiles::preview_profile,
+            profiles::apply_profile,
+            profiles::profile_report,
             diagnostics::diagnostics,
             update::update_check_allowed,
             update::check_for_update,
@@ -227,6 +239,12 @@ pub fn run() -> tauri::Result<()> {
             let profiles_path = dev::dev_folder("config", app.path().app_config_dir().ok())
                 .map(|dir| dir.join(result_import::PROFILES_FILE));
             app.manage(result_import::ResultImportState::load(profiles_path));
+            // The profile library of the user in the app data directory (FR-SET-01).
+            let profiles_dir = dev::dev_folder("data", app.path().app_data_dir().ok()).map_or_else(
+                || std::env::temp_dir().join("dimomark-profiles"),
+                |dir| dir.join(profiles::PROFILES_FOLDER),
+            );
+            app.manage(profiles::ProfileState::new(profiles_dir));
             recover_unsaved(app.handle());
             project::start_autosave_timer(app.handle().clone());
             Ok(())

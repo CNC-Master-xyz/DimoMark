@@ -19,6 +19,8 @@
   import FilePage from "$lib/shell/FilePage.svelte";
   import ImportResultsDialog from "$lib/measure/ImportResultsDialog.svelte";
   import ProjectSettingsDialog from "$lib/shell/ProjectSettingsDialog.svelte";
+  import ProfileApplyDialog from "$lib/components/ProfileApplyDialog.svelte";
+  import ProfileEditorDialog from "$lib/components/ProfileEditorDialog.svelte";
   import StatusBar from "$lib/shell/StatusBar.svelte";
   import TabBar from "$lib/shell/TabBar.svelte";
   import TitleBar from "$lib/shell/TitleBar.svelte";
@@ -27,6 +29,7 @@
   import { documentStore } from "$lib/stores/document.svelte";
   import { exportStore } from "$lib/stores/export.svelte";
   import { projectStore } from "$lib/stores/project.svelte";
+  import { profileStore } from "$lib/stores/profiles.svelte";
   import { setupStore } from "$lib/stores/setup.svelte";
   import { view } from "$lib/stores/view.svelte";
   import { viewport } from "$lib/stores/viewport.svelte";
@@ -54,6 +57,16 @@
       }
     });
   });
+
+  // A profile that lists report templates preselects the report on the Report tab (FR-SET-01).
+  // Rust maps the template names; the choice stays the user's afterwards.
+  profileStore
+    .followReport((kind) => {
+      if (kind !== null) {
+        exportStore.document = kind;
+      }
+    })
+    .follow();
 
   onMount(() => {
     void appInfo.load();
@@ -162,5 +175,7 @@
 <DeleteCharacteristicsDialog />
 <ProjectSettingsDialog />
 <ImportResultsDialog />
+<ProfileApplyDialog />
+<ProfileEditorDialog />
 <ImageEditor />
 <FirstRunDialog />

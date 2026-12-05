@@ -9,7 +9,8 @@
 //! derivation with the precedence of FR-TOL-01, using a [`ToleranceContext`] built from the
 //! project tolerance settings and a [`TableSet`]. [`explain`] renders a derivation as English
 //! or German text (FR-TOL-08). [`general`] reads general tolerance designations such as
-//! `ISO 2768-mK` and answers general geometric tolerances (FR-TOL-03, FR-TOL-05).
+//! `ISO 2768-mK` and answers general geometric tolerances (FR-TOL-03, FR-TOL-05). [`profile`]
+//! maps the designation of a customer profile to table classes and back (FR-SET-01).
 
 pub mod context;
 pub mod designation;
@@ -20,6 +21,7 @@ pub mod format;
 pub mod general;
 pub mod interpret;
 pub mod load;
+pub mod profile;
 pub mod table;
 
 pub use context::{
@@ -37,5 +39,9 @@ pub use general::{ClassChoice, GeneralDesignation, general_geometric};
 pub use interpret::{Interpretation, Measures, Note, interpret, interpret_with};
 pub use load::{
     DRAFT_TABLES_INCLUDED, SHIPPED, TableSet, load_custom_table, load_dir, shipped_tables,
+};
+pub use profile::{
+    DesignationOption, GeneralResolution, WrittenDesignation, designation_of, designation_options,
+    resolve_general,
 };
 pub use table::{Bound, GeneralTolerance, GeometricTolerance, LookupError, Range, Table};

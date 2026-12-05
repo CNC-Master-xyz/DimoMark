@@ -82,6 +82,26 @@ export interface SmokeReport {
     restored: boolean;
   };
   /**
+   * Customer profiles (A.13): the profile applied to the project, the settings it sets as the
+   * project holds them, the report the Report tab shows and the names in the library. Only in
+   * the JSON line; the text line stays as it is.
+   */
+  profile: {
+    name: string | null;
+    lock_on_issue: boolean;
+    markers: string[];
+    templates: string[];
+    strategy: string | null;
+    multi_instance: string | null;
+    insert_when_locked: string | null;
+    balloon_shape: string | null;
+    balloon_size: number | null;
+    general: string | null;
+    decimal_rules: number;
+    report: string;
+    library: string[];
+  };
+  /**
    * First run and guided example (R.8): whether the first run dialog is due, whether the guide
    * pane is shown, and the steps Rust reports as done.
    */

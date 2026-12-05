@@ -155,7 +155,7 @@ fn count(items: &[CharId]) -> u32 {
     u32::try_from(items.len()).unwrap_or(u32::MAX)
 }
 
-fn tables_unavailable(error: &dimo_tolerance::TableError) -> CommandError {
+pub(crate) fn tables_unavailable(error: &dimo_tolerance::TableError) -> CommandError {
     tracing::warn!("shipped tolerance tables do not load: {error}");
     CommandError::internal(
         InternalReason::ShippedTables,
@@ -266,35 +266,49 @@ pub fn update_settings(
     session: &mut AppSession,
     values: Vec<ToleranceField>,
 ) -> Result<SettingsUpdated, CommandError> {
-    let general = |session: &AppSession| {
-        session
-            .project()
-            .map(|p| {
-                let tolerance = &p.settings.tolerance;
-                (tolerance.general.clone(), tolerance.thickness)
-            })
-            .ok_or(CommandError::NoProject)
-    };
-    let before = general(session)?;
+    let before = general_key(session)?;
     let patched = session.execute(Command::UpdateToleranceSettings { values })?;
-    let after = general(session)?;
-    let general_offer = if after == before {
-        None
-    } else {
-        // The settings are stored; a list that cannot be built only means no offer.
-        let candidates = general_update_candidates(session).unwrap_or_else(|error| {
-            tracing::warn!("no general tolerance offer: {error}");
-            Vec::new()
-        });
-        (!candidates.is_empty()).then(|| GeneralOffer {
-            count: count(&candidates),
-            removing: after.0.is_none(),
-        })
-    };
+    let general_offer = offer_since(session, &before)?;
     Ok(SettingsUpdated {
         patched,
         general_offer,
     })
+}
+
+/// What the offer of decision 22 depends on: the general tolerance and the thickness.
+pub type GeneralKey = (Option<dimo_core::TableClass>, Option<dimo_core::Length>);
+
+/// The general tolerance and thickness of the open project, to compare before and after a
+/// command with [`offer_since`].
+pub fn general_key(session: &AppSession) -> Result<GeneralKey, CommandError> {
+    session
+        .project()
+        .map(|p| {
+            let tolerance = &p.settings.tolerance;
+            (tolerance.general.clone(), tolerance.thickness)
+        })
+        .ok_or(CommandError::NoProject)
+}
+
+/// The offer of M3 decision 22 if the general tolerance or thickness differs from `before`
+/// and characteristics would follow it.
+pub fn offer_since(
+    session: &AppSession,
+    before: &GeneralKey,
+) -> Result<Option<GeneralOffer>, CommandError> {
+    let after = general_key(session)?;
+    if &after == before {
+        return Ok(None);
+    }
+    // The settings are stored; a list that cannot be built only means no offer.
+    let candidates = general_update_candidates(session).unwrap_or_else(|error| {
+        tracing::warn!("no general tolerance offer: {error}");
+        Vec::new()
+    });
+    Ok((!candidates.is_empty()).then(|| GeneralOffer {
+        count: count(&candidates),
+        removing: after.0.is_none(),
+    }))
 }
 
 /// Sets single tolerance settings as one undo step and returns the offer to update the

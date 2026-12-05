@@ -4,7 +4,8 @@
 //!
 //! - Ballooned PDF and characteristic list exported as issued: the numbering is locked before
 //!   the snapshot, so the issued numbers are exactly the exported ones. The lock stays when the
-//!   export fails afterwards.
+//!   export fails afterwards. A project whose profile says `lock_on_issue = false`
+//!   ([`Project::lock_on_issue`]) is not locked; nothing else about the export changes.
 //! - Report, not issued (Save copy, Print, the preview): prints the stored report date or today
 //!   ([`dimo_report::issue::report_date`]). An export stores today's date first when none is
 //!   stored, as one undo step, so later exports print the same date (FR-EXP-11). The preview
@@ -54,7 +55,8 @@ pub(crate) fn plan(
     let info = &project.report_info;
     match (format.report().is_some(), issued) {
         (false, issued) => ExportPlan {
-            before: issued.then_some(Command::LockNumbering {
+            // D-23: issuing locks, unless the profile of the project says otherwise.
+            before: (issued && project.lock_on_issue()).then_some(Command::LockNumbering {
                 reason: LockReason::IssuedReport,
             }),
             report_info: None,
@@ -134,6 +136,18 @@ mod tests {
             let issued = plan(&project, format, true, &defaults());
             assert!(matches!(issued.before, Some(Command::LockNumbering { .. })));
             assert!(!issued.issued && issued.report_info.is_none());
+        }
+    }
+
+    #[test]
+    fn a_profile_can_switch_the_lock_off() {
+        let mut project = undated();
+        let mut profile = dimo_core::Profile::named("No lock");
+        profile.numbering.lock_on_issue = false;
+        project.profile = Some(profile);
+        for format in [ExportFormat::BalloonedPdf, ExportFormat::Csv] {
+            let issued = plan(&project, format, true, &defaults());
+            assert_eq!(issued.before, None, "{format:?}");
         }
     }
 

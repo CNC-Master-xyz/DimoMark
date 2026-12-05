@@ -18,14 +18,7 @@ pub(super) fn apply_profile(
     general_geometric: Option<&TableClass>,
 ) -> Result<(), CommandError> {
     profile.validate().map_err(CommandError::InvalidProfile)?;
-    let mut settings = tx.project.settings.clone();
-    profile.apply_to(&mut settings);
-    if let Some(general) = general {
-        settings.tolerance.general = Some(general.clone());
-    }
-    if let Some(geometric) = general_geometric {
-        settings.tolerance.general_geometric = Some(geometric.clone());
-    }
+    let settings = profile.settings_after(tx.project, general, general_geometric);
     if !settings.balloon_style.is_valid() {
         return Err(CommandError::InvalidStyle);
     }

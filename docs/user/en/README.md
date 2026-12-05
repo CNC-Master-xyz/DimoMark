@@ -32,6 +32,7 @@ tolerance is marked "No tolerance defined"; choose one in the **General toleranc
 | [Command line tool](cli.md) | New, list, export, report, detect and batch without the app, exit codes, the JSON characteristic list |
 | [Tolerances](tolerances.md) | Rules, general tolerance, company tables, explanations, draft tables, history |
 | [File page, options and About](settings.md) | Project info, recent projects, options (theme, language, user name, company name, export defaults), project settings of the Drawing tab, licenses |
+| [Customer profiles](profiles.md) | Save settings for a customer, apply them to a project, the profile file format |
 | [Keyboard shortcuts](shortcuts.md) | Every key, for macOS and for Windows and Linux |
 
 Press **?** in the app at any time to see the keyboard shortcuts.
