@@ -1,0 +1,104 @@
+# Symbol sets and token dictionaries of the frame reader (FR-REC-12, FR-REC-06, spec 08
+# stages 2 and 4).
+#
+# Read by `dimo_detect::SymbolSets`. Users can add their own file in the same format; its
+# entries are added to these and win over shipped entries for the same font character or
+# token. Unknown keys are errors. The format is described in `data/symbols/README.md`.
+#
+# The frame grammar (`dimo_notation::frame`) knows the Unicode characters of the symbols
+# (⌖ ⏥ ⟂ ∥ ...), the circled modifier letters and a list of English words. This file adds
+# what the grammar does not know:
+#
+# - `[[font]]`: fonts that draw symbols with letters or private code points. A character of
+#   a text run in such a font is replaced before the text is read.
+# - `[[token]]`: other spellings of a symbol or modifier, such as words of another language
+#   or a company abbreviation. A token is replaced where it stands as a whole word.
+
+format_version = 1
+
+# A symbol font that codes the symbols as lower case letters; digits, capital letters and
+# punctuation keep their meaning. Matched by the font name of the text run.
+#
+# status: unverified. Written from the commonly published letter coding of this font family,
+# not checked against a corpus drawing. Check a frame read through this map in the review.
+[[font]]
+name_contains = ["GDT"]
+map = [
+  { char = "a", means = "∠" },
+  { char = "b", means = "⟂" },
+  { char = "c", means = "⏥" },
+  { char = "d", means = "⌓" },
+  { char = "e", means = "○" },
+  { char = "f", means = "∥" },
+  { char = "g", means = "⌭" },
+  { char = "h", means = "↗" },
+  { char = "i", means = "⌯" },
+  { char = "j", means = "⌖" },
+  { char = "k", means = "⌒" },
+  { char = "l", means = "Ⓛ" },
+  { char = "m", means = "Ⓜ" },
+  { char = "n", means = "Ø" },
+  { char = "p", means = "Ⓟ" },
+  { char = "r", means = "◎" },
+  { char = "s", means = "Ⓢ" },
+  { char = "t", means = "⌰" },
+  { char = "u", means = "⏤" },
+]
+
+# German names of the geometric characteristics (ISO 1101), for frames typed without the
+# symbol characters.
+[[token]]
+means = "⏤"
+tokens = ["GERADHEIT"]
+
+[[token]]
+means = "⏥"
+tokens = ["EBENHEIT"]
+
+[[token]]
+means = "○"
+tokens = ["RUNDHEIT"]
+
+[[token]]
+means = "⌭"
+tokens = ["ZYLINDRIZITÄT", "ZYLINDERFORM"]
+
+[[token]]
+means = "⌒"
+tokens = ["LINIENPROFIL", "LINIENFORM", "PROFIL EINER LINIE"]
+
+[[token]]
+means = "⌓"
+tokens = ["FLÄCHENPROFIL", "FLÄCHENFORM", "PROFIL EINER FLÄCHE"]
+
+[[token]]
+means = "∥"
+tokens = ["PARALLELITÄT"]
+
+[[token]]
+means = "⟂"
+tokens = ["RECHTWINKLIGKEIT"]
+
+[[token]]
+means = "∠"
+tokens = ["NEIGUNG"]
+
+[[token]]
+means = "⌖"
+tokens = ["ORT"]
+
+[[token]]
+means = "◎"
+tokens = ["KONZENTRIZITÄT", "KOAXIALITÄT"]
+
+[[token]]
+means = "⌯"
+tokens = ["SYMMETRIE"]
+
+[[token]]
+means = "↗"
+tokens = ["RUNDLAUF", "PLANLAUF", "LAUF"]
+
+[[token]]
+means = "⌰"
+tokens = ["GESAMTRUNDLAUF", "GESAMTPLANLAUF", "GESAMTLAUF"]

@@ -20,8 +20,8 @@ fn parse(text: &str) -> GeometricFrame {
     }
 }
 
-fn dec(text: &str) -> Option<Decimal> {
-    Some(Decimal::from_str_exact(text).unwrap())
+fn dec(text: &str) -> Decimal {
+    Decimal::from_str_exact(text).unwrap()
 }
 
 /// Input text and its canonical print.
@@ -127,7 +127,7 @@ fn fields_of_a_position_frame() {
     let s = &frame.segments[0];
     assert_eq!(s.symbol, GeometricSymbol::Position);
     assert_eq!(s.zone_shape, ZoneShape::Diameter);
-    assert_eq!(s.tolerance, dec("0.05"));
+    assert_eq!(s.tolerance, Some(dec("0.05")));
     assert_eq!(
         s.modifiers,
         [
@@ -161,7 +161,7 @@ fn composite_and_multi_segment() {
     assert_eq!(composite.kind, FrameKind::Composite);
     assert_eq!(composite.segments.len(), 2);
     assert_eq!(composite.segments[1].symbol, GeometricSymbol::Position);
-    assert_eq!(composite.segments[1].tolerance, dec("0.1"));
+    assert_eq!(composite.segments[1].tolerance, Some(dec("0.1")));
     assert!(composite.segments[1].secondary.is_none());
 
     let multi = parse("⌖|0.2|A ; ⟂|0.05|A");
@@ -225,7 +225,7 @@ fn errors_have_positions() {
             error.expected
         );
     }
-    let nine = vec!["⏥|0.1"; 9].join(";");
+    let nine = ["⏥|0.1"; 9].join(";");
     assert!(parse_frame(&nine).unwrap_err().expected.contains("eight"));
 }
 

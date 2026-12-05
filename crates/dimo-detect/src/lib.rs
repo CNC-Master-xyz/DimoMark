@@ -17,10 +17,14 @@
 
 pub mod box_select;
 pub mod evaluation;
+pub mod flags;
+pub mod frames;
 pub mod interpret;
 pub mod layout;
 pub mod read;
 pub mod reinterpret;
+mod spatial;
+pub mod symbols;
 
 pub use box_select::{BoxSelectContext, Proposed, box_select, box_select_with_notes};
 pub use interpret::{
