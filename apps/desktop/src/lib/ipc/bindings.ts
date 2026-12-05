@@ -3476,8 +3476,9 @@ export type ReportWarnings = {
 	 */
 	limits_changed: boolean,
 	/**
-	 *  Characteristics are not verified yet, or pending proposals wait in the review queue
-	 *  (FR-REV-07).
+	 *  Inspection report: characteristics are not verified yet, or pending proposals wait in
+	 *  the review queue (FR-REV-07). Always false for the check sheet, which is printed for
+	 *  measuring and is no statement about the part.
 	 */
 	unreviewed: boolean,
 };

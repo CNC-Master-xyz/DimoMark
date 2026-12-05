@@ -128,10 +128,14 @@ fn unverified_characteristics_and_pending_proposals_warn() {
     )
     .unwrap();
     assert!(total > 0);
-    let checks = report_checks(&project, ReportKind::CheckSheet, &[], &defaults()).unwrap();
+    let checks = report_checks(&project, ReportKind::InspectionReport, &[], &defaults()).unwrap();
     assert!(checks.warnings.unreviewed);
     assert!(checks.warnings.any());
     assert_eq!((checks.unverified, checks.pending_proposals), (total, 0));
+    // The check sheet is printed for measuring: it counts, but never warns.
+    let sheet = report_checks(&project, ReportKind::CheckSheet, &[], &defaults()).unwrap();
+    assert!(!sheet.warnings.unreviewed);
+    assert_eq!((sheet.unverified, sheet.pending_proposals), (total, 0));
 
     // Verified and rejected characteristics are reviewed.
     for (i, c) in project.characteristics.iter_mut().enumerate() {
@@ -141,7 +145,7 @@ fn unverified_characteristics_and_pending_proposals_warn() {
             CharacteristicStatus::Verified
         };
     }
-    let checks = report_checks(&project, ReportKind::CheckSheet, &[], &defaults()).unwrap();
+    let checks = report_checks(&project, ReportKind::InspectionReport, &[], &defaults()).unwrap();
     assert!(!checks.warnings.unreviewed);
     assert_eq!((checks.unverified, checks.pending_proposals), (0, 0));
 
@@ -174,8 +178,13 @@ fn unverified_characteristics_and_pending_proposals_warn() {
             &mut env,
         )
         .unwrap();
-    let checks =
-        report_checks(document.project(), ReportKind::CheckSheet, &[], &defaults()).unwrap();
+    let checks = report_checks(
+        document.project(),
+        ReportKind::InspectionReport,
+        &[],
+        &defaults(),
+    )
+    .unwrap();
     assert!(checks.warnings.unreviewed);
     assert_eq!(checks.pending_proposals, 1);
     let id = document.project().proposals[0].id;
@@ -188,6 +197,7 @@ fn unverified_characteristics_and_pending_proposals_warn() {
             &mut env,
         )
         .unwrap();
-    let warnings = report_warnings(document.project(), ReportKind::CheckSheet, false).unwrap();
+    let warnings =
+        report_warnings(document.project(), ReportKind::InspectionReport, false).unwrap();
     assert!(!warnings.unreviewed);
 }

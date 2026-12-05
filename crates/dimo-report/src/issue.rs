@@ -140,8 +140,9 @@ pub struct ReportWarnings {
     /// Limits or result type of a characteristic changed after the last issued report (M3
     /// decision 16).
     pub limits_changed: bool,
-    /// Characteristics are not verified yet, or pending proposals wait in the review queue
-    /// (FR-REV-07).
+    /// Inspection report: characteristics are not verified yet, or pending proposals wait in
+    /// the review queue (FR-REV-07). Always false for the check sheet, which is printed for
+    /// measuring and is no statement about the part.
     pub unreviewed: bool,
 }
 
@@ -164,7 +165,7 @@ pub fn report_warnings(
         draft_limits: model.flags.draft_limits,
         open_results: model.flags.open_results,
         limits_changed,
-        unreviewed: !review_backlog(project).is_empty(),
+        unreviewed: kind == ReportKind::InspectionReport && !review_backlog(project).is_empty(),
     })
 }
 
