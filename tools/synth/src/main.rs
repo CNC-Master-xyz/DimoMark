@@ -9,6 +9,10 @@ use dimo_synth::{Options, generate_annotated, generate_stress, generate_with};
 /// Generate a synthetic dimensioned drawing and its ground truth from a seed.
 #[derive(Debug, Parser)]
 #[command(name = "dimo-synth", version, about)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one switch per command line flag"
+)]
 struct Cli {
     /// Seed. The same seed and tool version always produce byte identical files.
     #[arg(long, default_value_t = 1)]
