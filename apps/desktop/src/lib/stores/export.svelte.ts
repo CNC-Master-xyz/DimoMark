@@ -202,7 +202,7 @@ export class ExportStore {
         return;
       }
       const w = result.data;
-      if (w.draft_limits || w.open_results || w.limits_changed) {
+      if (w.draft_limits || w.open_results || w.limits_changed || w.unreviewed) {
         this.pending = { kind, format, warnings: w, issued: true };
         return;
       }

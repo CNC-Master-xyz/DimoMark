@@ -4,7 +4,15 @@
   import JobStatus from "$lib/components/JobStatus.svelte";
   import { LOCALE_NAMES, m } from "$lib/i18n";
   import { icons } from "$lib/icons";
-  import type { ExportFormat, PdfBalloons, Language } from "$lib/ipc/bindings";
+  import {
+    commands,
+    type ExportFormat,
+    type Language,
+    type PdfBalloons,
+    type ReviewBacklog,
+  } from "$lib/ipc/bindings";
+  import { callCommand } from "$lib/ipc/result";
+  import { Followed } from "$lib/stores/follow.svelte";
   import { EXPORT_FORMATS, exportStore } from "$lib/stores/export.svelte";
   import { projectStore } from "$lib/stores/project.svelte";
   import { settingsStore } from "$lib/stores/settings.svelte";
@@ -23,6 +31,16 @@
     { value: "page_content", label: () => m.export_pdf_page_content() },
     { value: "annotations", label: () => m.export_pdf_annotations() },
   ];
+
+  /** What is left to review before export (FR-REV-07), from Rust; follows every change. */
+  let backlog = $state<ReviewBacklog | null>(null);
+  new Followed({
+    key: () => (projectStore.project === null ? null : projectStore.revision),
+    load: () => callCommand(() => commands.reviewBacklog()),
+    deliver: (result) => {
+      backlog = result?.status === "ok" ? result.data : null;
+    },
+  }).follow();
 
   const prefs = $derived(settingsStore.current.export);
   const open = $derived(projectStore.project !== null);
@@ -105,6 +123,29 @@
           actions={[{ command: "place_tool" }]}
         />
       </div>
+    {/if}
+    {#if backlog !== null && (backlog.unverified > 0 || backlog.pending > 0)}
+      <!-- FR-REV-07: exporting is allowed, but says what is not reviewed yet. -->
+      <p
+        class="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-warning bg-surface px-4 py-3"
+        role="status"
+        data-testid="export-unreviewed"
+      >
+        <span aria-hidden="true">⚠</span>
+        <span>
+          {m.report_check_unreviewed({
+            unverified: String(backlog.unverified),
+            pending: String(backlog.pending),
+          })}
+        </span>
+        <button
+          type="button"
+          class={linkClass}
+          onclick={() => {
+            view.setTab("review");
+          }}>{m.review_open_queue()}</button
+        >
+      </p>
     {/if}
     <fieldset class={boxClass}>
       <legend class="px-1 font-heading text-base font-semibold">{m.export_options()}</legend>
