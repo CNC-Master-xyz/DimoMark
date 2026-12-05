@@ -134,10 +134,13 @@ drawing gestures ignore the real mouse, and the script prints how many real poin
     stored.
 
 The UI script `scripts/e2e/profiles.json` (A.13, customer profiles) is not part of
-`e2e-smoke.sh`; it runs by hand with the app as described below. It sets the numbering strategy
-and the general tolerance on the Home tab, saves them as a profile on File > Profiles, changes
-them back, applies the profile from the Drawing tab (one undo step: undo and redo are checked)
-and chooses it in the setup pane of a new project. The facts are in the `profile` section of the
+`e2e-smoke.sh`; it runs by hand with the app as described below. It sets the repeated
+feature rule, the rule for features added while locked and the general tolerance on the Home tab,
+saves them as a profile on File > Profiles, changes them back, applies the profile from the
+Drawing tab (the More menu at 1280 px; one undo step: undo and redo are checked), imports a
+profile file (`DIMO_DEV_IMPORT_PROFILE` replaces the file dialog), applies it from File > Info
+(critical markers, `lock_on_issue`, report preselect `check_sheet`), removes it and chooses the
+saved profile in the setup pane of a new project. The facts are in the `profile` section of the
 report (applied name, the settings the project holds, markers, templates, the library).
 
 The last check makes sure the dev server never reloaded the page during the run.

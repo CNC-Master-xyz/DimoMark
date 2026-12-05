@@ -111,8 +111,10 @@
 {#snippet project()}
   <CommandButton id="project_info" size="large" />
   <CommandButton id="project_balloon_style" size="large" />
-  <CommandButton id="profile" size="large" />
-  <CommandButton id="setup_checklist" size="large" />
+  <div class="flex flex-col gap-1">
+    <CommandButton id="setup_checklist" />
+    <CommandButton id="profile" />
+  </div>
 {/snippet}
 
 <Ribbon
