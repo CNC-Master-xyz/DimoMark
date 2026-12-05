@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use dimo_cli::evaluation::{SYNTH_SEEDS, run};
 use dimo_cli::export::{export_project, parse_format, parse_language};
+use dimo_cli::frames_evaluation::FRAME_SEEDS;
 use dimo_cli::layout_evaluation::LAYOUT_SEEDS;
 use dimo_core::Language;
 use dimo_export::{BalloonMode, ExportFormat, RenderOptions};
@@ -86,6 +87,21 @@ enum Eval {
         #[arg(long)]
         no_stress: bool,
     },
+    /// Feature control frames, basic dimensions, notes and flag notes on synthetic documents
+    /// with known truth and on the corpus drawings, found against expected, with timings
+    /// (A.3). Exits with status 1 when fewer than 95 percent of the synthetic frames with a
+    /// text symbol are read completely or a note of the corpus truth is not proposed.
+    Frames {
+        /// The corpus directory (holds `truth/` and the drawings).
+        #[arg(long, default_value = "corpus")]
+        corpus: PathBuf,
+        /// Number of synthetic documents (seeds 1 to N). The default is the fixed set.
+        #[arg(long, default_value_t = *FRAME_SEEDS.end())]
+        seeds: u64,
+        /// Skip the timing of the A0 stress sheet.
+        #[arg(long)]
+        no_stress: bool,
+    },
 }
 
 fn main() -> ExitCode {
@@ -102,6 +118,14 @@ fn main() -> ExitCode {
                     no_stress,
                 },
         }) => eval_layout(&corpus, seeds, details, !no_stress),
+        Some(Command::Eval {
+            what:
+                Eval::Frames {
+                    corpus,
+                    seeds,
+                    no_stress,
+                },
+        }) => eval_frames(&corpus, seeds, !no_stress),
         Some(Command::Export {
             project,
             format,
@@ -189,6 +213,30 @@ fn eval_layout(corpus: &Path, seeds: u64, details: bool, stress: bool) -> ExitCo
         Ok(run) => {
             print!("{}", run.report(details));
             if run.evaluation.all_correct() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn eval_frames(corpus: &Path, seeds: u64, stress: bool) -> ExitCode {
+    let engine = match PdfEngine::start() {
+        Ok(engine) => engine,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    match dimo_cli::frames_evaluation::run(&engine, corpus, 1..=seeds, stress) {
+        Ok(run) => {
+            print!("{}", run.report());
+            if run.passed() {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
