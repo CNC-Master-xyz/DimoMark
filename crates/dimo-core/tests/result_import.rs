@@ -22,10 +22,10 @@ use dimo_core::{
 fn fixture() -> (Document, FixedEnvironment, [CharId; 4]) {
     let mut env = common::env();
     let mut doc = Document::new(common::project(&mut env));
-    for (i, nominal) in ["8", "20"].into_iter().enumerate() {
+    for (x, nominal) in [50.0, 150.0].into_iter().zip(["8", "20"]) {
         let command = common::add_at(
             doc.project(),
-            50.0 + 100.0 * i as f64,
+            x,
             50.0,
             vec![
                 FieldValue::Nominal(parse_decimal(nominal).into()),
@@ -198,7 +198,7 @@ fn skipping_conflicts_keeps_existing_results() {
     let t = table(&[&["No", "S1"], &["1", "9.99"], &["3", "ok"]]);
     let plan = plan_import(doc.project(), &t, &by_part(true), ConflictPolicy::Skip);
     assert_eq!((plan.preview.conflicts, plan.preview.results), (1, 1));
-    assert!(plan.samples.is_empty());
+    assert_eq!(plan.samples.len(), 0);
     doc.execute(plan.command("a.csv").unwrap(), &mut env)
         .unwrap();
     let s1 = doc.project().samples[0].id;
@@ -419,5 +419,5 @@ fn too_many_parts_are_refused() {
         ConflictPolicy::Skip,
     );
     assert_eq!(plan.preview.problem, Some(MappingProblem::TooManyParts));
-    assert!(plan.results.is_empty());
+    assert_eq!(plan.results.len(), 0);
 }

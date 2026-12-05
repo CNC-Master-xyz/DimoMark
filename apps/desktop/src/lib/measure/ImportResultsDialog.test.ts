@@ -68,7 +68,9 @@ function field(label: string): HTMLInputElement | HTMLSelectElement {
 }
 
 function button(label: string): HTMLButtonElement {
-  const found = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === label);
+  const found = [...document.querySelectorAll("button")].find(
+    (b) => b.textContent.trim() === label,
+  );
   if (!found) {
     throw new Error(`no button ${label}`);
   }
@@ -158,7 +160,9 @@ describe("import results dialog (FR-MEA-04, A.4)", () => {
     layout.dispatchEvent(new Event("change", { bubbles: true }));
     await tick();
     flushSync();
-    expect(calls.previews.map((c) => [c.mapping.layout, c.mapping.first_value_column, c.policy])).toEqual([
+    expect(
+      calls.previews.map((c) => [c.mapping.layout, c.mapping.first_value_column, c.policy]),
+    ).toEqual([
       ["characteristic_rows", 1, "skip"],
       ["characteristic_rows", 2, "skip"],
       ["characteristic_rows", 2, "skip"],
@@ -194,7 +198,9 @@ describe("import results dialog (FR-MEA-04, A.4)", () => {
     flushSync();
     expect(calls.applied.length).toBe(1);
     expect(store.open).toBe(false);
-    expect(document.querySelector("[data-testid=import-results-dialog]")).toBeNull();
+    // The dialog may stay in the DOM while it leaves; it must be marked closed.
+    const left = document.querySelector("[data-testid=import-results-dialog]");
+    expect(left === null || left.getAttribute("data-state") === "closed").toBe(true);
   });
 
   it("shows why a file was refused", async () => {

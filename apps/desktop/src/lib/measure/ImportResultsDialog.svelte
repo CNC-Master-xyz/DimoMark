@@ -179,7 +179,7 @@
             <thead class="sticky top-0 bg-surface-muted text-text-muted">
               <tr>
                 <th class="px-2 py-0.5 text-right font-normal">#</th>
-                {#each file.excerpt[0] ?? [] as _, c (c)}
+                {#each [...(file.excerpt[0] ?? []).keys()] as c (c)}
                   <th class="px-2 py-0.5 text-left font-normal">{columnLabel(c)}</th>
                 {/each}
               </tr>
