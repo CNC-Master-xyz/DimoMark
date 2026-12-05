@@ -30,6 +30,7 @@ import { guideStore } from "$lib/stores/guide.svelte";
 import { imageEditor } from "$lib/stores/image-editor.svelte";
 import { numberingStore } from "$lib/stores/numbering.svelte";
 import { projectStore } from "$lib/stores/project.svelte";
+import { reviewStore } from "$lib/stores/review.svelte";
 import { selection } from "$lib/stores/selection.svelte";
 import { settingsStore } from "$lib/stores/settings.svelte";
 import { setupStore } from "$lib/stores/setup.svelte";
@@ -67,9 +68,12 @@ const needDrawing = (): string | null =>
   needProject() ??
   (documentStore.current === null
     ? m.reason_no_sheet()
-    : view.current !== "drawing"
+    : view.current !== "drawing" && view.current !== "review"
       ? m.reason_not_drawing()
       : null);
+
+const needEntry = (): string | null =>
+  needIdle() ?? (reviewStore.active === null ? m.reason_review_nothing() : null);
 
 const needSheet = (): string | null =>
   needProject() ?? (shownSheet() === undefined ? m.reason_no_sheet() : null);
@@ -530,6 +534,117 @@ export const COMMANDS = {
     pressed: () => measureUi.onlyFailed,
     run: () => {
       measureUi.onlyFailed = !measureUi.onlyFailed;
+    },
+  },
+
+  // Review (A.10, FR-REV-04): the active entry of the queue, moving, batches, coverage.
+  review_accept: {
+    label: () => m.cmd_review_accept(),
+    icon: icons.reviewAccept,
+    description: () => m.cmd_review_accept_desc(),
+    shortcut: "review_accept",
+    disabled: needEntry,
+    run: () => reviewStore.accept(),
+  },
+  review_reject: {
+    label: () => m.cmd_review_reject(),
+    icon: icons.reviewReject,
+    description: () => m.cmd_review_reject_desc(),
+    shortcut: "review_reject",
+    disabled: () =>
+      needEntry() ?? (reviewStore.active?.state === "rejected" ? m.reason_review_rejected() : null),
+    run: () => reviewStore.reject(),
+  },
+  review_verify: {
+    label: () => m.cmd_review_verify(),
+    icon: icons.reviewVerify,
+    description: () => m.cmd_review_verify_desc(),
+    shortcut: "review_verify",
+    disabled: () =>
+      needEntry() ?? (reviewStore.verifyBlocked === "proposal" ? m.reason_review_proposal() : null),
+    pressed: () => reviewStore.active?.state === "verified",
+    run: () => reviewStore.verify(),
+  },
+  review_ignore: {
+    label: () => m.cmd_review_ignore(),
+    icon: icons.reviewIgnore,
+    description: () => m.cmd_review_ignore_desc(),
+    shortcut: "review_ignore",
+    disabled: () =>
+      needEntry() ??
+      (reviewStore.ignoreBlocked === "characteristic"
+        ? m.reason_review_characteristic()
+        : reviewStore.ignoreBlocked === "nothing"
+          ? m.reason_review_no_region()
+          : null),
+    run: () => reviewStore.ignore(),
+  },
+  review_edit: {
+    label: () => m.cmd_review_edit(),
+    icon: icons.reviewEdit,
+    description: () => m.cmd_review_edit_desc(),
+    shortcut: "review_edit",
+    disabled: needEntry,
+    run: () => reviewStore.startEdit(),
+  },
+  review_previous: {
+    label: () => m.cmd_review_previous(),
+    icon: icons.reviewPrevious,
+    description: () => m.cmd_review_previous_desc(),
+    shortcut: "review_previous",
+    disabled: () => needEntry() ?? (reviewStore.activeIndex <= 0 ? m.reason_review_first() : null),
+    run: () => {
+      reviewStore.previous();
+    },
+  },
+  review_next: {
+    label: () => m.cmd_review_next(),
+    icon: icons.reviewNext,
+    description: () => m.cmd_review_next_desc(),
+    shortcut: "review_next",
+    disabled: () =>
+      needEntry() ??
+      (reviewStore.activeIndex >= reviewStore.entries.length - 1 ? m.reason_review_last() : null),
+    run: () => {
+      reviewStore.next();
+    },
+  },
+  review_accept_above: {
+    label: () => m.cmd_review_accept_above({ count: String(reviewStore.aboveThreshold) }),
+    icon: icons.reviewAcceptAbove,
+    description: () => m.cmd_review_accept_above_desc(),
+    disabled: () =>
+      needIdle() ?? (reviewStore.aboveThreshold === 0 ? m.reason_review_none_above() : null),
+    run: () => reviewStore.acceptAbove(),
+  },
+  review_reject_sheet: {
+    label: () => m.cmd_review_reject_sheet(),
+    icon: icons.reviewReject,
+    description: () => m.cmd_review_reject_sheet_desc(),
+    disabled: () =>
+      needIdle() ??
+      (reviewStore.openOn(reviewStore.rejectTarget) === 0 ? m.reason_review_none_on_sheet() : null),
+    run: () => {
+      const sheet = reviewStore.rejectTarget;
+      return sheet === undefined ? false : reviewStore.rejectSheet(sheet);
+    },
+  },
+  review_discard_rejected: {
+    label: () => m.cmd_review_discard_rejected(),
+    icon: icons.reviewDiscardRejected,
+    description: () => m.cmd_review_discard_rejected_desc(),
+    disabled: () =>
+      needIdle() ?? (reviewStore.rejectedCount === 0 ? m.reason_review_none_rejected() : null),
+    run: () => reviewStore.discardRejected(),
+  },
+  review_coverage: {
+    label: () => m.cmd_review_coverage(),
+    icon: icons.reviewCoverage,
+    description: () => m.cmd_review_coverage_desc(),
+    disabled: needProject,
+    pressed: () => reviewStore.coverageOn,
+    run: () => {
+      reviewStore.setCoverage(!reviewStore.coverageOn);
     },
   },
 

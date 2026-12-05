@@ -28,6 +28,8 @@
  *   waiting for a field (`\n` is Enter). In a text field each character is inserted as a real
  *   key would; on the drawing the key goes to its key handling (T2.7a, typing right after a
  *   placing click).
+ * - `focus`: gives the focus to the first element that matches this CSS selector, for example
+ *   `[data-testid=review-list]` before the keys of the review queue (A.10).
  * - `button`: clicks the button whose text is this label (or, for icon buttons, whose
  *   `aria-label` is, or whose `aria-labelledby` element has this text, like the start screen
  *   cards, or else whose `title` is, such as the path of a recent project). Only enabled
@@ -83,6 +85,7 @@ import { EXPORT_FORMATS, REPORT_FORMATS, exportStore } from "$lib/stores/export.
 import { guideStore } from "$lib/stores/guide.svelte";
 import { numberingStore } from "$lib/stores/numbering.svelte";
 import { projectStore } from "$lib/stores/project.svelte";
+import { reviewStore } from "$lib/stores/review.svelte";
 import { selection } from "$lib/stores/selection.svelte";
 import { settingsStore } from "$lib/stores/settings.svelte";
 import { FILE_PANES, isView, view } from "$lib/stores/view.svelte";
@@ -109,6 +112,7 @@ export type UiStep =
   | ({ drag: [Pair, Pair] } & Mods & Pause)
   | { type: string }
   | { keys: string }
+  | { focus: string }
   | { button: string }
   | ({ row: number } & Mods)
   | { cell: [number, number] }
@@ -434,6 +438,24 @@ function gather(): SmokeReport {
       lower: c.lower_limit ?? null,
       rule: c.derivation?.rule.rule ?? null,
     })),
+    review: {
+      counts: reviewStore.queue?.counts ?? null,
+      entries: reviewStore.entries.length,
+      first: reviewStore.entries
+        .slice(0, 8)
+        .map(
+          (e) =>
+            `${e.item.type}:${e.state}:${e.confidence === null ? "-" : String(e.confidence.overall)}`,
+        ),
+      active: reviewStore.activeKey,
+      pending: (project?.proposals ?? []).filter((p) => !p.rejected).length,
+      rejected: (project?.proposals ?? []).filter((p) => p.rejected).length,
+      ignored: projectStore.sheets.reduce((n, s) => n + s.ignored_regions.length, 0),
+      coverage:
+        reviewStore.coverage === null
+          ? null
+          : { runs: reviewStore.coverage.runs, uncovered: reviewStore.coverage.uncovered.length },
+    },
     ribbon: {
       groups: rowGroups.map((g) => ({ name: g.dataset.group ?? "?", width: g.offsetWidth })),
       more: document.querySelector("[data-ribbon-more]") !== null,
@@ -480,6 +502,13 @@ async function run(step: UiStep): Promise<void> {
     await sleep(STEP_PAUSE_MS);
   } else if ("keys" in step) {
     await typeKeys(step.keys);
+    await sleep(STEP_PAUSE_MS);
+  } else if ("focus" in step) {
+    const element = await waitFor(
+      () => document.querySelector<HTMLElement>(step.focus),
+      `element "${step.focus}" to focus`,
+    );
+    element.focus();
     await sleep(STEP_PAUSE_MS);
   } else if ("button" in step) {
     // Icon only buttons of the title bar are found by their accessible name (T3.15), the cards

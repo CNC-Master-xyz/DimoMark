@@ -4,7 +4,9 @@ import type {
   ChangeSource,
   CharacteristicField,
   CharacteristicKind,
+  CharacteristicStatus,
   Classification,
+  ConfidenceField,
   DerivationHint,
   DerivationRule,
   InterpreterNote,
@@ -233,6 +235,20 @@ export function shortcutLabel(action: ShortcutAction): string {
       return m.grid_toggle();
     case "grid_paste":
       return m.grid_paste();
+    case "review_accept":
+      return m.shortcut_review_accept();
+    case "review_edit":
+      return m.shortcut_review_edit();
+    case "review_reject":
+      return m.shortcut_review_reject();
+    case "review_verify":
+      return m.shortcut_review_verify();
+    case "review_ignore":
+      return m.shortcut_review_ignore();
+    case "review_next":
+      return m.shortcut_review_next();
+    case "review_previous":
+      return m.shortcut_review_previous();
   }
 }
 
@@ -385,6 +401,48 @@ export function fieldLabel(field: CharacteristicField): string {
       return m.field_confidence();
     case "revision_state":
       return m.field_revision_state();
+  }
+}
+
+/** Translated name of a field Rust gives a confidence for (A.10, FR-REV-03). */
+export function confidenceFieldLabel(field: ConfidenceField): string {
+  switch (field) {
+    case "kind":
+      return m.col_kind();
+    case "requirement_text":
+      return m.col_requirement_text();
+    case "nominal":
+      return m.col_nominal();
+    case "unit":
+      return m.col_unit();
+    case "tolerance":
+      return m.pane_section_tolerance();
+    case "fit":
+      return m.col_fit();
+    case "quantity":
+      return m.col_quantity();
+    case "geometric":
+      return m.field_geometric();
+    case "role":
+      return m.field_role();
+    case "classification":
+      return m.col_classification();
+    case "region":
+      return m.review_field_region();
+  }
+}
+
+/** Translated review state of a proposal or characteristic (FR-REV-01). */
+export function reviewStateLabel(state: CharacteristicStatus): string {
+  switch (state) {
+    case "proposed":
+      return m.review_state_proposed();
+    case "accepted":
+      return m.review_state_accepted();
+    case "verified":
+      return m.review_state_verified();
+    case "rejected":
+      return m.review_state_rejected();
   }
 }
 

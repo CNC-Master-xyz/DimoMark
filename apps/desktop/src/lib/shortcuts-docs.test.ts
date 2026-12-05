@@ -24,6 +24,7 @@ const GROUPS = {
   drawing: (s: Shortcut) => s.scope === "drawing",
   table: (s: Shortcut) => s.scope === "table",
   measure: (s: Shortcut) => s.scope === "grid",
+  review: (s: Shortcut) => s.scope === "review",
 } as const;
 
 type Group = keyof typeof GROUPS;

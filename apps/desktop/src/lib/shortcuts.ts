@@ -74,7 +74,14 @@ export type ShortcutAction =
   | "grid_ok"
   | "grid_not_ok"
   | "grid_toggle"
-  | "grid_paste";
+  | "grid_paste"
+  | "review_accept"
+  | "review_edit"
+  | "review_reject"
+  | "review_verify"
+  | "review_ignore"
+  | "review_next"
+  | "review_previous";
 
 /**
  * Where a shortcut acts (MF F8). An area of the window registers its scope while it is shown or
@@ -83,16 +90,17 @@ export type ShortcutAction =
  *
  * - `app`: in every area (project, tabs, undo, the cheat sheet).
  * - `drawing`: while the drawing is shown.
- * - `table`, `grid`: while the characteristic table (T1.7) or the measurement grid (T3.5) has
- *   the focus. These areas handle their keys themselves; the window then runs only `app` keys.
- * - `imageEditor`, `review`: reserved for the image editor (R.20) and the review view.
+ * - `table`, `grid`, `review`: while the characteristic table (T1.7), the measurement grid
+ *   (T3.5) or the review queue and card (A.10) have the focus. These areas handle their keys
+ *   themselves; the window then runs only `app` keys.
+ * - `imageEditor`: reserved for the image editor (R.20).
  *
  * No shortcut acts while a dialog is open (`AppDialog` counts them).
  */
 export type ShortcutScope = "app" | "drawing" | "table" | "grid" | "imageEditor" | "review";
 
 /** Scopes whose area handles its own keys while it has the focus. */
-export const FOCUS_SCOPES: readonly ShortcutScope[] = ["table", "grid"];
+export const FOCUS_SCOPES: readonly ShortcutScope[] = ["table", "grid", "review"];
 
 /**
  * One key combination. `key` is compared with `KeyboardEvent.key` (letters case insensitive).
@@ -278,6 +286,14 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { action: "grid_not_ok", keys: [{ key: "n" }, { key: "x" }], scope: "grid" },
   { action: "grid_toggle", keys: [{ key: " " }], scope: "grid" },
   { action: "grid_paste", keys: [{ key: "v", mod: true }], scope: "grid" },
+  // Review queue and card (A.10, FR-REV-04), active while the queue or the card has focus.
+  { action: "review_accept", keys: [{ key: "Enter" }, { key: "a" }], scope: "review" },
+  { action: "review_edit", keys: [{ key: "e" }], scope: "review" },
+  { action: "review_reject", keys: [{ key: "r" }, { key: "Delete" }], scope: "review" },
+  { action: "review_verify", keys: [{ key: "v" }], scope: "review" },
+  { action: "review_ignore", keys: [{ key: "i" }], scope: "review" },
+  { action: "review_next", keys: [{ key: "j" }, { key: "ArrowDown" }], scope: "review" },
+  { action: "review_previous", keys: [{ key: "k" }, { key: "ArrowUp" }], scope: "review" },
 ];
 
 /** The parts of a keyboard event the matcher needs. */

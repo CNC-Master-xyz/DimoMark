@@ -141,11 +141,17 @@
     <tbody>
       {#each SHORTCUTS as shortcut, i (shortcut.action)}
         {@const group =
-          shortcut.scope === "table" || shortcut.scope === "grid" ? shortcut.scope : null}
+          shortcut.scope === "table" || shortcut.scope === "grid" || shortcut.scope === "review"
+            ? shortcut.scope
+            : null}
         {#if group !== null && SHORTCUTS[i - 1]?.scope !== group}
           <tr>
             <th colspan="2" scope="colgroup" class="pt-3 pb-1 text-left font-semibold">
-              {group === "grid" ? m.grid_shortcuts_title() : m.table_shortcuts_title()}
+              {group === "grid"
+                ? m.grid_shortcuts_title()
+                : group === "review"
+                  ? m.review_shortcuts_title()
+                  : m.table_shortcuts_title()}
             </th>
           </tr>
         {/if}

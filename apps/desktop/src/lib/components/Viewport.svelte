@@ -24,6 +24,11 @@
   import { balloonGestures, type PointerInput } from "$lib/viewport/gestures.svelte";
   import { revealPlan, viewAfterSwitch } from "$lib/viewport/reveal";
   import { centerOn, visibleSheetRect, type Point } from "$lib/viewport/view-math";
+  import { extraTiles } from "$lib/viewport/extra-tiles.svelte";
+  import ReviewLayer from "$lib/review/ReviewLayer.svelte";
+  import { insideWithMargin, regionBounds, revealScale } from "$lib/review/geometry";
+  import { runReviewKey } from "$lib/review/keys";
+  import { reviewStore } from "$lib/stores/review.svelte";
 
   /** The canvas element (`main`): keys typed in it belong to the drawing. */
   let canvas = $state<HTMLElement | null>(null);
@@ -95,6 +100,36 @@
         viewport.set(
           centerOn(plan.center, viewport.view.scale, viewport.size, viewport.view.rotation),
         );
+      }
+    });
+  });
+
+  // The review queue shows the source of the active entry (A.10, FR-REV-03): its sheet, and
+  // the region centered at a zoom where it reads well, unless it is in view already.
+  let shownReveal = 0;
+  $effect(() => {
+    const reveal = reviewStore.reveal;
+    if (reveal === null || reveal.seq === shownReveal) {
+      return;
+    }
+    shownReveal = reveal.seq;
+    untrack(() => {
+      const index = projectStore.sheets.findIndex((s) => s.id === reveal.sheet);
+      if (index < 0 || viewport.size.width <= 0) {
+        return;
+      }
+      const bounds = regionBounds(reveal.region);
+      const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+      const scale = revealScale(bounds, viewport.view.scale, viewport.size);
+      if (index !== documentStore.sheet) {
+        pendingReveal = { sheet: index, center, scale };
+        documentStore.setSheet(index);
+        return;
+      }
+      const visible = visibleSheetRect(viewport.view, viewport.size);
+      const margin = 24 / viewport.view.scale;
+      if (scale !== viewport.view.scale || !insideWithMargin(bounds, visible, margin)) {
+        viewport.set(centerOn(center, scale, viewport.size, viewport.view.rotation));
       }
     });
   });
@@ -209,6 +244,7 @@
   tag="main"
   {onFirstShow}
   bind:element={canvas}
+  extra={{ doc: extraTiles.doc, ranges: extraTiles.ranges }}
 >
   {#snippet empty()}
     <!-- Without a project the start screen covers the drawing (T3.17); this shows only while a
@@ -227,6 +263,7 @@
     {/if}
     <BalloonLayer view={shown} />
     <SheetOverlay view={shown} />
+    <ReviewLayer view={shown} />
     <!-- The drawing surface on top of all layers: drag to pan, wheel to zoom, keys from the
          shortcut map (or kept for the value editor right after a placing click). Focusable so
          keyboard users reach it (NFR-UX-01); "application" is the ARIA role for such a surface,
@@ -257,6 +294,9 @@
       onkeydown={(e) => {
         // Keys typed right after a placing click belong to the value editor (FR-BAL-02).
         if (balloonTools.typeAhead(e)) {
+          e.preventDefault();
+        } else if (view.current === "review" && !boxSelect.open && runReviewKey(e)) {
+          // On the Review tab the keys of the queue also act from the drawing (FR-REV-04).
           e.preventDefault();
         }
       }}

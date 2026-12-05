@@ -118,6 +118,24 @@ Gilt, solange die Messwerttabelle im Reiter Messen den Fokus hat. Ein getipptes 
 | Messwerte: Werteblock einfügen | `⌘V` | `Ctrl+V` |
 <!-- /shortcuts -->
 
+## Überprüfungsliste
+
+Aktiv, solange die Überprüfungsliste oder die Überprüfungskarte im Reiter Überprüfen den Fokus
+hat, und auf der Zeichnung im Reiter Überprüfen. In einem Feld der Karte tippen die Tasten;
+`Esc` geht zurück zur Liste. Siehe [Vorschläge und Abdeckung überprüfen](review.md).
+
+<!-- shortcuts:review -->
+| Aktion | macOS | Windows und Linux |
+|---|---|---|
+| Überprüfen: übernehmen und weiter | `↵` oder `A` | `↵` oder `A` |
+| Überprüfen: Felder bearbeiten | `E` | `E` |
+| Überprüfen: ablehnen und weiter | `R` oder `Del` | `R` oder `Del` |
+| Überprüfen: als verifiziert markieren | `V` | `V` |
+| Überprüfen: Text ignorieren | `I` | `I` |
+| Überprüfen: nächster Eintrag | `J` oder `↓` | `J` oder `↓` |
+| Überprüfen: vorheriger Eintrag | `K` oder `↑` | `K` oder `↑` |
+<!-- /shortcuts -->
+
 ## Karte der Rahmenauswahl und getippte Werte
 
 Diese Tasten wirken, solange die Vorschlagskarte einer Rahmenauswahl oder das Wertfeld eines

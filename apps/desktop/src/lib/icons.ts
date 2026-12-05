@@ -9,7 +9,16 @@ import type { Component } from "svelte";
 
 import ArrowLeft from "@lucide/svelte/icons/arrow-left";
 import BadgeInfo from "@lucide/svelte/icons/badge-info";
+import Ban from "@lucide/svelte/icons/ban";
+import BadgeCheck from "@lucide/svelte/icons/badge-check";
 import Check from "@lucide/svelte/icons/check";
+import CheckCheck from "@lucide/svelte/icons/check-check";
+import ChevronUp from "@lucide/svelte/icons/chevron-up";
+import CircleCheck from "@lucide/svelte/icons/circle-check";
+import EyeOff from "@lucide/svelte/icons/eye-off";
+import ListX from "@lucide/svelte/icons/list-x";
+import SquarePen from "@lucide/svelte/icons/square-pen";
+import TextSearch from "@lucide/svelte/icons/text-search";
 import ChevronDown from "@lucide/svelte/icons/chevron-down";
 import ChevronLeft from "@lucide/svelte/icons/chevron-left";
 import CircleDot from "@lucide/svelte/icons/circle-dot";
@@ -114,6 +123,16 @@ export const icons = {
   redo: Redo2,
   report: FileText,
   review: ScanSearch,
+  reviewAccept: CircleCheck,
+  reviewAcceptAbove: CheckCheck,
+  reviewCoverage: TextSearch,
+  reviewDiscardRejected: ListX,
+  reviewEdit: SquarePen,
+  reviewIgnore: EyeOff,
+  reviewNext: ChevronDown,
+  reviewPrevious: ChevronUp,
+  reviewReject: Ban,
+  reviewVerify: BadgeCheck,
   renumber: ListOrdered,
   rotateLeft: RotateCcw,
   rotateRight: RotateCw,

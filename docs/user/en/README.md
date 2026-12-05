@@ -24,6 +24,7 @@ tolerance is marked "No tolerance defined"; choose one in the **General toleranc
 | [Characteristic table](characteristics.md) | Values, selecting, editing, changing the order |
 | [Sheets: rotation, unit and scale](sheets.md) | Properties of every sheet |
 | [Numbering strategies, zones and views](numbering.md) | Number by zone, view or type, preview, sub-numbers, locked numbering |
+| [Review proposals and coverage](review.md) | Review queue, review card, keys, several at once, text without a characteristic |
 | [Project and report details](project-details.md) | Part, customer, revision, drawing hash, report header and approval fields |
 | [Entering results](measuring.md) | Parts, the measurement grid, keyboard entry, pasting, pass/fail marks, result types |
 | [Projects](projects.md) | New, open, save, autosave, recovery |

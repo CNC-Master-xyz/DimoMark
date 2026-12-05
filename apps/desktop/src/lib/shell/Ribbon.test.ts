@@ -149,10 +149,11 @@ describe("tab bar and ribbon (ADR 0007, T3.15)", () => {
     expect(button("select_tool").getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("shows the Review placeholder in the ribbon", () => {
+  it("shows the Review ribbon with the decisions on the active entry (A.10)", () => {
     tab("review").click();
     flushSync();
-    expect(target.querySelector("[role=tabpanel]")?.textContent).toContain(m.view_planned());
+    expect(button("review_accept").getAttribute("aria-disabled")).toBe("true");
+    expect(button("review_coverage")).toBeTruthy();
   });
 });
 

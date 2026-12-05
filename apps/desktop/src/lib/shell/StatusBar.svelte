@@ -9,6 +9,7 @@
   import { documentStore } from "$lib/stores/document.svelte";
   import { measurementStore } from "$lib/stores/measurement.svelte";
   import { projectStore } from "$lib/stores/project.svelte";
+  import { reviewStore } from "$lib/stores/review.svelte";
   import { selection } from "$lib/stores/selection.svelte";
   import { toleranceStore } from "$lib/stores/tolerance.svelte";
   import { view } from "$lib/stores/view.svelte";
@@ -25,6 +26,13 @@
 
   const open = $derived(projectStore.isOpen);
   const sheetIndexes = $derived(Array.from({ length: documentStore.sheetCount }, (_, i) => i));
+  /** Uncovered text per sheet tab while the coverage is shown, `null` otherwise (A.10). */
+  const uncovered = $derived(
+    sheetIndexes.map((i) => {
+      const id = projectStore.sheets[i]?.id;
+      return id === undefined ? null : reviewStore.uncoveredOn(id);
+    }),
+  );
   const sheet = $derived(shownSheet());
   const measuring = $derived(view.current === "measure");
   const counts = $derived(measurementStore.state?.counts ?? null);
@@ -60,6 +68,7 @@
     <div class="-mt-px flex self-stretch" role="group" aria-label={m.status_sheets_label()}>
       {#each sheetIndexes as index (index)}
         {@const on = documentStore.sheet === index}
+        {@const count = uncovered[index] ?? null}
         <button
           type="button"
           class="min-h-8 rounded-b-md border border-t-0 border-b-[3px] border-border px-3 text-xs {on
@@ -72,6 +81,18 @@
           }}
         >
           {m.status_sheet({ number: String(index + 1) })}
+          {#if count !== null}
+            <!-- Uncovered text of the sheet while the coverage is shown (A.10, FR-REV-05). -->
+            <span
+              class="ml-1 inline-flex min-w-5 items-center justify-center rounded-full px-1 font-mono text-[11px] {count >
+              0
+                ? 'bg-warning text-text'
+                : 'border border-border text-text-muted'}"
+              title={m.status_uncovered({ count: String(count) })}
+              aria-label={m.status_uncovered({ count: String(count) })}
+              data-uncovered={count}>{count > 0 ? count : "✓"}</span
+            >
+          {/if}
         </button>
       {/each}
     </div>
