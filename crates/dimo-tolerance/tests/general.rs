@@ -824,3 +824,64 @@ fn expect_messages(cases: Vec<(String, &str)>) {
         );
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Stored derivation of a general geometric tolerance (FR-TOL-08)
+
+/// What a characteristic stores for a general geometric tolerance is enough to explain it
+/// later, without the tables: the derivation survives JSON and gives the same text.
+#[test]
+fn a_stored_geometric_derivation_explains_itself() {
+    use dimo_core::derivation::{GeometricLength, ToleranceDerivation};
+    use dimo_core::geometric::GeometricSymbol;
+
+    let tables = common::all_tables();
+    let length = Some(d("80"));
+    let found = general_geometric(
+        &tables,
+        ISO_2768_2,
+        "K",
+        GeometricCharacteristic::Perpendicularity,
+        length,
+    )
+    .unwrap();
+    let derivation = found.derivation(length);
+    assert_eq!(derivation.draft, found.draft);
+    let geometric = derivation.geometric.unwrap();
+    assert_eq!(geometric.symbol, GeometricSymbol::Perpendicularity);
+    assert_eq!(geometric.length_of, GeometricLength::ShorterSide);
+    assert_eq!(geometric.length, length);
+    assert_eq!(geometric.zone, found.value);
+    let DerivationRule::General { lookup } = &derivation.rule else {
+        panic!("{:?}", derivation.rule);
+    };
+    assert_eq!(
+        (
+            lookup.table.id.as_str(),
+            lookup.part.as_str(),
+            lookup.class.as_str()
+        ),
+        (ISO_2768_2, "perpendicularity", "K")
+    );
+
+    let json = serde_json::to_string(&derivation).unwrap();
+    let stored: ToleranceDerivation = serde_json::from_str(&json).unwrap();
+    assert_eq!(stored, derivation);
+    for language in [Language::En, Language::De] {
+        let text = explain(&stored, &ExplainValues::default(), language);
+        assert_eq!(text, explain_geometric(&found, length, language));
+        assert!(text.contains("0.4 mm") || text.contains("0,4 mm"), "{text}");
+    }
+
+    // Every characteristic of the tables has a frame symbol and maps back.
+    for characteristic in GeometricCharacteristic::ALL {
+        assert_eq!(
+            GeometricCharacteristic::of_symbol(characteristic.symbol()),
+            Some(characteristic)
+        );
+    }
+    assert_eq!(
+        GeometricCharacteristic::of_symbol(GeometricSymbol::Position),
+        None
+    );
+}

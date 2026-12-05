@@ -202,7 +202,7 @@ fn crash_restores_proposals_title_block_imports_and_profile() {
     session.undo(&mut env).unwrap();
     session.redo(&mut env).unwrap();
     let expected = session.project().clone();
-    assert!(!expected.proposals.is_empty());
+    assert_ne!(expected.proposals.len(), 0);
     assert!(
         expected
             .results

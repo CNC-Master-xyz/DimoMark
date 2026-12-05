@@ -225,7 +225,7 @@ fn tolerance_values(
         basic,
         sheet_unit(project, c),
         interpreter,
-        &Measures::with_shorter_leg(leg),
+        &Measures::with_shorter_leg(leg).with_thickness(project.settings.tolerance.thickness),
     );
     if reading.parse_error.is_some() {
         return None;
@@ -482,6 +482,44 @@ mod tests {
         // Without a leg the angle still gets no limits.
         assert_eq!(limits(&project, ids[1]), (None, None));
         assert_eq!(project.characteristic(ids[1]).unwrap().shorter_leg, None);
+    }
+
+    // FR-TOL-05: re-interpretation reads the workpiece thickness of the project, which
+    // selects the part of a table by thickness (thermal cutting).
+    #[test]
+    fn reinterpret_uses_the_workpiece_thickness() {
+        use dimo_core::Length;
+        let (mut project, ids, mut env) = project(&["500"]);
+        let settings = ToleranceSettings {
+            general: Some(TableClass {
+                table: TableRef {
+                    id: "iso-9013".into(),
+                    version: 1,
+                },
+                class: "1".into(),
+            }),
+            ..ToleranceSettings::default()
+        };
+        let tables = TableSet::shipped().unwrap();
+        if tables.get("iso-9013").is_none() {
+            // A draft table is not part of a release build (D-43).
+            return;
+        }
+        let cutting = ToleranceEngine::new(ToleranceContext::new(&settings, tables).unwrap());
+
+        // Unknown thickness: no limits.
+        let result = reinterpret(&project, &ids, &cutting);
+        execute(&mut project, &result.command.unwrap(), &mut env).unwrap();
+        assert_eq!(limits(&project, ids[0]), (None, None));
+
+        project.settings.tolerance.thickness = Some(Length {
+            value: "12".parse().unwrap(),
+            unit: Unit::Mm,
+        });
+        let result = general_tolerance_update(&project, &cutting);
+        assert_eq!(result.reinterpreted, ids);
+        execute(&mut project, &result.command.unwrap(), &mut env).unwrap();
+        assert_eq!(limits(&project, ids[0]), (d("501"), d("499")));
     }
 
     // T2.9a: setting the leg reads the text again with it, in one command with the leg.

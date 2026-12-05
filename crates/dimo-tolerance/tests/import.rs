@@ -142,7 +142,7 @@ fn the_import_plan_of_a_file() {
         hash('e'),
     )
     .unwrap();
-    assert_eq!(settings, direct);
+    assert_eq!(*settings, direct);
 
     let refusals: [(&str, Vec<u8>, Check); 4] = [
         ("not text", vec![0xFF, 0xFE, 0x00], |e| {

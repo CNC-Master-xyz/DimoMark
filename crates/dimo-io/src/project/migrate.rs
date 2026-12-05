@@ -74,9 +74,11 @@ fn field<'a>(
 /// - Characteristics get `role` (`normal`), `geometric`, `parent`, `flag_note`, `confidence`
 ///   (all `null`) and `revision_state` (`unchanged`).
 /// - Sheets get `title_block` (`null`) and `ignored_regions` (empty).
-/// - Tolerance settings get `general_geometric` (`null`).
+/// - Tolerance settings get `general_geometric` and `thickness` (both `null`).
 /// - Proposals inside `accept_proposals` commands get `role` (`normal`), `classification`
 ///   (`none`), `geometric`, `parent`, `flag_note` and `confidence` (all `null`).
+/// - Tolerance derivations get `geometric` (`null`): on characteristics, on proposals and in
+///   the `derivation` field values of `add_characteristic` and `update_fields` commands.
 /// - The project gets `proposals` (empty) and `profile` (`null`).
 ///
 /// Nothing is derived from old data: a version 4 project holds no information for the new
@@ -88,8 +90,28 @@ mod v4 {
 
     type Result = std::result::Result<(), String>;
 
+    /// `value` is a tolerance derivation or `null`.
+    fn derivation(value: &mut Value) -> Result {
+        if !value.is_null() {
+            object(value, "derivation")?.insert("geometric".into(), Value::Null);
+        }
+        Ok(())
+    }
+
+    /// `value` is a list of characteristic field values.
+    fn field_values(value: &mut Value) -> Result {
+        for v in array(value, "values")? {
+            let v = object(v, "field value")?;
+            if v.get("field").and_then(Value::as_str) == Some("derivation") {
+                derivation(field(v, "value")?)?;
+            }
+        }
+        Ok(())
+    }
+
     fn characteristic(value: &mut Value) -> Result {
         let c = object(value, "characteristic")?;
+        derivation(field(c, "derivation")?)?;
         c.insert("role".into(), json!("normal"));
         for key in ["geometric", "parent", "flag_note", "confidence"] {
             c.insert(key.into(), Value::Null);
@@ -107,7 +129,9 @@ mod v4 {
 
     /// `value` is a tolerance settings object.
     fn tolerance(value: &mut Value) -> Result {
-        object(value, "tolerance settings")?.insert("general_geometric".into(), Value::Null);
+        let t = object(value, "tolerance settings")?;
+        t.insert("general_geometric".into(), Value::Null);
+        t.insert("thickness".into(), Value::Null);
         Ok(())
     }
 
@@ -118,6 +142,7 @@ mod v4 {
 
     fn proposal(value: &mut Value) -> Result {
         let p = object(value, "proposal")?;
+        derivation(field(p, "derivation")?)?;
         p.insert("role".into(), json!("normal"));
         p.insert("classification".into(), json!("none"));
         for key in ["geometric", "parent", "flag_note", "confidence"] {
@@ -153,6 +178,7 @@ mod v4 {
                 }
             }
             Some("set_tolerance_settings") => tolerance(field(c, "settings")?)?,
+            Some("add_characteristic" | "update_fields") => field_values(field(c, "values")?)?,
             Some("batch") => {
                 for inner in array(field(c, "commands")?, "commands")? {
                     command(inner)?;
@@ -941,12 +967,19 @@ mod tests {
     /// keys, in the project and in every audit change and command that embeds them, also
     /// nested in batches and in undo and redo entries.
     #[test]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one state of every kind and its migrated form"
+    )]
     fn version_4_states_get_the_schema_5_fields() {
+        let v4_derivation = json!({
+            "rule": { "rule": "manual" }, "draft": false, "hints": [], "conversion": null
+        });
         let mut v4_char = v1_characteristic(1, true);
         {
             let c = v4_char.as_object_mut().unwrap();
             c.insert("number".into(), json!("1"));
-            c.insert("derivation".into(), Value::Null);
+            c.insert("derivation".into(), v4_derivation.clone());
             c.insert("shorter_leg".into(), Value::Null);
             c.insert("result_type".into(), json!("auto"));
         }
@@ -965,7 +998,7 @@ mod tests {
         let v4_proposal = json!({
             "kind": "diameter", "requirement_text": "Ø8", "nominal": "8", "unit": "mm",
             "upper_dev": null, "lower_dev": null, "upper_limit": null, "lower_limit": null,
-            "fit": null, "derivation": null, "quantity": 1, "inspect": true,
+            "fit": null, "derivation": v4_derivation.clone(), "quantity": 1, "inspect": true,
             "source": { "sheet": "00000000-0000-0000-0000-000000000002",
                 "region": { "center": { "x": 1.0, "y": 1.0 },
                     "size": { "width": 2.0, "height": 2.0 }, "angle": 0.0 },
@@ -979,8 +1012,17 @@ mod tests {
             { "type": "accept_proposals", "proposals": [v4_proposal.clone()],
               "insert_after": null },
             { "type": "batch", "commands": [
-                { "type": "set_tolerance_settings", "settings": tolerance.clone() }
+                { "type": "set_tolerance_settings", "settings": tolerance.clone() },
+                { "type": "update_fields", "ids": [], "values": [
+                    { "field": "comment", "value": "x" },
+                    { "field": "derivation", "value": v4_derivation.clone() },
+                    { "field": "derivation", "value": null }
+                ]}
             ]},
+            { "type": "add_characteristic", "sheet": "00000000-0000-0000-0000-000000000002",
+              "position": { "x": 1.0, "y": 1.0 }, "anchor": { "x": 2.0, "y": 2.0 },
+              "region": null, "values": [{ "field": "derivation", "value": v4_derivation }],
+              "insert_after": null },
             { "type": "unlock_numbering" }
         ]});
         let changes = json!([
@@ -1010,14 +1052,15 @@ mod tests {
             assert_eq!(proposal["role"], "normal");
             assert_eq!(proposal["classification"], "none");
             assert!(proposal["confidence"].is_null() && proposal["parent"].is_null());
-            let nested = &entry["action"]["command"]["commands"][1]["commands"][0];
-            assert!(nested["settings"]["general_geometric"].is_null());
-            assert!(
-                nested["settings"]
-                    .as_object()
-                    .unwrap()
-                    .contains_key("general_geometric")
-            );
+            let has = |value: &Value, key: &str| value.as_object().unwrap().contains_key(key);
+            assert!(has(&proposal["derivation"], "geometric"));
+            let nested = &entry["action"]["command"]["commands"][1]["commands"];
+            assert!(has(&nested[0]["settings"], "general_geometric"));
+            assert!(has(&nested[0]["settings"], "thickness"));
+            assert!(has(&nested[1]["values"][1]["value"], "geometric"));
+            assert!(nested[1]["values"][2]["value"].is_null());
+            let added = &entry["action"]["command"]["commands"][2];
+            assert!(has(&added["values"][0]["value"], "geometric"));
             for state in [
                 &entry["changes"][0]["characteristic"],
                 &entry["changes"][1]["before"],
@@ -1026,6 +1069,8 @@ mod tests {
             ] {
                 assert_eq!(state["role"], "normal");
                 assert_eq!(state["revision_state"], "unchanged");
+                assert!(state["derivation"]["geometric"].is_null());
+                assert!(has(&state["derivation"], "geometric"));
                 for key in ["geometric", "parent", "flag_note", "confidence"] {
                     assert!(state.as_object().unwrap().contains_key(key), "{key}");
                 }
@@ -1049,6 +1094,18 @@ mod tests {
             json!([])
         );
         assert!(project["settings"]["tolerance"]["general_geometric"].is_null());
+        assert!(
+            project["settings"]["tolerance"]
+                .as_object()
+                .unwrap()
+                .contains_key("thickness")
+        );
+        assert!(
+            project["characteristics"][0]["derivation"]
+                .as_object()
+                .unwrap()
+                .contains_key("geometric")
+        );
 
         for broken in [
             json!({ "action": { "type": "command", "command": { "commands": [] } },

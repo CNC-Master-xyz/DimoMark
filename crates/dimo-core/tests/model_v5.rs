@@ -7,6 +7,11 @@
 //! project before and redo the project after.
 
 #![allow(clippy::unwrap_used)] // Helpers of a test crate; rust.md allows unwrap in tests.
+#![allow(
+    clippy::too_many_lines,
+    clippy::needless_pass_by_value,
+    reason = "each test walks one entity through its commands; helpers take commands by value"
+)]
 
 mod common;
 
@@ -268,7 +273,7 @@ fn proposals_are_stored_without_touching_characteristics() {
             &mut env,
         )
         .unwrap();
-    assert!(patch.changes.is_empty());
+    assert_eq!(patch.changes.len(), 0);
 }
 
 #[test]
@@ -347,7 +352,7 @@ fn invalid_proposals_are_refused_as_a_whole() {
         refused(&mut doc, &mut env, add(vec![to_no_char], vec![])),
         CommandError::UnknownCharacteristic(unknown_char)
     );
-    assert!(doc.project().proposals.is_empty());
+    assert_eq!(doc.project().proposals.len(), 0);
 
     for command in [
         Command::UpdateProposal {
@@ -424,7 +429,7 @@ fn a_pending_proposal_is_edited_in_place() {
         placement: None,
     };
     step!(&mut doc, &mut env, digits.clone());
-    assert!(doc.execute(digits, &mut env).unwrap().changes.is_empty());
+    assert_eq!(doc.execute(digits, &mut env).unwrap().changes.len(), 0);
 
     // Links of a proposal are set with the batch or by accepting, not by a characteristic
     // field value that names nothing.
@@ -501,11 +506,12 @@ fn proposals_are_rejected_put_back_and_discarded() {
     assert_eq!(patch.changes.len(), 2);
     let rejected: Vec<bool> = doc.project().proposals.iter().map(|p| p.rejected).collect();
     assert_eq!(rejected, [false, true, false, true]);
-    assert!(
+    assert_eq!(
         doc.execute(reject(vec![ids[1]], true), &mut env)
             .unwrap()
             .changes
-            .is_empty()
+            .len(),
+        0
     );
     step!(&mut doc, &mut env, reject(vec![ids[1]], false));
     assert!(!doc.project().proposal(ids[1]).unwrap().rejected);
@@ -531,7 +537,7 @@ fn proposals_are_rejected_put_back_and_discarded() {
             .count(),
         2
     );
-    assert!(doc.project().characteristics.is_empty());
+    assert_eq!(doc.project().characteristics.len(), 0);
 }
 
 /// ADR 0006, FR-REV-01, FR-REV-04, FR-REV-06: accepting pending proposals is one undo step.
@@ -615,7 +621,7 @@ fn accepting_pending_proposals_is_one_undo_step() {
     );
     let project = doc.project();
     common::check_invariants(project);
-    assert!(project.proposals.is_empty());
+    assert_eq!(project.proposals.len(), 0);
     assert_eq!(project.characteristics.len(), 5);
     let [basic, frame] = [3, 4].map(|i| &project.characteristics[i]);
     assert_eq!(basic.role, DimensionRole::Basic);
@@ -1038,7 +1044,7 @@ fn title_block_is_set_and_corrected() {
         sheet: other,
         values: vec![field(K::Scale, "")],
     };
-    assert!(doc.execute(clear, &mut env).unwrap().changes.is_empty());
+    assert_eq!(doc.execute(clear, &mut env).unwrap().changes.len(), 0);
     step!(
         &mut doc,
         &mut env,
@@ -1127,7 +1133,7 @@ fn ignored_regions_and_sheet_kind() {
         sheet,
         regions: vec![ignored(60.0, "")],
     };
-    assert!(doc.execute(again, &mut env).unwrap().changes.is_empty());
+    assert_eq!(doc.execute(again, &mut env).unwrap().changes.len(), 0);
     step!(
         &mut doc,
         &mut env,
@@ -1282,10 +1288,7 @@ fn imported_results_carry_file_and_row() {
     );
     assert_eq!(replaced.comment, "typed", "the comment of the cell is kept");
     let typed = project.result(cell(project.samples[1].id, a)).unwrap();
-    assert_eq!(
-        serde_json::to_value(&typed.value).unwrap()["value"],
-        "7.990"
-    );
+    assert_eq!(serde_json::to_value(typed.value).unwrap()["value"], "7.990");
     let last = project.result(cell(project.samples[2].id, b)).unwrap();
     assert_eq!(
         last.source,
@@ -1436,7 +1439,7 @@ fn revisions_are_added_made_current_and_removed() {
     ));
     assert_eq!(doc.project().current_revision().unwrap().id, b.id);
     let same = Command::SetCurrentRevision { revision: b.id };
-    assert!(doc.execute(same, &mut env).unwrap().changes.is_empty());
+    assert_eq!(doc.execute(same, &mut env).unwrap().changes.len(), 0);
 
     let c = revision(&mut env, "C", 1);
     let patch = step!(
@@ -1810,11 +1813,12 @@ fn a_profile_is_applied_and_kept_as_snapshot() {
     assert!(matches!(patch.changes[..], [Change::ProfileChanged { .. }]));
     assert_eq!(doc.project().profile, None);
     assert_eq!(doc.project().settings, settings);
-    assert!(
+    assert_eq!(
         doc.execute(Command::ClearProfile, &mut env)
             .unwrap()
             .changes
-            .is_empty()
+            .len(),
+        0
     );
 
     let apply = |profile: Profile, general| Command::ApplyProfile {
@@ -1877,4 +1881,91 @@ fn general_geometric_tolerance_is_a_setting() {
         ),
         CommandError::InvalidProjectSetting(_)
     ));
+}
+
+/// The workpiece thickness is one tolerance setting of the project (FR-TOL-05), and a
+/// derivation can say that its limits are a general geometric tolerance (FR-TOL-03).
+#[test]
+fn thickness_and_geometric_derivation() {
+    use dimo_core::{
+        DerivationRule, GeometricDerivation, GeometricLength, Length, SizeRange, TableLookup,
+        ToleranceDerivation, ToleranceField,
+    };
+    let (mut doc, mut env) = fresh();
+    assert_eq!(doc.project().settings.tolerance.thickness, None);
+    let thickness = |text: &str, unit| {
+        Some(Length {
+            value: parse_decimal(text).unwrap(),
+            unit,
+        })
+    };
+    let set = |value| Command::UpdateToleranceSettings {
+        values: vec![ToleranceField::Thickness(value)],
+    };
+    step!(&mut doc, &mut env, set(thickness("12.50", Unit::Mm)));
+    let stored = doc.project().settings.tolerance.thickness.unwrap();
+    assert_eq!(
+        (stored.value.to_string().as_str(), stored.unit),
+        ("12.50", Unit::Mm)
+    );
+    step!(&mut doc, &mut env, set(thickness("0.5", Unit::In)));
+    for invalid in [
+        thickness("0", Unit::Mm),
+        thickness("-2", Unit::Mm),
+        thickness("5", Unit::Deg),
+    ] {
+        assert!(matches!(
+            refused(&mut doc, &mut env, set(invalid)),
+            CommandError::InvalidProjectSetting(_)
+        ));
+    }
+    step!(&mut doc, &mut env, set(None));
+    assert_eq!(doc.project().settings.tolerance.thickness, None);
+
+    step!(
+        &mut doc,
+        &mut env,
+        common::add_at(doc.project(), 50.0, 50.0, vec![])
+    );
+    let id = doc.project().characteristics[0].id;
+    let derivation = ToleranceDerivation {
+        draft: true,
+        geometric: Some(GeometricDerivation {
+            symbol: GeometricSymbol::Perpendicularity,
+            length_of: GeometricLength::ShorterSide,
+            length: parse_decimal("80"),
+            zone: parse_decimal("0.4").unwrap(),
+        }),
+        ..ToleranceDerivation::new(DerivationRule::General {
+            lookup: TableLookup {
+                table: TableRef {
+                    id: "iso-2768-2".into(),
+                    version: 1,
+                },
+                part: "perpendicularity".into(),
+                class: "K".into(),
+                range: SizeRange {
+                    min: None,
+                    max: None,
+                },
+            },
+        })
+    };
+    step!(
+        &mut doc,
+        &mut env,
+        Command::UpdateFields {
+            ids: vec![id],
+            values: vec![
+                FieldValue::Kind(CharacteristicKind::Geometric),
+                FieldValue::UpperLimit(parse_decimal("0.4").into()),
+                FieldValue::LowerLimit(parse_decimal("0").into()),
+                FieldValue::Derivation(Some(derivation.clone())),
+            ],
+        },
+    );
+    assert_eq!(
+        doc.project().characteristic(id).unwrap().derivation,
+        Some(derivation)
+    );
 }

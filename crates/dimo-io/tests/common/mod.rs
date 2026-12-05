@@ -288,6 +288,7 @@ pub fn edit_v2(document: &mut impl Edits, env: &mut FixedEnvironment) {
         Command::SetToleranceSettings {
             settings: ToleranceSettings {
                 general_geometric: None,
+                thickness: None,
                 general: Some(TableClass {
                     table: table_ref("iso-2768-1"),
                     class: "m".into(),
@@ -367,6 +368,7 @@ pub fn edit_v2(document: &mut impl Edits, env: &mut FixedEnvironment) {
                         table_lower_dev: parse_decimal("0"),
                     }],
                     conversion: None,
+                    geometric: None,
                 }),
                 quantity: 2,
                 inspect: true,
@@ -422,6 +424,7 @@ pub fn edit_v2(document: &mut impl Edits, env: &mut FixedEnvironment) {
                     draft: true,
                     hints: Vec::new(),
                     conversion: None,
+                    geometric: None,
                 })),
             ],
         },
@@ -669,10 +672,39 @@ pub fn edit_v5(document: &mut impl Edits, env: &mut FixedEnvironment) {
     basic.nominal = parse_decimal("40");
     basic.role = DimensionRole::Basic;
     let noise = proposal(CharacteristicKind::Other, "SCALE 1:2", 550.0);
+    // A general geometric tolerance: no frame on the drawing, the derivation says what the
+    // table was asked (FR-TOL-03).
+    let mut square = proposal(CharacteristicKind::Geometric, "ISO 2768-K", 630.0);
+    square.unit = Some(Unit::Mm);
+    square.upper_limit = parse_decimal("0.4");
+    square.lower_limit = parse_decimal("0");
+    square.derivation = Some(ToleranceDerivation {
+        draft: true,
+        geometric: Some(dimo_core::GeometricDerivation {
+            symbol: GeometricSymbol::Perpendicularity,
+            length_of: dimo_core::GeometricLength::ShorterSide,
+            length: parse_decimal("80"),
+            zone: parse_decimal("0.4").unwrap(),
+        }),
+        ..ToleranceDerivation::new(DerivationRule::General {
+            lookup: TableLookup {
+                table: table_ref("iso-2768-2"),
+                part: "perpendicularity".into(),
+                class: "K".into(),
+                range: SizeRange {
+                    min: None,
+                    max: Some(RangeBound {
+                        value: parse_decimal("100").unwrap(),
+                        inclusive: true,
+                    }),
+                },
+            },
+        })
+    });
     document
         .execute(
             Command::AddProposals {
-                proposals: vec![hole, position, note, flatness, basic, noise],
+                proposals: vec![hole, position, note, flatness, basic, noise, square],
                 links: vec![
                     ProposalLink {
                         from: 1,
@@ -714,7 +746,7 @@ pub fn edit_v5(document: &mut impl Edits, env: &mut FixedEnvironment) {
         // The note first, so the hole keeps its flag note link; the position frame stays
         // pending and its parent becomes the accepted hole.
         Command::AcceptPending {
-            ids: vec![pending[2], pending[0], pending[3]],
+            ids: vec![pending[2], pending[0], pending[3], pending[6]],
             insert_after: Some(first),
         },
         Command::SetStatus {
@@ -837,6 +869,14 @@ pub fn edit_v5(document: &mut impl Edits, env: &mut FixedEnvironment) {
                     row: 4,
                 },
             ],
+        },
+        Command::UpdateToleranceSettings {
+            values: vec![dimo_core::ToleranceField::Thickness(Some(
+                dimo_core::Length {
+                    value: parse_decimal("12.5").unwrap(),
+                    unit: Unit::Mm,
+                },
+            ))],
         },
         Command::ApplyProfile {
             profile: Box::new(profile("Draft customer")),

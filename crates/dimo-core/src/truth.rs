@@ -432,6 +432,7 @@ mod tests {
         // back as `null`.
         assert_eq!(settings.general_geometric, None);
         value["tolerance_settings"]["general_geometric"] = serde_json::Value::Null;
+        value["tolerance_settings"]["thickness"] = serde_json::Value::Null;
         assert_eq!(serde_json::to_value(&truth).unwrap(), value);
         value["tolerance_settings"]["unit_rounding"]["mm_places"] = json!(11);
         let issues = issues_of(&value);

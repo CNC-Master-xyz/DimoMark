@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::balloon::{Balloon, BalloonStyle};
-use crate::characteristic::Characteristic;
+use crate::characteristic::{Characteristic, Length};
 use crate::decimal::decimal_schema;
 use crate::derivation::TableRef;
 use crate::env::Timestamp;
@@ -251,6 +251,10 @@ pub struct ToleranceSettings {
     /// (FR-TOL-03); `null` if the drawing declares none. `general` holds the standard for
     /// sizes and angles, which may also be a welding or cutting standard (FR-TOL-05).
     pub general_geometric: Option<TableClass>,
+    /// Thickness of the workpiece, for general tolerances that depend on it (thermal cutting,
+    /// ISO 9013, FR-TOL-05); `null` if unknown. A positive length in mm or inch. One value for
+    /// the whole project.
+    pub thickness: Option<Length>,
 }
 
 impl ToleranceSettings {
@@ -303,6 +307,12 @@ impl ToleranceSettings {
         {
             return Err("the drawing rule must be a custom table of the project");
         }
+        if self
+            .thickness
+            .is_some_and(|t| !t.unit.is_length() || t.value <= Decimal::ZERO)
+        {
+            return Err("the workpiece thickness must be a positive length in mm or inch");
+        }
         Ok(())
     }
 }
@@ -328,6 +338,8 @@ pub enum ToleranceField {
     InchPlaces(u32),
     /// General geometric tolerance standard and class (FR-TOL-03); `null` removes it.
     GeneralGeometric(Option<TableClass>),
+    /// Thickness of the workpiece (FR-TOL-05); `null` if unknown.
+    Thickness(Option<Length>),
 }
 
 impl ToleranceSettings {
@@ -339,6 +351,7 @@ impl ToleranceSettings {
             ToleranceField::MmPlaces(v) => self.unit_rounding.mm_places = *v,
             ToleranceField::InchPlaces(v) => self.unit_rounding.inch_places = *v,
             ToleranceField::GeneralGeometric(v) => self.general_geometric.clone_from(v),
+            ToleranceField::Thickness(v) => self.thickness = *v,
         }
     }
 
@@ -705,6 +718,16 @@ mod tests {
         }
     }
 
+    fn table_class() -> TableClass {
+        TableClass {
+            table: TableRef {
+                id: "iso-2768-2".into(),
+                version: 1,
+            },
+            class: "K".into(),
+        }
+    }
+
     #[test]
     fn tolerance_settings_validation() {
         let ok = ToleranceSettings {
@@ -732,9 +755,21 @@ mod tests {
             unit_rounding: UnitRounding::default(),
             custom_tables: vec![table("a"), table("shop")],
             general_geometric: None,
+            thickness: Some(Length {
+                value: Decimal::new(125, 1),
+                unit: crate::characteristic::Unit::Mm,
+            }),
         };
         assert_eq!(ok.validate(), Ok(()));
-        let broken: [fn(&mut ToleranceSettings); 8] = [
+        let broken: [fn(&mut ToleranceSettings); 11] = [
+            |s| s.thickness.as_mut().unwrap().value = Decimal::ZERO,
+            |s| s.thickness.as_mut().unwrap().unit = crate::characteristic::Unit::Deg,
+            |s| {
+                s.general_geometric = Some(TableClass {
+                    class: String::new(),
+                    ..table_class()
+                });
+            },
             |s| s.custom_tables[1].sha256 = s.custom_tables[0].sha256,
             |s| s.decimal_rules.reverse(),
             |s| s.decimal_rules[0].tolerance = Decimal::ZERO,

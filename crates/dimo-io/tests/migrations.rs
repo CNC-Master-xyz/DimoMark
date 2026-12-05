@@ -207,12 +207,20 @@ fn version_4_migration_fills_the_new_fields() {
     let loaded = ProjectFile::from_folder(&fixture(4)).unwrap();
     assert_eq!(loaded.migrated_from(), Some(4));
     let project = loaded.file.project;
-    assert!(project.proposals.is_empty());
+    assert_eq!(project.proposals.len(), 0);
     assert_eq!(project.profile, None);
     assert!(project.lock_on_issue());
     assert_eq!(project.settings.tolerance.general_geometric, None);
+    assert_eq!(project.settings.tolerance.thickness, None);
     assert_ne!(project.characteristics.len(), 0);
+    assert!(
+        project
+            .characteristics
+            .iter()
+            .any(|c| c.derivation.is_some())
+    );
     for c in &project.characteristics {
+        assert!(c.derivation.as_ref().is_none_or(|d| d.geometric.is_none()));
         assert_eq!(c.role, dimo_core::DimensionRole::Normal);
         assert_eq!(c.revision_state, dimo_core::RevisionState::Unchanged);
         assert_eq!(
@@ -225,27 +233,29 @@ fn version_4_migration_fills_the_new_fields() {
     }
     // Every key and value of the version 4 file is still there, unchanged.
     let now = serde_json::to_value(&project).unwrap();
-    fn kept(old: &serde_json::Value, new: &serde_json::Value, path: &str) {
-        match (old, new) {
-            (serde_json::Value::Object(old), serde_json::Value::Object(new)) => {
-                for (key, value) in old {
-                    let next = new
-                        .get(key)
-                        .unwrap_or_else(|| panic!("{path}.{key} is gone"));
-                    kept(value, next, &format!("{path}.{key}"));
-                }
-            }
-            (serde_json::Value::Array(old), serde_json::Value::Array(new)) => {
-                assert_eq!(old.len(), new.len(), "{path}");
-                for (i, (a, b)) in old.iter().zip(new).enumerate() {
-                    kept(a, b, &format!("{path}[{i}]"));
-                }
-            }
-            (old, new) => assert_eq!(old, new, "{path}"),
-        }
-    }
     kept(&v4, &now, "project");
     assert_eq!(SCHEMA_VERSION, 5);
+}
+
+/// Asserts that every key and value of `old` is in `new`, unchanged.
+fn kept(old: &serde_json::Value, new: &serde_json::Value, path: &str) {
+    match (old, new) {
+        (serde_json::Value::Object(old), serde_json::Value::Object(new)) => {
+            for (key, value) in old {
+                let next = new
+                    .get(key)
+                    .unwrap_or_else(|| panic!("{path}.{key} is gone"));
+                kept(value, next, &format!("{path}.{key}"));
+            }
+        }
+        (serde_json::Value::Array(old), serde_json::Value::Array(new)) => {
+            assert_eq!(old.len(), new.len(), "{path}");
+            for (i, (a, b)) in old.iter().zip(new).enumerate() {
+                kept(a, b, &format!("{path}[{i}]"));
+            }
+        }
+        (old, new) => assert_eq!(old, new, "{path}"),
+    }
 }
 
 /// What the version 2 to 3 migration makes of the version 2 data (T3.1): no samples, results

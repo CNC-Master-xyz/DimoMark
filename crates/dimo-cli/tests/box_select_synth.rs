@@ -83,6 +83,7 @@ fn select_with(
             anchor: region.center,
         },
         job_id: Some(1),
+        thickness: None,
     };
     box_select(sheet, region, &text, &context)
 }

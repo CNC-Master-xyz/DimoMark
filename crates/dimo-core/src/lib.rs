@@ -59,8 +59,8 @@ pub use command::{
 };
 pub use confidence::{Confidence, ConfidenceField, FieldConfidence, Permille};
 pub use derivation::{
-    DerivationHint, DerivationRule, RangeBound, SizeRange, TableLookup, TableRef,
-    ToleranceDerivation, UnitConversion,
+    DerivationHint, DerivationRule, GeometricDerivation, GeometricLength, RangeBound, SizeRange,
+    TableLookup, TableRef, ToleranceDerivation, UnitConversion,
 };
 pub use document::{AuditAction, AuditEntry, Document};
 pub use env::{Environment, FixedEnvironment, Timestamp};

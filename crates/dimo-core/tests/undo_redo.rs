@@ -561,6 +561,7 @@ fn command(project: &Project, op: &Op) -> Command {
         } => Command::SetToleranceSettings {
             settings: ToleranceSettings {
                 general_geometric: None,
+                thickness: None,
                 general: class.map(|c| TableClass {
                     table: table_ref("iso-2768-1"),
                     class: ["f", "m", "c"][usize::from(c)].into(),

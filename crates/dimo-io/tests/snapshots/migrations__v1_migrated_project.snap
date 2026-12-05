@@ -83,7 +83,8 @@ expression: migrated
         },
         "draft": false,
         "hints": [],
-        "conversion": null
+        "conversion": null,
+        "geometric": null
       },
       "quantity": 1,
       "classification": "none",
@@ -260,7 +261,8 @@ expression: migrated
         "inch_places": 4
       },
       "custom_tables": [],
-      "general_geometric": null
+      "general_geometric": null,
+      "thickness": null
     }
   },
   "samples": [],

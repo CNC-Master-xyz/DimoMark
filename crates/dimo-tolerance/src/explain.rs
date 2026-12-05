@@ -7,14 +7,14 @@
 use dimo_core::Language;
 use dimo_core::characteristic::{Characteristic, Length, Unit};
 use dimo_core::derivation::{
-    DerivationHint, DerivationRule, RangeBound, SizeRange, TableLookup, TableRef,
-    ToleranceDerivation, UnitConversion,
+    DerivationHint, DerivationRule, GeometricDerivation, GeometricLength, RangeBound, SizeRange,
+    TableLookup, TableRef, ToleranceDerivation, UnitConversion,
 };
+use dimo_core::geometric::GeometricSymbol;
 use dimo_core::proposal::Proposal;
 use rust_decimal::Decimal;
 
-use crate::format::{GeometricCharacteristic, RangeOf};
-use crate::interpret::{Interpretation, size_range};
+use crate::interpret::Interpretation;
 use crate::table::GeometricTolerance;
 
 /// The values an explanation talks about: nominal, unit and deviations as stored.
@@ -106,6 +106,10 @@ pub fn explain(
                 "No rule gives limits for this dimension, so no limits. Check this characteristic.",
                 "Keine Regel ergibt Grenzmaße für dieses Maß, daher keine Grenzmaße. Dieses Merkmal prüfen.",
             ));
+        } else if let (Some(geometric), Some(lookup)) =
+            (&derivation.geometric, lookup_of(&derivation.rule))
+        {
+            out.push(t.geometric(lookup, geometric));
         } else {
             out.push(t.rule(&derivation.rule, values));
         }
@@ -127,74 +131,33 @@ pub fn explain(
 /// class K, part perpendicularity. The shorter side of 80 mm is in the range up to and
 /// including 100 mm, so the perpendicularity tolerance is 0.4 mm." `length` is the length in
 /// mm the tolerance was looked up with.
+///
+/// The same text as [`explain`] gives for the stored derivation
+/// ([`GeometricTolerance::derivation`]).
 pub fn explain_geometric(
     found: &GeometricTolerance,
     length: Option<Decimal>,
     language: Language,
 ) -> String {
-    let t = Text { language };
-    let table = t.table(&TableRef {
-        id: found.table.clone(),
-        version: found.version,
-    });
-    let (class, part) = (&found.class, &found.part);
-    let mut out = vec![match language {
-        Language::En => format!(
-            "No geometric tolerance on the drawing. General geometric tolerance {table}, class {class}, part {part}."
-        ),
-        Language::De => format!(
-            "Keine geometrische Toleranz in der Zeichnung. Allgemeintoleranz für Form und Lage {table}, Klasse {class}, Teil {part}."
-        ),
-    }];
-    let value = t.with_unit(&t.num(found.value), Some(Unit::Mm));
-    let name = match (language, found.characteristic) {
-        (Language::En, GeometricCharacteristic::Straightness) => "straightness tolerance",
-        (Language::En, GeometricCharacteristic::Flatness) => "flatness tolerance",
-        (Language::En, GeometricCharacteristic::Parallelism) => "parallelism tolerance",
-        (Language::En, GeometricCharacteristic::Perpendicularity) => "perpendicularity tolerance",
-        (Language::En, GeometricCharacteristic::Symmetry) => "symmetry tolerance",
-        (Language::En, GeometricCharacteristic::CircularRunOut) => "circular run-out tolerance",
-        (Language::De, GeometricCharacteristic::Straightness) => "Geradheitstoleranz",
-        (Language::De, GeometricCharacteristic::Flatness) => "Ebenheitstoleranz",
-        (Language::De, GeometricCharacteristic::Parallelism) => "Parallelitätstoleranz",
-        (Language::De, GeometricCharacteristic::Perpendicularity) => "Rechtwinkligkeitstoleranz",
-        (Language::De, GeometricCharacteristic::Symmetry) => "Symmetrietoleranz",
-        (Language::De, GeometricCharacteristic::CircularRunOut) => "Lauftoleranz",
-    };
-    let subject = match (language, found.range_of) {
-        (Language::En, RangeOf::ShorterSide) => "The shorter side",
-        (Language::En, RangeOf::LongerSide) => "The longer side",
-        (Language::En, _) => "The length",
-        (Language::De, RangeOf::ShorterSide) => "Die kürzere Seite",
-        (Language::De, RangeOf::LongerSide) => "Die längere Seite",
-        (Language::De, _) => "Die Länge",
-    };
-    let range = t.range(&size_range(&found.range));
-    let length = length.map(|l| t.with_unit(&t.num(l), Some(Unit::Mm)));
-    out.push(match (language, found.range.is_unbounded(), length) {
-        (Language::En, true, _) => {
-            format!("The value holds for any length, so the {name} is {value}.")
-        }
-        (Language::De, true, _) => {
-            format!("Der Wert gilt für jede Länge, daher beträgt die {name} {value}.")
-        }
-        (Language::En, false, Some(length)) => {
-            format!("{subject} of {length} is in the range {range} mm, so the {name} is {value}.")
-        }
-        (Language::En, false, None) => {
-            format!("{subject} is in the range {range} mm, so the {name} is {value}.")
-        }
-        (Language::De, false, Some(length)) => format!(
-            "{subject} von {length} liegt im Bereich {range} mm, daher beträgt die {name} {value}."
-        ),
-        (Language::De, false, None) => {
-            format!("{subject} liegt im Bereich {range} mm, daher beträgt die {name} {value}.")
-        }
-    });
-    if found.draft {
-        out.push(t.draft());
+    explain(
+        &found.derivation(length),
+        &ExplainValues::default(),
+        language,
+    )
+}
+
+/// The table lookup of a rule that reads a range table.
+fn lookup_of(rule: &DerivationRule) -> Option<&TableLookup> {
+    match rule {
+        DerivationRule::DrawingRule { lookup }
+        | DerivationRule::General { lookup }
+        | DerivationRule::CustomTable { lookup } => Some(lookup),
+        DerivationRule::Explicit
+        | DerivationRule::Fit { .. }
+        | DerivationRule::DecimalRule { .. }
+        | DerivationRule::NoToleranceDefined
+        | DerivationRule::Manual => None,
     }
-    out.join(" ")
 }
 
 struct Text {
@@ -202,6 +165,87 @@ struct Text {
 }
 
 impl Text {
+    /// The sentences of a general geometric tolerance, from what the derivation stores.
+    fn geometric(&self, lookup: &TableLookup, g: &GeometricDerivation) -> String {
+        use GeometricSymbol as S;
+        let language = self.language;
+        let table = self.table(&lookup.table);
+        let (class, part) = (&lookup.class, &lookup.part);
+        let source = match language {
+            Language::En => format!(
+                "No geometric tolerance on the drawing. General geometric tolerance {table}, class {class}, part {part}."
+            ),
+            Language::De => format!(
+                "Keine geometrische Toleranz in der Zeichnung. Allgemeintoleranz für Form und Lage {table}, Klasse {class}, Teil {part}."
+            ),
+        };
+        let value = self.with_unit(&self.num(g.zone), Some(Unit::Mm));
+        let name = match (language, g.symbol) {
+            (Language::En, S::Straightness) => "straightness tolerance",
+            (Language::En, S::Flatness) => "flatness tolerance",
+            (Language::En, S::Circularity) => "roundness tolerance",
+            (Language::En, S::Cylindricity) => "cylindricity tolerance",
+            (Language::En, S::ProfileLine) => "line profile tolerance",
+            (Language::En, S::ProfileSurface) => "surface profile tolerance",
+            (Language::En, S::Parallelism) => "parallelism tolerance",
+            (Language::En, S::Perpendicularity) => "perpendicularity tolerance",
+            (Language::En, S::Angularity) => "angularity tolerance",
+            (Language::En, S::Position) => "position tolerance",
+            (Language::En, S::Concentricity) => "concentricity tolerance",
+            (Language::En, S::Symmetry) => "symmetry tolerance",
+            (Language::En, S::CircularRunout) => "circular run-out tolerance",
+            (Language::En, S::TotalRunout) => "total run-out tolerance",
+            (Language::De, S::Straightness) => "Geradheitstoleranz",
+            (Language::De, S::Flatness) => "Ebenheitstoleranz",
+            (Language::De, S::Circularity) => "Rundheitstoleranz",
+            (Language::De, S::Cylindricity) => "Zylindrizitätstoleranz",
+            (Language::De, S::ProfileLine) => "Linienformtoleranz",
+            (Language::De, S::ProfileSurface) => "Flächenformtoleranz",
+            (Language::De, S::Parallelism) => "Parallelitätstoleranz",
+            (Language::De, S::Perpendicularity) => "Rechtwinkligkeitstoleranz",
+            (Language::De, S::Angularity) => "Neigungstoleranz",
+            (Language::De, S::Position) => "Positionstoleranz",
+            (Language::De, S::Concentricity) => "Konzentrizitätstoleranz",
+            (Language::De, S::Symmetry) => "Symmetrietoleranz",
+            (Language::De, S::CircularRunout) => "Lauftoleranz",
+            (Language::De, S::TotalRunout) => "Gesamtlauftoleranz",
+        };
+        let subject = match (language, g.length_of) {
+            (Language::En, GeometricLength::ShorterSide) => "The shorter side",
+            (Language::En, GeometricLength::LongerSide) => "The longer side",
+            (Language::En, GeometricLength::Feature) => "The length",
+            (Language::De, GeometricLength::ShorterSide) => "Die kürzere Seite",
+            (Language::De, GeometricLength::LongerSide) => "Die längere Seite",
+            (Language::De, GeometricLength::Feature) => "Die Länge",
+        };
+        let range = self.range(&lookup.range);
+        let unbounded = lookup.range.min.is_none() && lookup.range.max.is_none();
+        let length = g
+            .length
+            .map(|l| self.with_unit(&self.num(l), Some(Unit::Mm)));
+        let result = match (language, unbounded, length) {
+            (Language::En, true, _) => {
+                format!("The value holds for any length, so the {name} is {value}.")
+            }
+            (Language::De, true, _) => {
+                format!("Der Wert gilt für jede Länge, daher beträgt die {name} {value}.")
+            }
+            (Language::En, false, Some(length)) => format!(
+                "{subject} of {length} is in the range {range} mm, so the {name} is {value}."
+            ),
+            (Language::En, false, None) => {
+                format!("{subject} is in the range {range} mm, so the {name} is {value}.")
+            }
+            (Language::De, false, Some(length)) => format!(
+                "{subject} von {length} liegt im Bereich {range} mm, daher beträgt die {name} {value}."
+            ),
+            (Language::De, false, None) => {
+                format!("{subject} liegt im Bereich {range} mm, daher beträgt die {name} {value}.")
+            }
+        };
+        format!("{source} {result}")
+    }
+
     fn pick(&self, en: &str, de: &str) -> String {
         match self.language {
             Language::En => en.to_owned(),

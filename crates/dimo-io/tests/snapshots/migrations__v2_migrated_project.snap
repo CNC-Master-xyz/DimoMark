@@ -139,7 +139,8 @@ expression: migrated
         },
         "draft": false,
         "hints": [],
-        "conversion": null
+        "conversion": null,
+        "geometric": null
       },
       "quantity": 1,
       "classification": "none",
@@ -207,7 +208,8 @@ expression: migrated
             "table_lower_dev": "0"
           }
         ],
-        "conversion": null
+        "conversion": null,
+        "geometric": null
       },
       "quantity": 2,
       "classification": "none",
@@ -286,7 +288,8 @@ expression: migrated
         },
         "draft": true,
         "hints": [],
-        "conversion": null
+        "conversion": null,
+        "geometric": null
       },
       "quantity": 1,
       "classification": "none",
@@ -462,7 +465,8 @@ expression: migrated
           "sha256": "6f1bf96d05bafbfebcc5543a1a78fdb78fb4649669d5053037c0af3dd28bfc1a"
         }
       ],
-      "general_geometric": null
+      "general_geometric": null,
+      "thickness": null
     }
   },
   "samples": [],

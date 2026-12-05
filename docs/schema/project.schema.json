@@ -1252,6 +1252,39 @@
       ],
       "type": "object"
     },
+    "GeometricDerivation": {
+      "description": "The parameters of a general geometric tolerance (FR-TOL-03, FR-TOL-05, FR-TOL-08): what\nwas asked of the table, so the explanation can be rendered from the stored characteristic.\n\nThe table, part, class and row are in the `lookup` of the rule (`general`, or `drawing_rule`\nor `custom_table` for a custom table). A row range without bounds means the value holds\nfor any length.",
+      "properties": {
+        "length": {
+          "description": "The length in mm the row was selected with; `null` if none was needed or known.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "length_of": {
+          "$ref": "#/$defs/GeometricLength",
+          "description": "Which length selected the row."
+        },
+        "symbol": {
+          "$ref": "#/$defs/GeometricSymbol",
+          "description": "The geometric characteristic the tolerance was asked for."
+        },
+        "zone": {
+          "description": "Width of the tolerance zone in mm, as the table gives it. The limits of the\ncharacteristic are `0` and this width, converted and rounded if `conversion` is set.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "length_of",
+        "length",
+        "zone"
+      ],
+      "type": "object"
+    },
     "GeometricFrame": {
       "description": "A feature control frame (data model `geometric`, FR-REC-06).\n\nA characteristic of kind `geometric` normally has `nominal` `null`, the tolerance of the\nfirst segment as `upper_limit` and `0` as `lower_limit`, so a measured deviation is judged\nlike any other value. The model does not enforce this; the task that fills the frame sets\nthe limits in the same command.",
       "properties": {
@@ -1272,6 +1305,26 @@
         "segments"
       ],
       "type": "object"
+    },
+    "GeometricLength": {
+      "description": "Which length selected the row of a general geometric tolerance (FR-TOL-03, FR-TOL-05).",
+      "oneOf": [
+        {
+          "const": "feature",
+          "description": "The length of the toleranced feature.",
+          "type": "string"
+        },
+        {
+          "const": "shorter_side",
+          "description": "The shorter of the two sides that form a right angle.",
+          "type": "string"
+        },
+        {
+          "const": "longer_side",
+          "description": "The longer side of a surface.",
+          "type": "string"
+        }
+      ]
     },
     "GeometricSymbol": {
       "description": "The geometric characteristic symbol of a frame segment.",
@@ -3345,6 +3398,17 @@
           "description": "True if a value came from a table with `status = \"draft\"`; the UI shows a badge (D-43).",
           "type": "boolean"
         },
+        "geometric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeometricDerivation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set if the limits are a general geometric tolerance (FR-TOL-03): the characteristic,\nlength and zone width the table was asked for. `null` for every tolerance of a size or\nangle."
+        },
         "hints": {
           "description": "Remarks for the user.",
           "items": {
@@ -3478,6 +3542,17 @@
             }
           ],
           "description": "General geometric tolerance standard and class, such as ISO 2768-2 class `K`\n(FR-TOL-03); `null` if the drawing declares none. `general` holds the standard for\nsizes and angles, which may also be a welding or cutting standard (FR-TOL-05)."
+        },
+        "thickness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Thickness of the workpiece, for general tolerances that depend on it (thermal cutting,\nISO 9013, FR-TOL-05); `null` if unknown. A positive length in mm or inch. One value for\nthe whole project."
         },
         "unit_rounding": {
           "$ref": "#/$defs/UnitRounding",

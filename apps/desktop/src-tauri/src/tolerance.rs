@@ -258,8 +258,9 @@ pub fn reinterpret(
 }
 
 /// Sets single tolerance settings as one undo step ([`Command::UpdateToleranceSettings`]) and
-/// says whether that calls for the offer of M3 decision 22: the general tolerance is another
-/// one than before and there are characteristics that would follow it. Rust compares the
+/// says whether that calls for the offer of M3 decision 22: the general tolerance, or the
+/// workpiece thickness it may depend on (FR-TOL-05), is another one than before and there are
+/// characteristics that would follow it. Rust compares the
 /// settings before and after, so the frontend decides nothing (rule 2, MF D.6).
 pub fn update_settings(
     session: &mut AppSession,
@@ -268,7 +269,10 @@ pub fn update_settings(
     let general = |session: &AppSession| {
         session
             .project()
-            .map(|p| p.settings.tolerance.general.clone())
+            .map(|p| {
+                let tolerance = &p.settings.tolerance;
+                (tolerance.general.clone(), tolerance.thickness)
+            })
             .ok_or(CommandError::NoProject)
     };
     let before = general(session)?;
@@ -284,7 +288,7 @@ pub fn update_settings(
         });
         (!candidates.is_empty()).then(|| GeneralOffer {
             count: count(&candidates),
-            removing: after.is_none(),
+            removing: after.0.is_none(),
         })
     };
     Ok(SettingsUpdated {
@@ -404,7 +408,9 @@ pub fn import(session: &mut AppSession, path: &Path) -> Result<TableImport, Comm
         Ok(TableImportPlan::Import { table, settings }) => {
             // The file first: settings never name a table the project does not hold.
             session.insert_table(bytes)?;
-            let patched = session.execute(Command::SetToleranceSettings { settings })?;
+            let patched = session.execute(Command::SetToleranceSettings {
+                settings: *settings,
+            })?;
             Ok(TableImport::Imported { table, patched })
         }
         Err(TableImportError::TooLarge) => Ok(invalid(

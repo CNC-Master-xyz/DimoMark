@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::characteristic::{ToleranceRule, Unit};
 use crate::decimal::{decimal_option_schema, decimal_schema};
+use crate::geometric::GeometricSymbol;
 
 /// A tolerance table by id and version (`data/tolerances/`, D-43). Shipped tables are referenced
 /// this way; custom tables are also copied into the project (M2 decision 4).
@@ -191,6 +192,46 @@ pub struct UnitConversion {
     pub places: u32,
 }
 
+/// Which length selected the row of a general geometric tolerance (FR-TOL-03, FR-TOL-05).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum GeometricLength {
+    /// The length of the toleranced feature.
+    Feature,
+    /// The shorter of the two sides that form a right angle.
+    ShorterSide,
+    /// The longer side of a surface.
+    LongerSide,
+}
+
+/// The parameters of a general geometric tolerance (FR-TOL-03, FR-TOL-05, FR-TOL-08): what
+/// was asked of the table, so the explanation can be rendered from the stored characteristic.
+///
+/// The table, part, class and row are in the `lookup` of the rule (`general`, or `drawing_rule`
+/// or `custom_table` for a custom table). A row range without bounds means the value holds
+/// for any length.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub struct GeometricDerivation {
+    /// The geometric characteristic the tolerance was asked for.
+    pub symbol: GeometricSymbol,
+    /// Which length selected the row.
+    pub length_of: GeometricLength,
+    /// The length in mm the row was selected with; `null` if none was needed or known.
+    #[serde(with = "crate::decimal::serde_str_nullable")]
+    #[schemars(schema_with = "decimal_option_schema")]
+    #[cfg_attr(feature = "specta", specta(type = Option<String>))]
+    pub length: Option<Decimal>,
+    /// Width of the tolerance zone in mm, as the table gives it. The limits of the
+    /// characteristic are `0` and this width, converted and rounded if `conversion` is set.
+    #[serde(with = "crate::decimal::serde_str")]
+    #[schemars(schema_with = "decimal_schema")]
+    #[cfg_attr(feature = "specta", specta(type = String))]
+    pub zone: Decimal,
+}
+
 /// Which rule produced the limits of a characteristic and what the user should know about it
 /// (data model `ToleranceDerivation`, FR-TOL-08). No free text: explanations are rendered from
 /// this (M2 decision 3).
@@ -206,6 +247,10 @@ pub struct ToleranceDerivation {
     pub hints: Vec<DerivationHint>,
     /// Unit conversion applied, if any.
     pub conversion: Option<UnitConversion>,
+    /// Set if the limits are a general geometric tolerance (FR-TOL-03): the characteristic,
+    /// length and zone width the table was asked for. `null` for every tolerance of a size or
+    /// angle.
+    pub geometric: Option<GeometricDerivation>,
 }
 
 impl ToleranceDerivation {
@@ -216,6 +261,7 @@ impl ToleranceDerivation {
             draft: false,
             hints: Vec::new(),
             conversion: None,
+            geometric: None,
         }
     }
 
@@ -330,13 +376,35 @@ mod tests {
             draft: true,
             hints: vec![DerivationHint::ReferenceDimension],
             conversion: None,
+            geometric: None,
         };
         let json = serde_json::to_value(&derivation).unwrap();
         assert_eq!(json["rule"]["rule"], "general");
         assert_eq!(json["rule"]["lookup"]["range"]["min"]["value"], "30");
         assert_eq!(json["hints"][0]["hint"], "reference_dimension");
+        assert!(json["geometric"].is_null());
         let back: ToleranceDerivation = serde_json::from_value(json).unwrap();
         assert_eq!(back, derivation);
+
+        // A general geometric tolerance names what the table was asked (FR-TOL-03).
+        let geometric = ToleranceDerivation {
+            geometric: Some(GeometricDerivation {
+                symbol: GeometricSymbol::Perpendicularity,
+                length_of: GeometricLength::ShorterSide,
+                length: Some(Decimal::new(80, 0)),
+                zone: Decimal::new(4, 1),
+            }),
+            ..derivation
+        };
+        let json = serde_json::to_value(&geometric).unwrap();
+        assert_eq!(
+            json["geometric"],
+            serde_json::json!({ "symbol": "perpendicularity", "length_of": "shorter_side",
+                "length": "80", "zone": "0.4" })
+        );
+        let back: ToleranceDerivation = serde_json::from_value(json).unwrap();
+        assert_eq!(back, geometric);
+        assert_eq!(back.rule.kind(), Some(ToleranceRule::General));
 
         let rule = DerivationRule::DecimalRule {
             places: 2,

@@ -274,18 +274,18 @@ mod tests {
         crate::decimal::parse_decimal(text)
     }
 
-    fn datum(label: &str) -> Option<DatumReference> {
-        Some(DatumReference {
+    fn datum(label: &str) -> DatumReference {
+        DatumReference {
             label: label.into(),
             modifiers: Vec::new(),
-        })
+        }
     }
 
     fn position() -> FrameSegment {
         FrameSegment {
             zone_shape: ZoneShape::Diameter,
             modifiers: vec![ToleranceModifier::MaximumMaterial],
-            primary: datum("A"),
+            primary: Some(datum("A")),
             secondary: Some(DatumReference {
                 label: "B".into(),
                 modifiers: vec![DatumModifier::MaximumMaterial],
@@ -318,7 +318,7 @@ mod tests {
     #[test]
     fn frame_rules() {
         let lower = FrameSegment {
-            primary: datum("A"),
+            primary: Some(datum("A")),
             ..FrameSegment::new(GeometricSymbol::Position, dec("0.02"))
         };
         let composite = GeometricFrame {
@@ -341,9 +341,9 @@ mod tests {
             |f| f.segments[1].symbol = GeometricSymbol::Flatness,
             |f| f.segments[0].tolerance = Some(Decimal::ZERO),
             |f| f.segments[0].primary = None,
-            |f| f.segments[0].primary = datum(" A"),
+            |f| f.segments[0].primary = Some(datum(" A")),
             |f| f.segments[0].extra = vec![String::new()],
-            |f| f.segments[1].tertiary = datum("C"),
+            |f| f.segments[1].tertiary = Some(datum("C")),
         ];
         for (i, edit) in broken.iter().enumerate() {
             let mut frame = composite.clone();

@@ -55,6 +55,7 @@ fn proposal(doc: &Document, text: &str, x: f64) -> Proposal {
                 table_lower_dev: dec("0"),
             }],
             conversion: None,
+            geometric: None,
         }),
         quantity: 2,
         inspect: true,

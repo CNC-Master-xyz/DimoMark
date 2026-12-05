@@ -170,7 +170,7 @@
       ]
     },
     {
-      "id": "00000000-0000-0000-0000-00000000001d",
+      "id": "00000000-0000-0000-0000-000000000020",
       "label": "C",
       "file_name": "part-100-b.pdf",
       "sha256": "eb3bad8d31f622aeb97084f78b8908fa992e71355dd5f2535a952a2062346025",
@@ -180,7 +180,7 @@
       "imported_at": "2026-03-04T10:00:00Z",
       "sheets": [
         {
-          "id": "00000000-0000-0000-0000-00000000001e",
+          "id": "00000000-0000-0000-0000-000000000021",
           "index": 0,
           "size": {
             "width": 1190.55,
@@ -222,7 +222,8 @@
         },
         "draft": false,
         "hints": [],
-        "conversion": null
+        "conversion": null,
+        "geometric": null
       },
       "quantity": 1,
       "classification": "none",
@@ -260,7 +261,7 @@
       "result_type": "variable",
       "role": "reference",
       "geometric": null,
-      "parent": "00000000-0000-0000-0000-000000000018",
+      "parent": "00000000-0000-0000-0000-000000000019",
       "flag_note": null,
       "confidence": {
         "overall": 1000,
@@ -293,7 +294,8 @@
             "table_lower_dev": "0"
           }
         ],
-        "conversion": null
+        "conversion": null,
+        "geometric": null
       },
       "quantity": 2,
       "classification": "none",
@@ -337,7 +339,7 @@
       "revision_state": "unchanged"
     },
     {
-      "id": "00000000-0000-0000-0000-000000000016",
+      "id": "00000000-0000-0000-0000-000000000017",
       "number": "1B",
       "kind": "flag_note",
       "requirement_text": "1 DEBURR ALL EDGES",
@@ -391,7 +393,7 @@
       "revision_state": "unchanged"
     },
     {
-      "id": "00000000-0000-0000-0000-000000000018",
+      "id": "00000000-0000-0000-0000-000000000019",
       "number": "1C",
       "kind": "diameter",
       "requirement_text": "Ø12 H8 (+0.027 0)",
@@ -440,7 +442,7 @@
       "role": "normal",
       "geometric": null,
       "parent": null,
-      "flag_note": "00000000-0000-0000-0000-000000000016",
+      "flag_note": "00000000-0000-0000-0000-000000000017",
       "confidence": {
         "overall": 870,
         "fields": [
@@ -457,7 +459,7 @@
       "revision_state": "unchanged"
     },
     {
-      "id": "00000000-0000-0000-0000-00000000001a",
+      "id": "00000000-0000-0000-0000-00000000001b",
       "number": "1D",
       "kind": "geometric",
       "requirement_text": "⏥ 0.05 / ⏥ 0.02",
@@ -549,6 +551,100 @@
       "revision_state": "unchanged"
     },
     {
+      "id": "00000000-0000-0000-0000-00000000001d",
+      "number": "1E",
+      "kind": "geometric",
+      "requirement_text": "ISO 2768-K",
+      "nominal": null,
+      "unit": "mm",
+      "upper_dev": null,
+      "lower_dev": null,
+      "upper_limit": "0.4",
+      "lower_limit": "0",
+      "fit": null,
+      "derivation": {
+        "rule": {
+          "rule": "general",
+          "lookup": {
+            "table": {
+              "id": "iso-2768-2",
+              "version": 1
+            },
+            "part": "perpendicularity",
+            "class": "K",
+            "range": {
+              "min": null,
+              "max": {
+                "value": "100",
+                "inclusive": true
+              }
+            }
+          }
+        },
+        "draft": true,
+        "hints": [],
+        "conversion": null,
+        "geometric": {
+          "symbol": "perpendicularity",
+          "length_of": "shorter_side",
+          "length": "80",
+          "zone": "0.4"
+        }
+      },
+      "quantity": 1,
+      "classification": "none",
+      "inspection": {
+        "method": "",
+        "gauge": "",
+        "sampling": "",
+        "frequency": ""
+      },
+      "inspect": true,
+      "status": "accepted",
+      "origin": "auto_detect",
+      "sources": [
+        {
+          "sheet": "00000000-0000-0000-0000-000000000002",
+          "region": {
+            "center": {
+              "x": 630.0,
+              "y": 520.0
+            },
+            "size": {
+              "width": 48.5,
+              "height": 9.0
+            },
+            "angle": 0.0
+          },
+          "text_source": {
+            "type": "pdf_text"
+          },
+          "raw_text": "ISO 2768-K"
+        }
+      ],
+      "comment": "",
+      "shorter_leg": null,
+      "result_type": "auto",
+      "role": "normal",
+      "geometric": null,
+      "parent": null,
+      "flag_note": null,
+      "confidence": {
+        "overall": 870,
+        "fields": [
+          {
+            "field": "kind",
+            "value": 990
+          },
+          {
+            "field": "tolerance",
+            "value": 640
+          }
+        ]
+      },
+      "revision_state": "unchanged"
+    },
+    {
       "id": "00000000-0000-0000-0000-000000000006",
       "number": "2",
       "kind": "linear",
@@ -584,7 +680,8 @@
         },
         "draft": true,
         "hints": [],
-        "conversion": null
+        "conversion": null,
+        "geometric": null
       },
       "quantity": 1,
       "classification": "none",
@@ -696,8 +793,8 @@
       }
     },
     {
-      "id": "00000000-0000-0000-0000-000000000017",
-      "characteristic": "00000000-0000-0000-0000-000000000016",
+      "id": "00000000-0000-0000-0000-000000000018",
+      "characteristic": "00000000-0000-0000-0000-000000000017",
       "sheet": "00000000-0000-0000-0000-000000000002",
       "position": {
         "x": 310.0,
@@ -718,8 +815,8 @@
       }
     },
     {
-      "id": "00000000-0000-0000-0000-000000000019",
-      "characteristic": "00000000-0000-0000-0000-000000000018",
+      "id": "00000000-0000-0000-0000-00000000001a",
+      "characteristic": "00000000-0000-0000-0000-000000000019",
       "sheet": "00000000-0000-0000-0000-000000000002",
       "position": {
         "x": 162.5,
@@ -740,8 +837,8 @@
       }
     },
     {
-      "id": "00000000-0000-0000-0000-00000000001b",
-      "characteristic": "00000000-0000-0000-0000-00000000001a",
+      "id": "00000000-0000-0000-0000-00000000001c",
+      "characteristic": "00000000-0000-0000-0000-00000000001b",
       "sheet": "00000000-0000-0000-0000-000000000002",
       "position": {
         "x": 390.0,
@@ -749,6 +846,28 @@
       },
       "anchor": {
         "x": 390.0,
+        "y": 515.5
+      },
+      "style": {
+        "shape": null,
+        "size_mm": null,
+        "outline_mm": null,
+        "outline_color": null,
+        "fill_color": null,
+        "text_color": null,
+        "leader": null
+      }
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000001e",
+      "characteristic": "00000000-0000-0000-0000-00000000001d",
+      "sheet": "00000000-0000-0000-0000-000000000002",
+      "position": {
+        "x": 630.0,
+        "y": 490.0
+      },
+      "anchor": {
+        "x": 630.0,
         "y": 515.5
       },
       "style": {
@@ -772,7 +891,8 @@
         "1A",
         "1B",
         "1C",
-        "1D"
+        "1D",
+        "1E"
       ]
     }
   },
@@ -831,6 +951,10 @@
           "version": 1
         },
         "class": "K"
+      },
+      "thickness": {
+        "value": "12.5",
+        "unit": "mm"
       }
     }
   },
@@ -860,7 +984,7 @@
       "comment": ""
     },
     {
-      "id": "00000000-0000-0000-0000-00000000001c",
+      "id": "00000000-0000-0000-0000-00000000001f",
       "serial": "SN-0100",
       "date": "2026-03-03",
       "inspector": "tester",
@@ -944,7 +1068,7 @@
       "comment": ""
     },
     {
-      "sample": "00000000-0000-0000-0000-00000000001c",
+      "sample": "00000000-0000-0000-0000-00000000001f",
       "characteristic": "00000000-0000-0000-0000-000000000004",
       "value": {
         "type": "variable",
@@ -958,8 +1082,8 @@
       "comment": ""
     },
     {
-      "sample": "00000000-0000-0000-0000-00000000001c",
-      "characteristic": "00000000-0000-0000-0000-000000000018",
+      "sample": "00000000-0000-0000-0000-00000000001f",
+      "characteristic": "00000000-0000-0000-0000-000000000019",
       "value": {
         "type": "variable",
         "value": "12.010"
@@ -1081,7 +1205,7 @@
         },
         "parent": {
           "type": "characteristic",
-          "id": "00000000-0000-0000-0000-000000000018"
+          "id": "00000000-0000-0000-0000-000000000019"
         },
         "flag_note": null,
         "confidence": {
