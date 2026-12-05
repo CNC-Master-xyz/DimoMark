@@ -252,3 +252,9 @@ und Spaltenfiltern.
 Dasselbe Projekt, dieselbe Version und dieselben Optionen ergeben byte-identische Dateien. Die
 XLSX enthält keine Erstellzeit, keinen Benutzernamen und keinen anderen Wert, der davon abhängt,
 wann oder wo exportiert wird.
+
+### JSON-Liste
+
+Für andere Systeme gibt es dieselbe Liste als JSON, mit exakten Dezimalwerten, Toleranzregel,
+Toleranzrahmen, Zone und Ballonpositionen. Sie wird vom [Kommandozeilenwerkzeug](cli.md)
+erzeugt (`dimo export --json`), nicht von der App.

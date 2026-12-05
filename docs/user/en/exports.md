@@ -229,3 +229,9 @@ column filters.
 
 The same project, version and options give byte identical files. The XLSX contains no creation
 time, user name or other value that depends on when or where you export.
+
+### JSON list
+
+For other systems the same list is available as JSON, with exact decimal values, tolerance rule,
+geometric frame, zone and balloon positions. It is written by the [command line tool](cli.md)
+(`dimo export --json`), not by the app.
