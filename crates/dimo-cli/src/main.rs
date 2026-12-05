@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use dimo_cli::auto_evaluation::AUTO_SEEDS;
 use dimo_cli::evaluation::{SYNTH_SEEDS, run};
 use dimo_cli::export::{export_project, parse_format, parse_language};
 use dimo_cli::layout_evaluation::LAYOUT_SEEDS;
@@ -86,6 +87,25 @@ enum Eval {
         #[arg(long)]
         no_stress: bool,
     },
+    /// Auto detect with the tolerance engine on every sheet of the corpus and of synthetic
+    /// drawings, compared with the truth: recall, precision, field accuracy and a calibration
+    /// table per set and sheet kind, the misses and false positives of the corpus, and
+    /// timings (A.2). Exits with status 1 when the recall on vector sheets with text is below
+    /// 98 percent (NFR-REC-01).
+    AutoDetect {
+        /// The corpus directory (holds `truth/` and the drawings).
+        #[arg(long, default_value = "corpus")]
+        corpus: PathBuf,
+        /// Number of synthetic drawings per set (seeds 1 to N). The default is the fixed set.
+        #[arg(long, default_value_t = *AUTO_SEEDS.end())]
+        seeds: u64,
+        /// List the misses, false positives and wrong fields of the synthetic drawings too.
+        #[arg(long)]
+        details: bool,
+        /// Skip the timing of the A0 stress sheet.
+        #[arg(long)]
+        no_stress: bool,
+    },
 }
 
 fn main() -> ExitCode {
@@ -102,6 +122,15 @@ fn main() -> ExitCode {
                     no_stress,
                 },
         }) => eval_layout(&corpus, seeds, details, !no_stress),
+        Some(Command::Eval {
+            what:
+                Eval::AutoDetect {
+                    corpus,
+                    seeds,
+                    details,
+                    no_stress,
+                },
+        }) => eval_auto_detect(&corpus, seeds, details, !no_stress),
         Some(Command::Export {
             project,
             format,
@@ -189,6 +218,30 @@ fn eval_layout(corpus: &Path, seeds: u64, details: bool, stress: bool) -> ExitCo
         Ok(run) => {
             print!("{}", run.report(details));
             if run.evaluation.all_correct() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn eval_auto_detect(corpus: &Path, seeds: u64, details: bool, stress: bool) -> ExitCode {
+    let engine = match PdfEngine::start() {
+        Ok(engine) => engine,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    match dimo_cli::auto_evaluation::run(&engine, corpus, 1..=seeds, stress) {
+        Ok(run) => {
+            print!("{}", run.report(details));
+            if run.evaluation.reaches_recall() {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
