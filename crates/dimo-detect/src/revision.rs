@@ -51,8 +51,8 @@ use dimo_core::project::Project;
 use dimo_core::proposal::{BalloonPlacement, EngineVersion, Proposal, REVISION_ENGINE};
 use dimo_core::sheet::{DrawingRevision, Sheet, SheetView, ZoneGrid};
 use dimo_core::{Characteristic, Unit};
-use dimo_pdf::compare::SheetMap;
-use dimo_pdf::{RegionRun, RegionText};
+use dimo_pdf::compare::{DiffOptions, SheetMap, raster_difference};
+use dimo_pdf::{PdfError, RasterSource, RegionRun, RegionText};
 use serde::{Deserialize, Serialize};
 
 use crate::box_select::{BoxSelectContext, box_select};
@@ -407,6 +407,55 @@ fn map_point(map: &SheetMap, p: Point, offset: (f64, f64)) -> Point {
 }
 
 // -------------------------------------------------------------------------------------------
+// Reading the sources
+
+/// The text of sheet `sheet` of `source`: the runs of a box around the whole sheet. A source
+/// without text (a scan) gives none.
+pub fn sheet_text(source: &dyn RasterSource, sheet: usize) -> Result<SheetText, PdfError> {
+    let size = source.sheet_size(sheet)?;
+    let whole = OrientedBox {
+        center: Point {
+            x: size.width / 2.0,
+            y: size.height / 2.0,
+        },
+        size: Size {
+            width: size.width + 2.0,
+            height: size.height + 2.0,
+        },
+        angle: 0.0,
+    };
+    Ok(SheetText {
+        size,
+        runs: source.region_text(sheet, whole)?.runs,
+    })
+}
+
+/// The raster difference of every pair with an old sheet (`dimo_pdf::compare`), in the order
+/// of `pairs`; pairs without an old sheet get none. `old` and `new` are the drawings of the
+/// two revisions.
+pub fn raster_regions(
+    old: &dyn RasterSource,
+    new: &dyn RasterSource,
+    pairs: &[SheetPairing],
+    options: &DiffOptions,
+) -> Result<Vec<Vec<Rect>>, PdfError> {
+    pairs
+        .iter()
+        .map(|p| match p.old_index {
+            Some(o) => raster_difference(
+                old,
+                o as usize,
+                new,
+                p.new_index as usize,
+                p.alignment.map(),
+                options,
+            ),
+            None => Ok(Vec::new()),
+        })
+        .collect()
+}
+
+// -------------------------------------------------------------------------------------------
 // Pairing and alignment
 
 /// Pairs the sheets of the new revision with those of the old one: by index, or as `pairing`
@@ -499,36 +548,42 @@ fn median(values: &mut [f64]) -> f64 {
     }
 }
 
-/// Fits scale and shift to texts found once on both sheets (see the module docs).
-fn estimate_alignment(old_size: Size, old: &[Run], new_size: Size, new: &[Run]) -> Alignment {
+/// `n` as a float for averages; counts here stay far below 2^32.
+fn count_f64(n: usize) -> f64 {
+    u32::try_from(n).map_or(f64::from(u32::MAX), f64::from)
+}
+
+/// Pairs of centres of texts found exactly once on both sheets, at least two characters long.
+fn unique_matches(old: &[Run], new: &[Run]) -> Vec<(Point, Point)> {
     fn unique(runs: &[Run]) -> BTreeMap<&str, Point> {
-        let mut m: BTreeMap<&str, (u32, Point)> = BTreeMap::new();
-        for r in runs.iter().filter(|r| r.key.chars().count() >= 2) {
-            let e = m.entry(r.key.as_str()).or_insert((0, r.center));
-            e.0 += 1;
+        let mut found: BTreeMap<&str, (u32, Point)> = BTreeMap::new();
+        for run in runs.iter().filter(|r| r.key.chars().count() >= 2) {
+            let entry = found.entry(run.key.as_str()).or_insert((0, run.center));
+            entry.0 += 1;
         }
-        m.into_iter()
-            .filter(|(_, (n, _))| *n == 1)
-            .map(|(k, (_, p))| (k, p))
+        found
+            .into_iter()
+            .filter(|(_, (count, _))| *count == 1)
+            .map(|(key, (_, point))| (key, point))
             .collect()
     }
-    let (a, b) = (unique(old), unique(new));
-    let pairs: Vec<(Point, Point)> = a
+    let new_unique = unique(new);
+    unique(old)
         .iter()
-        .filter_map(|(k, p)| b.get(k).map(|q| (*p, *q)))
-        .collect();
-    if pairs.len() < MIN_MATCHES {
-        return fallback_alignment(old_size, new_size);
-    }
-    // Robust start: median ratio of distances to a partner half the list away, then the
-    // median shift.
-    let n = pairs.len();
-    let mut ratios: Vec<f64> = (0..n)
+        .filter_map(|(key, p)| new_unique.get(key).map(|q| (*p, *q)))
+        .collect()
+}
+
+/// A robust first fit: the median ratio of distances to a partner half the list away, then
+/// the median shift.
+fn rough_fit(pairs: &[(Point, Point)]) -> (f64, f64, f64) {
+    let count = pairs.len();
+    let mut ratios: Vec<f64> = (0..count)
         .filter_map(|i| {
-            let (o1, n1) = pairs[i];
-            let (o2, n2) = pairs[(i + n / 2) % n];
-            let d = distance(o1, o2);
-            (d > 20.0).then(|| distance(n1, n2) / d)
+            let (old_1, new_1) = pairs[i];
+            let (old_2, new_2) = pairs[(i + count / 2) % count];
+            let d = distance(old_1, old_2);
+            (d > 20.0).then(|| distance(new_1, new_2) / d)
         })
         .collect();
     let mut scale = if ratios.is_empty() {
@@ -541,28 +596,30 @@ fn estimate_alignment(old_size: Size, old: &[Run], new_size: Size, new: &[Run]) 
     }
     let mut xs: Vec<f64> = pairs.iter().map(|(o, q)| q.x - scale * o.x).collect();
     let mut ys: Vec<f64> = pairs.iter().map(|(o, q)| q.y - scale * o.y).collect();
-    let (mut dx, mut dy) = (median(&mut xs), median(&mut ys));
-    let inliers = |s: f64, dx: f64, dy: f64| -> Vec<(Point, Point)> {
-        pairs
-            .iter()
-            .copied()
-            .filter(|(o, q)| {
-                distance(
-                    Point {
-                        x: s * o.x + dx,
-                        y: s * o.y + dy,
-                    },
-                    *q,
-                ) <= INLIER_DISTANCE
-            })
-            .collect()
-    };
-    let used = inliers(scale, dx, dy);
-    if used.len() < MIN_MATCHES {
-        return fallback_alignment(old_size, new_size);
-    }
-    // Least squares on the inliers.
-    let k = used.len() as f64;
+    (scale, median(&mut xs), median(&mut ys))
+}
+
+/// The pairs that `scale`, `dx`, `dy` maps within [`INLIER_DISTANCE`].
+fn inliers(pairs: &[(Point, Point)], scale: f64, dx: f64, dy: f64) -> Vec<(Point, Point)> {
+    pairs
+        .iter()
+        .copied()
+        .filter(|(o, q)| {
+            distance(
+                Point {
+                    x: scale * o.x + dx,
+                    y: scale * o.y + dy,
+                },
+                *q,
+            ) <= INLIER_DISTANCE
+        })
+        .collect()
+}
+
+/// Least squares fit of scale and shift on the inliers. A scale near 1 snaps to 1, and then
+/// the shift is the median, so a few moved texts do not pull it. Small shifts snap to 0.
+fn refine(used: &[(Point, Point)], start_scale: f64) -> (f64, f64, f64) {
+    let k = count_f64(used.len());
     let (mox, moy) = (
         used.iter().map(|(o, _)| o.x).sum::<f64>() / k,
         used.iter().map(|(o, _)| o.y).sum::<f64>() / k,
@@ -579,23 +636,18 @@ fn estimate_alignment(old_size: Size, old: &[Run], new_size: Size, new: &[Run]) 
         .iter()
         .map(|(o, _)| (o.x - mox).powi(2) + (o.y - moy).powi(2))
         .sum();
+    let mut scale = start_scale;
     if den > 0.0 && (num / den).is_finite() && num / den > 0.0 {
         scale = num / den;
     }
-    if (scale - 1.0).abs() < SCALE_SNAP {
+    let snapped = (scale - 1.0).abs() < SCALE_SNAP;
+    let (mut dx, mut dy) = if snapped {
         scale = 1.0;
-    }
-    let mut xs: Vec<f64> = used.iter().map(|(o, q)| q.x - scale * o.x).collect();
-    let mut ys: Vec<f64> = used.iter().map(|(o, q)| q.y - scale * o.y).collect();
-    dx = if scale == 1.0 {
-        median(&mut xs)
+        let mut xs: Vec<f64> = used.iter().map(|(o, q)| q.x - o.x).collect();
+        let mut ys: Vec<f64> = used.iter().map(|(o, q)| q.y - o.y).collect();
+        (median(&mut xs), median(&mut ys))
     } else {
-        mnx - scale * mox
-    };
-    dy = if scale == 1.0 {
-        median(&mut ys)
-    } else {
-        mny - scale * moy
+        (mnx - scale * mox, mny - scale * moy)
     };
     if dx.abs() < SHIFT_SNAP {
         dx = 0.0;
@@ -603,24 +655,37 @@ fn estimate_alignment(old_size: Size, old: &[Run], new_size: Size, new: &[Run]) 
     if dy.abs() < SHIFT_SNAP {
         dy = 0.0;
     }
-    let used = inliers(scale, dx, dy);
-    let residual = if used.is_empty() {
-        0.0
-    } else {
-        (used
-            .iter()
-            .map(|(o, q)| {
-                let p = Point {
-                    x: scale * o.x + dx,
-                    y: scale * o.y + dy,
-                };
-                (p.x - q.x).powi(2) + (p.y - q.y).powi(2)
-            })
-            .sum::<f64>()
-            / used.len() as f64)
-            .sqrt()
-    };
-    let identity = scale == 1.0 && dx == 0.0 && dy == 0.0;
+    (scale, dx, dy)
+}
+
+/// Root mean square distance of the mapped old points to the new ones.
+fn rms_residual(used: &[(Point, Point)], scale: f64, dx: f64, dy: f64) -> f64 {
+    if used.is_empty() {
+        return 0.0;
+    }
+    let sum: f64 = used
+        .iter()
+        .map(|(o, q)| (scale * o.x + dx - q.x).powi(2) + (scale * o.y + dy - q.y).powi(2))
+        .sum();
+    (sum / count_f64(used.len())).sqrt()
+}
+
+/// Fits scale and shift to texts found once on both sheets (see the module docs).
+fn estimate_alignment(old_size: Size, old: &[Run], new_size: Size, new: &[Run]) -> Alignment {
+    let pairs = unique_matches(old, new);
+    if pairs.len() < MIN_MATCHES {
+        return fallback_alignment(old_size, new_size);
+    }
+    let (scale, dx, dy) = rough_fit(&pairs);
+    let used = inliers(&pairs, scale, dx, dy);
+    if used.len() < MIN_MATCHES {
+        return fallback_alignment(old_size, new_size);
+    }
+    let (scale, dx, dy) = refine(&used, scale);
+    let used = inliers(&pairs, scale, dx, dy);
+    // `refine` snaps to exact values, so these comparisons are exact on purpose.
+    let identity =
+        (scale - 1.0).abs() < f64::EPSILON && dx.abs() < f64::EPSILON && dy.abs() < f64::EPSILON;
     Alignment {
         scale,
         dx,
@@ -631,7 +696,7 @@ fn estimate_alignment(old_size: Size, old: &[Run], new_size: Size, new: &[Run]) 
             AlignmentMethod::TextRuns
         },
         matched: u32::try_from(used.len()).unwrap_or(u32::MAX),
-        residual,
+        residual: rms_residual(&used, scale, dx, dy),
     }
 }
 
@@ -688,6 +753,8 @@ enum Found {
         offset: (f64, f64),
         old_text: Option<String>,
         new_text: Option<String>,
+        /// The region of the changed text, if it differs from the moved old one.
+        region: Option<OrientedBox>,
     },
     Removed {
         old_text: Option<String>,
@@ -703,6 +770,15 @@ struct PairData<'a> {
     new_text: &'a SheetText,
     /// Runs of the new sheet taken by a characteristic.
     claimed: Vec<bool>,
+}
+
+/// A characteristic to carry with its old text key and what the passes found.
+struct Entry<'c> {
+    c: &'c Characteristic,
+    subject: Subject,
+    key: Vec<String>,
+    old_idx: Vec<usize>,
+    found: Option<Found>,
 }
 
 /// Builds the plan for importing `input.revision` with sheet pairs `pairs` (from
@@ -752,13 +828,6 @@ pub fn plan_revision(
     }
 
     // Subjects in placement order, with their old text key.
-    struct Entry<'c> {
-        c: &'c Characteristic,
-        subject: Subject,
-        key: Vec<String>,
-        old_idx: Vec<usize>,
-        found: Option<Found>,
-    }
     let mut entries: Vec<Entry<'_>> = project
         .characteristics
         .iter()
@@ -800,16 +869,16 @@ pub fn plan_revision(
                 offset: (0.0, 0.0),
                 old_text: e.c.sources.first().and_then(|s| s.raw_text.clone()),
                 new_text: None,
+                region: None,
             });
         }
     }
     // Pass 1: the same text at the aligned place. Copies of one callout (D-22) share a region,
     // so claimed runs still count here.
-    for i in 0..entries.len() {
-        if entries[i].found.is_some() {
+    for e in &mut entries {
+        if e.found.is_some() {
             continue;
         }
-        let e = &entries[i];
         let Some(region) = e.subject.region else {
             continue;
         };
@@ -822,21 +891,21 @@ pub fn plan_revision(
                 d.claimed[j] = true;
             }
             let text = old_text_of(e);
-            entries[i].found = Some(Found::Kept {
+            e.found = Some(Found::Kept {
                 outcome: CarryOutcome::Unchanged,
                 offset: (0.0, 0.0),
                 old_text: text.clone(),
                 new_text: text,
+                region: None,
             });
         }
     }
     // Pass 2: the same text elsewhere, nearest first, among runs nobody took.
     let mut by_region: HashMap<(SheetId, [u64; 5]), (f64, f64)> = HashMap::new();
-    for i in 0..entries.len() {
-        if entries[i].found.is_some() {
+    for e in &mut entries {
+        if e.found.is_some() {
             continue;
         }
-        let e = &entries[i];
         let Some(region) = e.subject.region else {
             continue;
         };
@@ -863,36 +932,34 @@ pub fn plan_revision(
                 d.claimed[j] = true;
             }
             let text = old_text_of(e);
-            entries[i].found = Some(Found::Kept {
+            e.found = Some(Found::Kept {
                 outcome: CarryOutcome::Moved,
                 offset,
                 old_text: text.clone(),
                 new_text: text,
+                region: None,
             });
         }
     }
     // Pass 3: other text at the place is a change, nothing is a removal.
     let unit_of = |sheet: SheetId| -> Unit { project.sheet(sheet).map_or(Unit::Mm, |s| s.unit) };
-    for i in 0..entries.len() {
-        if entries[i].found.is_some() {
+    for e in &mut entries {
+        if e.found.is_some() {
             continue;
         }
-        let e = &entries[i];
         let old_text = old_text_of(e);
         let (Some(region), Some(d)) = (e.subject.region, data.get_mut(&e.subject.sheet)) else {
             continue;
         };
-        let new_region = map_box(&d.map, &region, (0.0, 0.0));
-        let at: Vec<usize> = runs_in(&d.new_runs, &new_region)
-            .into_iter()
-            .filter(|&j| !d.claimed[j])
-            .collect();
+        let mapped = map_box(&d.map, &region, (0.0, 0.0));
+        let at = gather(d, &mapped);
         let found = if at.is_empty() {
             Found::Removed { old_text }
         } else {
             for &j in &at {
                 d.claimed[j] = true;
             }
+            let new_region = cluster_region(&d.new_runs, &at);
             let text = read_text(
                 d,
                 &at,
@@ -905,9 +972,10 @@ pub fn plan_revision(
                 offset: (0.0, 0.0),
                 old_text,
                 new_text: Some(text),
+                region: Some(new_region),
             }
         };
-        entries[i].found = Some(found);
+        e.found = Some(found);
     }
 
     // Carried and removed items.
@@ -920,6 +988,7 @@ pub fn plan_revision(
                 offset,
                 old_text,
                 new_text,
+                region: changed_region,
             }) => {
                 let Some(d) = data.get(&e.subject.sheet) else {
                     continue;
@@ -956,6 +1025,9 @@ pub fn plan_revision(
                             if s.sheet == primary && outcome == CarryOutcome::Changed {
                                 moved.raw_text.clone_from(&new_text);
                                 moved.text_source = TextSource::PdfText;
+                                if let Some(region) = changed_region {
+                                    moved.region = region;
+                                }
                             }
                             Some(moved)
                         })
@@ -987,23 +1059,22 @@ pub fn plan_revision(
     for (index, pairing) in pairs.iter_mut().enumerate() {
         let empty_runs = SheetText::default();
         let (new_runs, old_runs, map, claimed, new_t) =
-            match pairing.old_sheet.and_then(|o| data.get(&o)) {
-                Some(d) => (
+            if let Some(d) = pairing.old_sheet.and_then(|o| data.get(&o)) {
+                (
                     d.new_runs.clone(),
                     d.old_runs.clone(),
                     d.map,
                     d.claimed.clone(),
                     d.new_text,
-                ),
-                None => {
-                    let t = input
-                        .new_text
-                        .get(pairing.new_index as usize)
-                        .unwrap_or(&empty_runs);
-                    let runs = runs_of(t);
-                    let n = runs.len();
-                    (runs, Vec::new(), SheetMap::IDENTITY, vec![false; n], t)
-                }
+                )
+            } else {
+                let t = input
+                    .new_text
+                    .get(pairing.new_index as usize)
+                    .unwrap_or(&empty_runs);
+                let runs = runs_of(t);
+                let n = runs.len();
+                (runs, Vec::new(), SheetMap::IDENTITY, vec![false; n], t)
             };
         let old_here = presence(&old_runs, &map);
         let in_old = |r: &Run| {
@@ -1136,6 +1207,61 @@ pub fn plan_revision(
     }
 }
 
+/// The runs nobody took that a changed callout at `region` is made of: those whose box meets
+/// the region (grown by [`REGION_MARGIN`]), and the runs of one reading direction next to
+/// them ([`CLUSTER_GAP_EM`]), so a longer new text is read whole.
+fn gather(d: &PairData<'_>, region: &OrientedBox) -> Vec<usize> {
+    let bounds = grow(aabb(region), REGION_MARGIN);
+    let mut taken: Vec<bool> = d
+        .new_runs
+        .iter()
+        .enumerate()
+        .map(|(j, r)| !d.claimed[j] && near_strict(&r.bbox, &bounds))
+        .collect();
+    // Only runs near the region can join; a callout is never this long.
+    let window = grow(
+        bounds,
+        40.0 * d.new_runs.iter().map(|r| r.font_size).fold(1.0, f64::max),
+    );
+    let near: Vec<usize> = (0..d.new_runs.len())
+        .filter(|&j| !d.claimed[j] && near_strict(&d.new_runs[j].bbox, &window))
+        .collect();
+    loop {
+        let mut grew = false;
+        for &j in &near {
+            if taken[j] {
+                continue;
+            }
+            let r = &d.new_runs[j];
+            let next = near.iter().any(|&k| {
+                let o = &d.new_runs[k];
+                taken[k] && same_direction(o.rotation, r.rotation) && {
+                    let gap = CLUSTER_GAP_EM * o.font_size.max(r.font_size) / 2.0;
+                    near_strict(&grow(o.bbox, gap), &grow(r.bbox, gap))
+                }
+            });
+            if next {
+                taken[j] = true;
+                grew = true;
+            }
+        }
+        if !grew {
+            break;
+        }
+    }
+    (0..taken.len()).filter(|&j| taken[j]).collect()
+}
+
+/// The axis aligned box around an oriented box.
+fn aabb(b: &OrientedBox) -> Rect {
+    let c = b.corners();
+    let x0 = c.iter().map(|p| p.x).fold(f64::MAX, f64::min);
+    let x1 = c.iter().map(|p| p.x).fold(f64::MIN, f64::max);
+    let y0 = c.iter().map(|p| p.y).fold(f64::MAX, f64::min);
+    let y1 = c.iter().map(|p| p.y).fold(f64::MIN, f64::max);
+    Rect::new(x0, y0, x1 - x0, y1 - y0)
+}
+
 /// Searches the old text of a region elsewhere on the new sheet, from its longest run: the
 /// shift (after the alignment) of the nearest place where the region holds the same text in
 /// runs nobody took.
@@ -1247,8 +1373,6 @@ fn union(a: &Rect, b: &Rect) -> Rect {
 /// Groups runs of one reading direction whose boxes, grown by [`CLUSTER_GAP_EM`], touch. In
 /// the order of their first run.
 fn clusters(runs: &[Run], idx: &[usize]) -> Vec<Vec<usize>> {
-    let n = idx.len();
-    let mut parent: Vec<usize> = (0..n).collect();
     fn root(parent: &mut [usize], mut i: usize) -> usize {
         while parent[i] != i {
             parent[i] = parent[parent[i]];
@@ -1256,9 +1380,10 @@ fn clusters(runs: &[Run], idx: &[usize]) -> Vec<Vec<usize>> {
         }
         i
     }
-    for a in 0..n {
-        for b in a + 1..n {
-            let (ra, rb) = (&runs[idx[a]], &runs[idx[b]]);
+    let mut parent: Vec<usize> = (0..idx.len()).collect();
+    for (a, &ia) in idx.iter().enumerate() {
+        for (b, &ib) in idx.iter().enumerate().skip(a + 1) {
+            let (ra, rb) = (&runs[ia], &runs[ib]);
             if !same_direction(ra.rotation, rb.rotation) {
                 continue;
             }
@@ -1273,9 +1398,9 @@ fn clusters(runs: &[Run], idx: &[usize]) -> Vec<Vec<usize>> {
         }
     }
     let mut groups: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for a in 0..n {
+    for (a, &i) in idx.iter().enumerate() {
         let r = root(&mut parent, a);
-        groups.entry(r).or_default().push(idx[a]);
+        groups.entry(r).or_default().push(i);
     }
     groups.into_values().collect()
 }
@@ -1297,12 +1422,14 @@ fn cluster_region(runs: &[Run], cluster: &[usize]) -> OrientedBox {
         .map_or(Rect::new(0.0, 0.0, 1.0, 1.0), |r| grow(r, 1.0));
     let rotation = runs[cluster[0]].rotation.rem_euclid(360.0);
     let quarter = (rotation / 90.0).round().rem_euclid(4.0);
-    let turned = (rotation - quarter * 90.0).abs() <= SAME_DIRECTION_DEG && quarter % 2.0 == 1.0;
+    let near = |q: f64| (quarter - q).abs() < 0.5;
+    let turned =
+        (rotation - quarter * 90.0).abs() <= SAME_DIRECTION_DEG && (near(1.0) || near(3.0));
     let (width, height, angle) = if turned {
         (
             rect.size.height,
             rect.size.width,
-            if quarter == 1.0 { 90.0 } else { -90.0 },
+            if near(1.0) { 90.0 } else { -90.0 },
         )
     } else {
         (rect.size.width, rect.size.height, 0.0)
@@ -1534,7 +1661,7 @@ mod tests {
     use dimo_pdf::TextRun;
 
     fn run(text: &str, x: f64, y: f64) -> RegionRun {
-        let bbox = Rect::new(x, y, 6.0 * text.chars().count() as f64, 10.0);
+        let bbox = Rect::new(x, y, 6.0 * count_f64(text.chars().count()), 10.0);
         RegionRun {
             run: TextRun {
                 text: text.to_owned(),

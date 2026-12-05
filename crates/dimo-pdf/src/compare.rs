@@ -313,14 +313,17 @@ mod tests {
     #[test]
     fn equal_images_have_no_difference() {
         let a = image(60, 40, &[(5, 5, 20, 2), (30, 10, 3, 20)]);
-        assert!(ink_difference(&a, &a.clone(), &DiffOptions::default()).is_empty());
+        assert_eq!(
+            ink_difference(&a, &a.clone(), &DiffOptions::default()),
+            Vec::new()
+        );
     }
 
     #[test]
     fn a_shift_within_the_tolerance_is_no_difference() {
         let a = image(60, 40, &[(5, 5, 20, 2)]);
         let b = image(60, 40, &[(6, 6, 20, 2)]);
-        assert!(ink_difference(&a, &b, &DiffOptions::default()).is_empty());
+        assert_eq!(ink_difference(&a, &b, &DiffOptions::default()), Vec::new());
     }
 
     #[test]
@@ -353,7 +356,10 @@ mod tests {
     fn a_few_stray_pixels_do_not_count() {
         let old = image(60, 40, &[]);
         let new = image(60, 40, &[(30, 20, 1, 1)]);
-        assert!(ink_difference(&old, &new, &DiffOptions::default()).is_empty());
+        assert_eq!(
+            ink_difference(&old, &new, &DiffOptions::default()),
+            Vec::new()
+        );
     }
 
     #[test]
