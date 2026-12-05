@@ -21,10 +21,12 @@ pub mod flags;
 pub mod frames;
 pub mod interpret;
 pub mod layout;
+pub mod notes;
 pub mod read;
 pub mod reinterpret;
 mod spatial;
 pub mod symbols;
+pub mod tables;
 
 pub use box_select::{BoxSelectContext, Proposed, box_select, box_select_with_notes};
 pub use interpret::{

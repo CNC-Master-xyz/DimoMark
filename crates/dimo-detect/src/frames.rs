@@ -614,9 +614,9 @@ fn read_group(
         }
         if is_unread_symbol(&first) {
             let mut with_symbol = rows.clone();
-            with_symbol[0][0] = "\u{2316}".to_owned();
+            "\u{2316}".clone_into(&mut with_symbol[0][0]);
             if dimo_notation::parse_frame_cells(&with_symbol).is_ok() {
-                rows[0][0] = "?".to_owned();
+                "?".clone_into(&mut rows[0][0]);
                 push(rows, Err(no_symbol()), true, span);
             }
         }
@@ -650,13 +650,13 @@ fn attach(frames: &mut [DetectedFrame], runs: &[TextRun]) {
         let Some(turn) = Turn::of_rotation(frame.region.angle) else {
             continue;
         };
-        let c = turn.to_frame(frame.region.center);
+        let center = turn.to_frame(frame.region.center);
         let (w, h) = (frame.region.size.width, frame.region.size.height);
         let f = Span {
-            u0: c.0 - w / 2.0,
-            u1: c.0 + w / 2.0,
-            v0: c.1 - h / 2.0,
-            v1: c.1 + h / 2.0,
+            u0: center.0 - w / 2.0,
+            u1: center.0 + w / 2.0,
+            v0: center.1 - h / 2.0,
+            v1: center.1 + h / 2.0,
         };
         let mut best: Option<(f64, usize)> = None;
         for (index, run) in runs.iter().enumerate() {

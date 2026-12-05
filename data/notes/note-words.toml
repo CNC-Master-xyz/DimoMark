@@ -1,0 +1,29 @@
+# Words of the note detection (FR-CHR-05, FR-CHR-07, FR-REC-12): headings of note blocks
+# and phrases of single statements that are requirements. English and German.
+#
+# Read by `dimo_detect::NoteWords`. Users can add their own file in the same format; its
+# entries are added to these. Unknown keys are errors. The format is described in
+# `data/notes/README.md`.
+#
+# Matching ignores case, repeated spaces and a colon or full stop at the end.
+
+format_version = 1
+
+# A text run that is one of these words alone starts a note block: the lines below it are
+# its notes. `NOTE: TEXT` on one line is a block of one note.
+headings = [
+  "NOTES", "NOTE", "GENERAL NOTES", "DRAWING NOTES",
+  "HINWEISE", "HINWEIS", "ALLGEMEINE HINWEISE",
+  "ANMERKUNGEN", "ANMERKUNG", "BEMERKUNGEN", "BEMERKUNG",
+]
+
+# A text outside a note block that holds one of these phrases as whole words is a
+# requirement of the given kind. Kinds: note, material_process, surface_texture.
+[[statement]]
+kind = "note"
+phrases = [
+  "BREAK ALL SHARP EDGES", "BREAK SHARP EDGES", "BREAK ALL EDGES",
+  "REMOVE ALL BURRS", "REMOVE BURRS", "DEBURR ALL EDGES", "DEBURR",
+  "ALLE KANTEN GEBROCHEN", "KANTEN GEBROCHEN", "SCHARFE KANTEN BRECHEN", "KANTEN BRECHEN",
+  "ALLE KANTEN ENTGRATET", "KANTEN ENTGRATET", "ENTGRATEN", "GRATFREI",
+]

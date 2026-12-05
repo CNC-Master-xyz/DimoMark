@@ -346,7 +346,7 @@ mod tests {
         assert_eq!(lines.v.len(), 1);
         assert_eq!(AxisLines::between(&lines.h, 5.0, 15.0).len(), 1);
         assert_eq!(AxisLines::between(&lines.h, 0.0, 40.0).len(), 2);
-        assert!(AxisLines::between(&lines.h, 40.0, 5.0).is_empty());
+        assert_eq!(AxisLines::between(&lines.h, 40.0, 5.0).len(), 0);
         assert!(lines.h[0].covers(0.0, 100.0, 0.1));
         assert!(!lines.h[0].covers(-5.0, 100.0, 0.1));
         // Pieces of one line are joined, a gap keeps them apart.
@@ -374,6 +374,6 @@ mod tests {
         let grid = SegmentGrid::new(&segments);
         assert_eq!(grid.in_rect(&Rect::new(0.0, 0.0, 40.0, 40.0)).len(), 1);
         assert_eq!(grid.in_rect(&Rect::new(0.0, 0.0, 300.0, 300.0)).len(), 2);
-        assert!(grid.in_rect(&Rect::new(100.0, 0.0, 40.0, 40.0)).is_empty());
+        assert_eq!(grid.in_rect(&Rect::new(100.0, 0.0, 40.0, 40.0)).len(), 0);
     }
 }

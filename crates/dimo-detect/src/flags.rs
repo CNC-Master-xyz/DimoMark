@@ -367,16 +367,19 @@ mod tests {
         // Open.
         let mut open = outline(&triangle);
         open.pop();
-        assert!(detect(&runs, open, Vec::new()).is_empty());
+        assert_eq!(detect(&runs, open, Vec::new()).len(), 0);
         // A leader line ends on a corner.
         let mut joined = outline(&triangle);
         joined.push(LineSegment {
             from: Point { x: 120.0, y: 112.0 },
             to: Point { x: 135.0, y: 120.0 },
         });
-        assert!(detect(&runs, joined, Vec::new()).is_empty());
+        assert_eq!(detect(&runs, joined, Vec::new()).len(), 0);
         // The number is outside.
-        assert!(detect(&[run("3", 130.0, 100.0)], outline(&triangle), Vec::new()).is_empty());
+        assert_eq!(
+            detect(&[run("3", 130.0, 100.0)], outline(&triangle), Vec::new()).len(),
+            0
+        );
         // Not a number, zero, too long.
         for text in ["A", "0", "1234", "3."] {
             assert!(
@@ -386,14 +389,18 @@ mod tests {
         }
         // An oval is no circle; a huge circle is a hole.
         let runs = [run("5", 403.5, 100.0)];
-        assert!(detect(&runs, Vec::new(), vec![Rect::new(390.0, 95.0, 32.0, 20.0)]).is_empty());
-        assert!(
+        assert_eq!(
+            detect(&runs, Vec::new(), vec![Rect::new(390.0, 95.0, 32.0, 20.0)]).len(),
+            0
+        );
+        assert_eq!(
             detect(
                 &runs,
                 Vec::new(),
                 vec![Rect::new(356.0, 55.0, 100.0, 100.0)]
             )
-            .is_empty()
+            .len(),
+            0
         );
     }
 

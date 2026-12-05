@@ -228,15 +228,12 @@ impl SymbolSets {
                     })
                 })
                 .flatten();
-            match hit {
-                Some((token, means)) => {
-                    out.push_str(means);
-                    at += token.len();
-                }
-                None => {
-                    out.push(chars[at]);
-                    at += 1;
-                }
+            if let Some((token, means)) = hit {
+                out.push_str(means);
+                at += token.len();
+            } else {
+                out.push(chars[at]);
+                at += 1;
             }
         }
         out
