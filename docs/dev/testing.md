@@ -62,6 +62,7 @@ terminal. Release builds ignore all of them (NFR-SEC-01).
 | `DIMO_DEV_OPEN=<path>` | Create a project from this PDF, or open this `.dimo` file, at startup |
 | `DIMO_DEV_UI_SCRIPT=<file>` | Play these UI steps once the project (or, without one, the start screen) is shown (steps in `src/lib/dev/ui-script.ts`) |
 | `DIMO_DEV_EXPORT_DIR=<dir>` | Exports skip the save dialog and write their suggested file name here |
+| `DIMO_DEV_IMPORT_RESULTS=<file>[;<file>...]` | "Import results" skips the open dialog and reads these result files, one per pick in this order, the last one again after that (A.4) |
 | `DIMO_DEV_SAVE_AS=<file>` | "Save as" skips the save dialog and saves here |
 | `DIMO_DEV_NEW_DRAWING=<pdf>` | "New project" skips the open dialog and uses this PDF (start screen and setup pane, T3.17) |
 | `DIMO_DEV_FIRST_RUN=1` | Show the first run dialog in a scripted run. Runs with `DIMO_DEV_OPEN` or `DIMO_DEV_UI_SCRIPT` skip it otherwise, so the scripts need not answer it |
@@ -156,7 +157,7 @@ A `report` step reads the app once and writes two lines to the log (MF D.9):
 
 - `ui: report-json <label> {...}`: one JSON object with a section per area (`measure`, `card`,
   `view`, `exports`, `project`, `balloons`, `selection`, `focus`, `editor`, `numbering`,
-  `tools`, `limits`, `ribbon`, `guide`; the type is `SmokeReport` in `apps/desktop/src/lib/dev/report.ts`).
+  `tools`, `limits`, `ribbon`, `guide`, `import`; the type is `SmokeReport` in `apps/desktop/src/lib/dev/report.ts`).
   Read it with `node scripts/e2e/report.mjs <log> <label> [path]`, for example
   `node scripts/e2e/report.mjs "$WORK/main.log" final project.locked` or `balloons.length`.
   Write new checks against this line, and put new facts into a section of `SmokeReport`.

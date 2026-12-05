@@ -6,6 +6,21 @@ function empty(): SmokeReport {
   return {
     measure: { samples: 0, results: 0, verdicts: [], overall: null, commits: null },
     card: { proposals: [], region: null },
+    import: {
+      open: false,
+      file: null,
+      profile: "",
+      policy: "skip",
+      problem: null,
+      matched: 0,
+      unmatched: 0,
+      invalid: 0,
+      conflicts: 0,
+      unchanged: 0,
+      results: 0,
+      new_parts: [],
+      done: null,
+    },
     view: {
       current: "drawing",
       theme: "light",

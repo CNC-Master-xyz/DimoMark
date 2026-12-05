@@ -179,6 +179,10 @@ pub enum ArgumentReason {
     Region,
     /// A document id is not a content hash.
     DocumentId,
+    /// No result file is open for the import: choose the file again (A.4).
+    ImportFile,
+    /// A name of a saved mapping is empty, too long or one too many are saved (A.4).
+    ProfileName,
     /// Tauri could not read the arguments of the call (set by the frontend, which receives
     /// that error as plain text).
     Unreadable,

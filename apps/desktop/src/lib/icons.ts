@@ -25,6 +25,7 @@ import CirclePlus from "@lucide/svelte/icons/circle-plus";
 import CircleX from "@lucide/svelte/icons/circle-x";
 import ClipboardList from "@lucide/svelte/icons/clipboard-list";
 import ClipboardPaste from "@lucide/svelte/icons/clipboard-paste";
+import FileInput from "@lucide/svelte/icons/file-input";
 import Eraser from "@lucide/svelte/icons/eraser";
 import ExternalLink from "@lucide/svelte/icons/external-link";
 import Eye from "@lucide/svelte/icons/eye";
@@ -107,6 +108,7 @@ export const icons = {
   openDemo: PencilRuler,
   openSample: FolderCheck,
   openProject: FolderOpen,
+  importResults: FileInput,
   paste: ClipboardPaste,
   place: CirclePlus,
   previewNumbers: Eye,

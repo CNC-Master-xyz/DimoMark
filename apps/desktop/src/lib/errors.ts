@@ -9,6 +9,7 @@ import type {
   ProjectReason,
   RecentReason,
   RejectReason,
+  ResultFileReason,
   TableImportReason,
 } from "./ipc/bindings";
 import { m } from "./paraglide/messages.js";
@@ -84,6 +85,8 @@ const ARGUMENT: Texts<ArgumentReason> = {
   document_id: m.error_argument_document_id,
   unreadable: m.error_argument_unreadable,
   request: m.error_argument_request,
+  import_file: m.error_argument_import_file,
+  profile_name: m.error_argument_profile_name,
 };
 
 const PROJECT: Texts<ProjectReason> = {
@@ -141,6 +144,15 @@ const TABLE_IMPORT: Texts<TableImportReason> = {
   settings_conflict: m.table_import_settings_conflict,
 };
 
+const RESULT_FILE: Texts<ResultFileReason> = {
+  too_large: m.import_file_too_large,
+  too_many_rows: m.import_file_too_many_rows,
+  not_text: m.import_file_not_text,
+  unsupported: m.import_file_unsupported,
+  damaged: m.import_file_damaged,
+  unreadable: m.import_file_unreadable,
+};
+
 /** Every reason table by the name of its generated type, for the translation test. */
 export const REASON_TEXTS = {
   RejectReason: REJECT,
@@ -153,6 +165,7 @@ export const REASON_TEXTS = {
   InternalReason: INTERNAL,
   AutosaveReason: AUTOSAVE,
   TableImportReason: TABLE_IMPORT,
+  ResultFileReason: RESULT_FILE,
 } as const satisfies Record<string, Texts<string>>;
 
 /** Translated reason of a refused document command. */
@@ -168,6 +181,11 @@ export function autosaveFailedText(reason: AutosaveReason): string {
 /** Translated reason why a company table file was refused (FR-TOL-07). */
 export function tableImportText(reason: TableImportReason): string {
   return TABLE_IMPORT[reason]();
+}
+
+/** Translated reason why a result file was refused (FR-MEA-04). */
+export function resultFileText(reason: ResultFileReason): string {
+  return RESULT_FILE[reason]();
 }
 
 /**

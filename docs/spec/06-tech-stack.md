@@ -27,7 +27,7 @@ Fixed requirement: **Tauri**. Everything else is chosen below. All listed depend
 | Parser | winnow | MIT | Fast parser combinators with good error reporting |
 | Spreadsheet write | rust_xlsxwriter | MIT / Apache 2.0 | Clean new workbooks |
 | Spreadsheet templates | umya-spreadsheet | MIT | Read, modify, write existing templates with formatting |
-| Spreadsheet / CSV read | calamine, csv | MIT | Measurement imports |
+| Spreadsheet / CSV read | csv, own `.xlsx` reader on zip and roxmltree | MIT / Apache 2.0 | Measurement imports (A.4): first sheet only, no calamine, so no new dependency |
 | Reports to PDF | Typst as a library | Apache 2.0 | Text based, versionable templates, high quality PDF, sandboxed rendering |
 | XML (QIF) | quick-xml + serde | MIT | QIF plans and results |
 | Project container | zip + serde_json, schemars for JSON Schema | MIT | Documented, diffable format |

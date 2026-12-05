@@ -40,6 +40,26 @@ export interface SmokeReport {
     /** Commit times of the grid in ms (dev tools), `null` when none were taken. */
     commits: { count: number; mean: number; max: number } | null;
   };
+  /**
+   * The result import dialog (A.4): whether it is open, the file, the policy and the preview
+   * counts of Rust, and what the last import wrote. JSON line only.
+   */
+  import: {
+    open: boolean;
+    file: string | null;
+    /** Name of the saved mapping in use, empty for the suggested or an edited one. */
+    profile: string;
+    policy: string;
+    problem: string | null;
+    matched: number;
+    unmatched: number;
+    invalid: number;
+    conflicts: number;
+    unchanged: number;
+    results: number;
+    new_parts: string[];
+    done: { results: number; new_parts: number } | null;
+  };
   /** The open proposal card of box select (T2.6) and the box it was read from, in sheet space. */
   card: {
     proposals: ({ text: string; leg: string | null } & ReportedLimits)[];

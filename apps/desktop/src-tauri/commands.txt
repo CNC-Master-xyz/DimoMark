@@ -75,6 +75,15 @@ measurement_state
 changed_since_issued_report
 delete_check
 
+# result_import
+open_result_file
+preview_result_import
+apply_result_import
+close_result_import
+result_import_profiles
+save_result_import_profile
+delete_result_import_profile
+
 # settings
 app_settings
 set_app_settings

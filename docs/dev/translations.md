@@ -181,6 +181,11 @@ with "du"; short hints may use the infinitive ("Leer lassen"), never "Sie".
 | open | offen | Overall verdict while results are missing or not evaluated |
 | verdict, overall | Bewertung, Gesamt / Gesamtergebnis | |
 | inspector | Prüfer | Of a part |
+| import results | Ergebnisse importieren | Measure tab; from a CSV or Excel file |
+| mapping, saved mapping | Zuordnung, gespeicherte Zuordnung | How the columns of a result file are read; saved per user |
+| header row | Kopfzeile | The row of a result file with the serial numbers |
+| column | Spalte | Named by its letter (A, B, ...) as in a spreadsheet |
+| decimal sign | Dezimalzeichen | Automatic, point, comma: Automatisch, Punkt, Komma |
 
 ### Reports and exports
 

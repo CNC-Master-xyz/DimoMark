@@ -237,6 +237,34 @@ export const commands = {
 	 *  frontend asks before such a deletion and shows the count (rule 2, MF F8).
 	 */
 	deleteCheck: (ids: CharId[]) => typedError<DeleteCheck, CommandError>(__TAURI_INVOKE("delete_check", { ids })),
+	/**
+	 *  Lets the user choose a result file (CSV or spreadsheet), reads it and suggests a mapping
+	 *  from its header row (FR-MEA-04). Needs an open project. A refused file is reported with its
+	 *  reason; nothing in the project changes.
+	 */
+	openResultFile: () => typedError<ResultFileOpened, CommandError>(__TAURI_INVOKE("open_result_file")),
+	/**
+	 *  What importing the open result file with `mapping` would do (FR-MEA-04): matched and left
+	 *  out rows, bad values and the cells that would overwrite a result. Nothing changes.
+	 */
+	previewResultImport: (mapping: ImportMapping, policy: ConflictPolicy) => typedError<ImportPreview, CommandError>(__TAURI_INVOKE("preview_result_import", { mapping, policy })),
+	/**
+	 *  Imports the open result file with `mapping` as one undo step (FR-MEA-04). The plan is made
+	 *  again against the project as it is now. A cell with a different result is kept or replaced
+	 *  by `policy`; nothing is overwritten otherwise.
+	 */
+	applyResultImport: (mapping: ImportMapping, policy: ConflictPolicy) => typedError<ResultImportApplied, CommandError>(__TAURI_INVOKE("apply_result_import", { mapping, policy })),
+	/**  Forgets the open result file, after the dialog closed. */
+	closeResultImport: () => typedError<null, CommandError>(__TAURI_INVOKE("close_result_import")),
+	/**  The saved mappings of the user. */
+	resultImportProfiles: () => typedError<ImportProfile[], CommandError>(__TAURI_INVOKE("result_import_profiles")),
+	/**
+	 *  Saves `mapping` under `name` for this user, replacing a mapping of that name. Returns the
+	 *  list. The mappings are not part of any project.
+	 */
+	saveResultImportProfile: (name: string, mapping: ImportMapping) => typedError<ImportProfile[], CommandError>(__TAURI_INVOKE("save_result_import_profile", { name, mapping })),
+	/**  Removes the saved mapping called `name`. Returns the list. */
+	deleteResultImportProfile: (name: string) => typedError<ImportProfile[], CommandError>(__TAURI_INVOKE("delete_result_import_profile", { name })),
 	/**  The settings of the user and the operating system user name. */
 	appSettings: () => __TAURI_INVOKE<SettingsView>("app_settings"),
 	/**
@@ -348,6 +376,10 @@ export type ArgumentReason =
 "region" | 
 /**  A document id is not a content hash. */
 "document_id" | 
+/**  No result file is open for the import: choose the file again (A.4). */
+"import_file" | 
+/**  A name of a saved mapping is empty, too long or one too many are saved (A.4). */
+"profile_name" | 
 /**
  *  Tauri could not read the arguments of the call (set by the frontend, which receives
  *  that error as plain text).
@@ -1504,6 +1536,13 @@ export type ConfidenceField =
 /**  The source region: which text belongs to the callout (token grouping). */
 "region";
 
+/**  What to do with a cell that holds a different result already. */
+export type ConflictPolicy = 
+/**  Keep the result in the project. */
+"skip" | 
+/**  Replace it with the value of the file; one undo step brings it back. */
+"replace";
+
 /**  Where the corner handles start (R01 decision 8). */
 export type CornerStart = {
 	/**  The sheet edges found in the photo, if they were easy to find. */
@@ -1552,6 +1591,18 @@ export type DecimalPlaceRule = {
 	/**  Symmetric tolerance, positive. */
 	tolerance: string,
 };
+
+/**  The decimal sign of the numbers in the file. */
+export type DecimalSign = 
+/**
+ *  A number has one separator, point or comma, as in typed text. With both, the last one is
+ *  the decimal sign.
+ */
+"auto" | 
+/**  Point: a comma in a number is a thousands separator. */
+"point" | 
+/**  Comma: a point in a number is a thousands separator. */
+"comma";
 
 /**
  *  The answer of [`Project::delete_check`]: the results that go with deleted characteristics.
@@ -2227,6 +2278,135 @@ export type ImagePreview = {
 	from_view: Homography,
 };
 
+/**  A cell of the file that would overwrite a different result of the project. */
+export type ImportConflict = {
+	/**  Serial number of the part. */
+	serial: string,
+	/**  Display number of the characteristic. */
+	number: string,
+	/**  Row of the file, one based. */
+	row: number,
+	/**  The result in the project. */
+	current: ResultValue,
+	/**  The value in the file. */
+	incoming: ResultValue,
+};
+
+/**  One row or cell that is not imported, with the reason. */
+export type ImportIssue = {
+	/**  Why. */
+	reason: ImportIssueReason,
+	/**  Row of the file, one based. */
+	row: number,
+	/**  Column of the cell, zero based; `null` if the whole row is meant. */
+	column: number | null,
+	/**  The text of the cell, cut if long. */
+	text: string,
+};
+
+/**  Why a row or cell of the file is not imported. */
+export type ImportIssueReason = 
+/**  No characteristic of the project has this number. */
+"unknown_characteristic" | 
+/**  The characteristic exists but is not measured (not inspected or rejected). */
+"not_measured" | 
+/**  The characteristic number is empty although the row has other cells. */
+"empty_number" | 
+/**  The serial number is empty. */
+"empty_serial" | 
+/**  The value is not a number, for a characteristic with a measured value. */
+"not_a_number" | 
+/**  The value is not an OK or not OK word, for a characteristic with an attribute result. */
+"not_an_attribute" | 
+/**  The same part and characteristic occur twice in the file; the first one counts. */
+"duplicate_cell" | 
+/**  Two columns of the header hold the same serial number; the first column counts. */
+"duplicate_serial";
+
+/**  How the table is laid out (FR-MEA-04). */
+export type ImportLayout = 
+/**
+ *  One row per characteristic, one column per part. The header row holds the serial
+ *  numbers, the first column the characteristic numbers.
+ */
+"characteristic_rows" | 
+/**
+ *  One row per measurement: a column for the characteristic number, one for the serial
+ *  number of the part and one for the value.
+ */
+"measurement_rows";
+
+/**
+ *  How a result file is read: the layout and the columns. Columns are zero based, rows one
+ *  based as the user sees them. Fields of the other layout are ignored.
+ */
+export type ImportMapping = {
+	/**  The layout. */
+	layout: ImportLayout,
+	/**
+	 *  Row of the header, one based. Needed for [`ImportLayout::CharacteristicRows`] (it holds
+	 *  the serial numbers); for [`ImportLayout::MeasurementRows`] `null` means the data starts
+	 *  in row 1.
+	 */
+	header_row: number | null,
+	/**  Column of the characteristic number. */
+	characteristic_column: number,
+	/**  First column that holds a part ([`ImportLayout::CharacteristicRows`]). */
+	first_value_column: number,
+	/**
+	 *  Last column that holds a part, `null` for every column to the right of the first. Columns
+	 *  without a header text and the characteristic column are not parts.
+	 */
+	last_value_column: number | null,
+	/**  Column of the serial number ([`ImportLayout::MeasurementRows`]). */
+	serial_column: number,
+	/**  Column of the value ([`ImportLayout::MeasurementRows`]). */
+	value_column: number,
+	/**  Decimal sign of the values. */
+	decimal: DecimalSign,
+};
+
+/**  What an import would do, for the preview before it is applied (FR-MEA-04). */
+export type ImportPreview = {
+	/**  Why nothing can be imported with this mapping, `null` if the mapping fits the table. */
+	problem: MappingProblem | null,
+	/**  Rows below the header that hold data (blank rows are not counted). */
+	rows: number,
+	/**  Rows whose characteristic number matched a measured characteristic. */
+	matched_rows: number,
+	/**  Rows left out: unknown or unmeasured characteristic, empty number or serial. */
+	unmatched_rows: number,
+	/**  Values that are not a number or an OK word for their characteristic. */
+	invalid_values: number,
+	/**  Cells left out because the same part and characteristic came earlier in the file. */
+	duplicates: number,
+	/**  Cells that hold a different result in the project. Replaced or kept by the policy. */
+	conflicts: number,
+	/**  Cells that hold the same result in the project already; nothing to do. */
+	unchanged: number,
+	/**  Results the import writes: new cells, and the conflicts if the policy replaces. */
+	results: number,
+	/**  Serial numbers of the parts the import creates, in order. */
+	new_parts: string[],
+	/**  The first rows and cells that are not imported ([`MAX_LISTED`]). */
+	issues: ImportIssue[],
+	/**  Number of issues in all. */
+	issues_total: number,
+	/**  The first conflicts ([`MAX_LISTED`]). */
+	conflict_cells: ImportConflict[],
+};
+
+/**
+ *  A saved mapping of a user (FR-MEA-04): a name and the mapping. Stored per user, not in the
+ *  project.
+ */
+export type ImportProfile = {
+	/**  Name, unique in the list of the user. */
+	name: string,
+	/**  The mapping. */
+	mapping: ImportMapping,
+};
+
 /**  The sample an imported result belongs to. */
 export type ImportSample = 
 /**  A sample that is already in the project. */
@@ -2505,6 +2685,23 @@ export type LockReason =
 "manual" | 
 /**  A report was exported as issued (D-23). */
 "issued_report";
+
+/**  Why a mapping cannot be applied to the table at all. */
+export type MappingProblem = 
+/**  The table has no rows. */
+"empty_file" | 
+/**  The layout needs a header row and the mapping has none. */
+"no_header_row" | 
+/**  The header row is not in the table. */
+"header_row_out_of_range" | 
+/**  A chosen column is not in the table. */
+"column_out_of_range" | 
+/**  Two roles use the same column. */
+"same_column" | 
+/**  The part columns hold no header text, so no part is named. */
+"no_part_columns" | 
+/**  The import would give the project more parts than it can hold. */
+"too_many_parts";
 
 /**
  *  The result of one sample for one characteristic (data model `Result`, M3 decision 1).
@@ -3458,6 +3655,76 @@ export type ResultEntry = {
 	 *  used when the text clears the cell: the comment goes with the result.
 	 */
 	comment: string | null,
+};
+
+/**  A result file as the import dialog shows it. */
+export type ResultFileInfo = {
+	/**  File name without directories. */
+	name: string,
+	/**  Text or spreadsheet. */
+	kind: ResultFileKind,
+	/**  The delimiter of a text file (`,`, `;` or a tab), `null` for a spreadsheet. */
+	delimiter: string | null,
+	/**  Number of rows. */
+	rows: number,
+	/**  Number of columns of the widest row. */
+	columns: number,
+	/**  The first rows and columns, long cells cut. */
+	excerpt: string[][],
+	/**  The mapping Rust suggests from the header row. */
+	suggested: ImportMapping,
+	/**  The saved mappings of the user. */
+	profiles: ImportProfile[],
+};
+
+/**  What kind of file the user chose. */
+export type ResultFileKind = 
+/**  Delimited text (CSV). */
+"text" | 
+/**  A spreadsheet (`.xlsx`), first sheet. */
+"spreadsheet";
+
+/**  Result of choosing a result file. */
+export type ResultFileOpened = 
+/**  The file dialog was cancelled. */
+{ result: "cancelled" } | 
+/**  The file was refused; nothing changed. */
+{ result: "refused"; 
+/**  Why, for the frontend to translate. */
+reason: ResultFileReason; 
+/**  What is wrong, in English, naming the file: diagnostic text for the "Details" line. */
+message: string } | 
+/**  The file is read and waits for a mapping. */
+{ result: "opened"; 
+/**  The file. */
+file: ResultFileInfo };
+
+/**  Why a result file was refused. */
+export type ResultFileReason = 
+/**  Larger than 16 MiB. */
+"too_large" | 
+/**  More than 100000 rows. */
+"too_many_rows" | 
+/**  Binary data, neither text nor a spreadsheet. */
+"not_text" | 
+/**  An old spreadsheet format (`.xls`). */
+"unsupported" | 
+/**  The spreadsheet is damaged. */
+"damaged" | 
+/**  The file cannot be read from the disk. */
+"unreadable";
+
+/**  What an applied import did. */
+export type ResultImportApplied = {
+	/**
+	 *  The change as one undo step, also sent as `project-patched`; `null` if there was
+	 *  nothing to write (the mapping does not fit or every value was left out).
+	 */
+	patched: ProjectPatched | null,
+	/**  Results written. */
+	results: number,
+	/**  Parts created. */
+	new_parts: number,
 };
 
 /**

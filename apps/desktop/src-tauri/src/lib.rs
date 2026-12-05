@@ -22,6 +22,7 @@ pub mod project;
 pub mod recent;
 pub mod recognition;
 pub mod report;
+pub mod result_import;
 pub mod session;
 pub mod settings;
 pub mod tiles;
@@ -96,6 +97,13 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             measurement::measurement_state,
             measurement::changed_since_issued_report,
             measurement::delete_check,
+            result_import::open_result_file,
+            result_import::preview_result_import,
+            result_import::apply_result_import,
+            result_import::close_result_import,
+            result_import::result_import_profiles,
+            result_import::save_result_import_profile,
+            result_import::delete_result_import_profile,
             settings::app_settings,
             settings::set_app_settings,
             diagnostics::diagnostics,
@@ -215,6 +223,10 @@ pub fn run() -> tauri::Result<()> {
             let recent_path = dev::dev_folder("config", app.path().app_config_dir().ok())
                 .map(|dir| dir.join(recent::RECENT_FILE));
             app.manage(recent::RecentState::load(recent_path));
+            // Saved mappings of the result import, also per user (A.4).
+            let profiles_path = dev::dev_folder("config", app.path().app_config_dir().ok())
+                .map(|dir| dir.join(result_import::PROFILES_FILE));
+            app.manage(result_import::ResultImportState::load(profiles_path));
             recover_unsaved(app.handle());
             project::start_autosave_timer(app.handle().clone());
             Ok(())

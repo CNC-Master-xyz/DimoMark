@@ -25,6 +25,7 @@ export {
   commandErrorMessage,
   errorDetail,
   rejectReasonText,
+  resultFileText,
   tableImportText,
 } from "./errors";
 

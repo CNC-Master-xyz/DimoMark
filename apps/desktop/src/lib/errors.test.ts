@@ -66,14 +66,14 @@ afterEach(() => {
 
 describe("error translations (MF F3)", () => {
   it("has a text table for every reason type an error can carry", () => {
-    // Errors reach the UI as `CommandError`, as the failed autosave state and as a refused
-    // table import.
+    // Errors reach the UI as `CommandError`, as the failed autosave state, as a refused
+    // table import and as a refused result file.
     const reasonTypes = new Set(
-      ["CommandError", "Autosave", "TableImport"].flatMap((name) =>
+      ["CommandError", "Autosave", "TableImport", "ResultFileOpened"].flatMap((name) =>
         [...typeBody(name).matchAll(/reason: (\w+)/g)].map((match) => match[1] ?? ""),
       ),
     );
-    expect(reasonTypes.size).toBe(10);
+    expect(reasonTypes.size).toBe(11);
     expect(Object.keys(REASON_TEXTS).sort()).toEqual([...reasonTypes].sort());
   });
 
