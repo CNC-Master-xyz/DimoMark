@@ -23,6 +23,7 @@
   import CommandButton from "./CommandButton.svelte";
   import FileInfo from "./FileInfo.svelte";
   import OptionsPane from "./OptionsPane.svelte";
+  import ProfilesPane from "./ProfilesPane.svelte";
 
   const railClass =
     "flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3.5 py-2 text-left text-sm text-text hover:bg-hover aria-disabled:cursor-default aria-disabled:opacity-45 aria-disabled:hover:bg-transparent aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold";
@@ -104,6 +105,7 @@
     {@render railCommand("save_as")}
     <hr class="mx-3.5 my-2 border-border" />
     {@render railCommand("export_report")}
+    {@render railItem(m.file_profiles(), icons.profile, "profiles")}
     {@render railCommand("print")}
     {@render railCommand("close_project")}
     <span class="flex-1"></span>
@@ -138,6 +140,8 @@
       </div>
     {:else if view.filePane === "export"}
       <ExportView />
+    {:else if view.filePane === "profiles"}
+      <ProfilesPane />
     {:else if view.filePane === "options"}
       <OptionsPane />
     {:else}

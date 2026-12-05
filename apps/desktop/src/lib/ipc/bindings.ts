@@ -245,6 +245,66 @@ export const commands = {
 	 */
 	setAppSettings: (settings: AppSettings) => typedError<SettingsView, CommandError>(__TAURI_INVOKE("set_app_settings", { settings })),
 	/**
+	 *  The profiles of the library: valid ones by name, then the files that cannot be used, each
+	 *  with its problem. A broken file never hides the others.
+	 */
+	profileLibrary: () => typedError<ProfileEntry[], CommandError>(__TAURI_INVOKE("profile_library")),
+	/**
+	 *  What the profile editor chooses from: the general tolerances this build resolves and the
+	 *  report templates it has.
+	 */
+	profileChoices: () => typedError<ProfileChoices, CommandError>(__TAURI_INVOKE("profile_choices")),
+	/**
+	 *  Stores `profile` in the library: a new entry for `id` `null`, else a replacement of that
+	 *  entry (renaming its file when the name changed). A name another profile has is refused with
+	 *  the reason `name_taken`, an invalid profile with `invalid_value`.
+	 */
+	saveProfile: (id: string | null, profile: Profile) => typedError<ProfileSaved, CommandError>(__TAURI_INVOKE("save_profile", { id, profile })),
+	/**
+	 *  Gives the library profile `id` another name. Returns the library; the ID changes with the
+	 *  name.
+	 */
+	renameProfile: (id: string, name: string) => typedError<ProfileSaved, CommandError>(__TAURI_INVOKE("rename_profile", { id, name })),
+	/**
+	 *  Removes a profile file from the library. Projects that were given the profile keep their
+	 *  copy. Returns the library.
+	 */
+	deleteProfile: (id: string) => typedError<ProfileEntry[], CommandError>(__TAURI_INVOKE("delete_profile", { id })),
+	/**
+	 *  Lets the user pick a profile file and adds it to the library (FR-SET-02). A file that is no
+	 *  valid profile, or whose name a library profile has, is refused and nothing is added.
+	 */
+	importProfile: () => typedError<ProfileImport, CommandError>(__TAURI_INVOKE("import_profile")),
+	/**  Lets the user choose where to write the library profile `id` as a file (FR-SET-02). */
+	exportProfile: (id: string) => typedError<ProfileFileExport, CommandError>(__TAURI_INVOKE("export_profile", { id })),
+	/**
+	 *  Saves the settings of the open project as a new library profile `name`: numbering, balloon
+	 *  style, general tolerance and decimal rules, plus the markers and templates of the project's
+	 *  profile. `report` is the report chosen on the Report tab, used as the template when the
+	 *  project has none.
+	 */
+	saveProjectAsProfile: (name: string, report: ReportKind) => typedError<ProfileSaved, CommandError>(__TAURI_INVOKE("save_project_as_profile", { name, report })),
+	/**
+	 *  What applying the library profile `id` to the open project would change and leave out,
+	 *  for the summary before the user confirms. Changes nothing.
+	 */
+	previewProfile: (id: string) => typedError<ProfilePreview, CommandError>(__TAURI_INVOKE("preview_profile", { id })),
+	/**
+	 *  Applies the library profile `id` to the open project as one undo step and keeps a copy of it
+	 *  in the project. Parts the tables of this build or a locked numbering do not allow are left
+	 *  out and listed in the answer.
+	 */
+	applyProfile: (id: string) => typedError<ProfileApplied, CommandError>(__TAURI_INVOKE("apply_profile", { id })),
+	/**
+	 *  The report the profile of the open project preselects on the Report tab, `null` if there is
+	 *  none.
+	 */
+	profileReport: () => typedError<
+/**  Characteristic list with empty result columns for printing. */
+"check_sheet" | 
+/**  Results, verdicts and approval. */
+"inspection_report" | null, CommandError>(__TAURI_INVOKE("profile_report")),
+	/**
 	 *  The diagnostics text for "Copy diagnostics" (D-06, R.10). The frontend puts it on the
 	 *  clipboard.
 	 */
@@ -1366,7 +1426,8 @@ moves: BalloonTransfer[] } |
  *  snapshot, as one undo step (FR-SET-01). Sets what
  *  [`Profile::apply_to`] names; limits of existing characteristics do not change. While
  *  unlocked, a change of multi-instance numbering renumbers as in
- *  [`Command::SetNumberingSettings`].
+ *  [`Command::SetNumberingSettings`]. While the numbering is locked, strategy and
+ *  multi-instance numbering of the project stay ([`Profile::settings_after`]).
  * 
  *  `dimo-core` does not know tolerance tables, so the caller resolves the profile's
  *  `tolerance.default_general` text (such as `ISO 2768-mK`) with the tolerance engine and
@@ -1446,6 +1507,12 @@ message: string } |
 /**  Why. */
 reason: RecentReason; 
 /**  The entry. */
+message: string } | 
+/**  A customer profile cannot be used (FR-SET-01, FR-SET-02). */
+{ kind: "profile"; 
+/**  Why. */
+reason: ProfileReason; 
+/**  The profile or file and what is wrong with it. */
 message: string } | 
 /**  A background task stopped before it answered (it panicked or was cancelled). */
 { kind: "task_failed"; 
@@ -1996,6 +2063,14 @@ export type GeneralOffer = {
 	count: number,
 	/**  True if the general tolerance was removed, so the update removes limits. */
 	removing: boolean,
+};
+
+/**  A general tolerance the profile editor offers. */
+export type GeneralOption = {
+	/**  The designation as it is stored in the profile, such as `ISO 2768-mK`. */
+	text: string,
+	/**  True if a table it uses is a draft (D-43). */
+	draft: boolean,
 };
 
 /**
@@ -2819,6 +2894,19 @@ export type Profile = {
 	export: ProfileExport,
 };
 
+/**  Result of applying a profile. */
+export type ProfileApplied = {
+	/**  The change as one undo step, also sent as `project-patched`. */
+	patched: ProjectPatched,
+	/**  What the application changed and what it left out. */
+	preview: ProfilePreview,
+	/**
+	 *  If the general tolerance changed and characteristics would follow it: the offer to
+	 *  update them (M3 decision 22). `null` otherwise.
+	 */
+	general_offer: GeneralOffer | null,
+};
+
 /**
  *  Section `[balloon]` (D-24). The parts of the balloon style a profile sets; outline width,
  *  fill and number color keep the project's values.
@@ -2832,6 +2920,17 @@ export type ProfileBalloon = {
 	color: Color,
 	/**  Whether a leader line is drawn. */
 	leader: boolean,
+};
+
+/**  What the profile editor chooses from. */
+export type ProfileChoices = {
+	/**  The designations this build can resolve completely. */
+	general: GeneralOption[],
+	/**
+	 *  The report templates this build has, by the name a profile lists them under, in menu
+	 *  order.
+	 */
+	templates: string[],
 };
 
 /**  Section `[classification]` (D-26). */
@@ -2855,6 +2954,16 @@ export type ProfileDecimalRule = {
 	tol: string,
 };
 
+/**  One file of the library. */
+export type ProfileEntry = {
+	/**  File name without the extension; names the entry in every command. */
+	id: string,
+	/**  The profile, `null` if the file cannot be used. */
+	profile: Profile | null,
+	/**  Why the file cannot be used, `null` for a profile. */
+	problem: ProfileProblem | null,
+};
+
 /**  Section `[export]` (FR-SET-01 "templates"). */
 export type ProfileExport = {
 	/**
@@ -2864,6 +2973,15 @@ export type ProfileExport = {
 	templates: string[],
 };
 
+/**  Result of exporting a profile file. */
+export type ProfileFileExport = 
+/**  The file dialog was cancelled. */
+{ result: "cancelled" } | 
+/**  The file is written. */
+{ result: "exported"; 
+/**  Name of the written file, without its folder. */
+file_name: string };
+
 /**  Section `[profile]`: what the profile is. */
 export type ProfileHeader = {
 	/**
@@ -2872,6 +2990,17 @@ export type ProfileHeader = {
 	 */
 	name: string,
 };
+
+/**  Result of importing a profile file. */
+export type ProfileImport = 
+/**  The file dialog was cancelled. */
+{ result: "cancelled" } | 
+/**  The profile is in the library. */
+{ result: "imported"; 
+/**  ID of the new entry. */
+id: string; 
+/**  The library after the import. */
+entries: ProfileEntry[] };
 
 /**  Section `[numbering]` (FR-BAL-04, FR-BAL-07, FR-BAL-10, FR-BAL-11). */
 export type ProfileNumbering = {
@@ -2887,6 +3016,93 @@ export type ProfileNumbering = {
 	lock_on_issue: boolean,
 	/**  How characteristics added while numbering is locked are numbered (D-23). */
 	insert_when_locked: InsertPolicy,
+};
+
+/**  What applying a profile to a project would do (FR-SET-01), computed before the command runs. */
+export type ProfilePreview = {
+	/**  Settings whose value differs from the project's now, in the order of the profile file. */
+	changes: ProfileSetting[],
+	/**  Parts that are left out, with the reason. */
+	skipped: ProfileSkip[],
+	/**  Number of characteristics in the project. Applying changes no limit of them. */
+	characteristics: number,
+};
+
+/**  Why a file of the library is listed but cannot be used. */
+export type ProfileProblem = {
+	/**  Why. */
+	reason: ProfileReason,
+	/**  What is wrong, in English, naming the key where there is one: for the "Details" line. */
+	message: string,
+};
+
+/**
+ *  Why a customer profile cannot be used (FR-SET-01, FR-SET-02). Also the problem of a file in
+ *  the profile library that is listed but cannot be applied.
+ */
+export type ProfileReason = 
+/**  The library has no profile with this ID. */
+"not_found" | 
+/**  Another profile has this name (names are compared without regard to case). */
+"name_taken" | 
+/**  The ID is not one the library makes. */
+"invalid_id" | 
+/**  The file cannot be read (listed files only; a failed command reports an `io` error). */
+"unreadable" | 
+/**  The file is larger than 1 MiB. */
+"too_large" | 
+/**  The file is not UTF-8 text or not valid TOML, or a value has the wrong type. */
+"not_toml" | 
+/**  The file has a section or key that profiles do not have, often a typing mistake. */
+"unknown_entry" | 
+/**  The values break a rule of profiles (empty name, size not positive, duplicate markers). */
+"invalid_value";
+
+/**  Result of saving a profile of the library. */
+export type ProfileSaved = {
+	/**  ID of the saved profile (it changes when the name does). */
+	id: string,
+	/**  The library after the change. */
+	entries: ProfileEntry[],
+	/**  Parts of the settings the profile file cannot hold (saving the open project only). */
+	skipped: ProfileSkip[],
+};
+
+/**  One thing a profile sets, as the summary of an application names it (FR-SET-01). */
+export type ProfileSetting = 
+/**  `[numbering] strategy`. */
+"numbering_strategy" | 
+/**  `[numbering] multi_instance`. */
+"multi_instance" | 
+/**  `[numbering] insert_when_locked`. */
+"insert_when_locked" | 
+/**  `[numbering] lock_on_issue`. */
+"lock_on_issue" | 
+/**  `[balloon] shape`. */
+"balloon_shape" | 
+/**  `[balloon] size_mm`. */
+"balloon_size" | 
+/**  `[balloon] color`. */
+"balloon_color" | 
+/**  `[balloon] leader`. */
+"balloon_leader" | 
+/**  The size and angle part of `[tolerance] default_general`. */
+"general_tolerance" | 
+/**  The geometric part of `[tolerance] default_general`. */
+"general_geometric" | 
+/**  `[tolerance] decimal_rules`. */
+"decimal_rules" | 
+/**  `[classification] critical_markers`. */
+"critical_markers" | 
+/**  `[export] templates`. */
+"report_templates";
+
+/**  A part of a profile that is not applied, and why. */
+export type ProfileSkip = {
+	/**  The part. */
+	setting: ProfileSetting,
+	/**  Why it is left out. */
+	reason: SkipReason,
 };
 
 /**  Section `[tolerance]` (FR-TOL-02, FR-TOL-06). */
@@ -3804,6 +4020,20 @@ export type SizeRange = {
 	/**  Upper bound; `null` means the range is open ended. */
 	max: RangeBound | null,
 };
+
+/**  Why a part of a profile is not applied. */
+export type SkipReason = 
+/**
+ *  The numbering of the project is locked, so strategy and multi-instance numbering stay
+ *  (D-23: numbers of a locked project are never given again or reordered).
+ */
+"numbering_locked" | 
+/**  The general tolerance names a table or class that this build does not have. */
+"table_unavailable" | 
+/**  The general tolerance text is not a designation the tolerance engine knows. */
+"not_understood" | 
+/**  The settings of the project cannot be written as a profile entry (saving only). */
+"not_expressible";
 
 /**  The region of a sheet a characteristic was read from (FR-CHR-09). */
 export type SourceRegion = {

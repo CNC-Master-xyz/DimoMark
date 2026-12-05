@@ -15,6 +15,7 @@ import {
   type Command,
   type CommandError,
   type DecimalPlaceRule,
+  type GeneralOffer,
   type Language,
   type HistoryEntry,
   type LegOutcome,
@@ -247,6 +248,16 @@ export class ToleranceStore {
     this.#offer = null;
     this.generalUpdated = null;
     return (await this.#project.execute(command)) !== undefined;
+  }
+
+  /**
+   * Offers the update after a command other than `update_tolerance_settings` changed the
+   * general tolerance (a profile was applied, A.13); `null` withdraws the offer. Call it after
+   * the patch is applied, so the offer holds for the revision it was counted on.
+   */
+  offerGeneral(offer: GeneralOffer | null): void {
+    this.generalUpdated = null;
+    this.#offer = offer === null ? null : { ...offer, revision: this.#project.revision };
   }
 
   /** Not now: the offer goes away, nothing changes. */

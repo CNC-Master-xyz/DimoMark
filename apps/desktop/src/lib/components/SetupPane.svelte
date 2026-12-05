@@ -1,10 +1,20 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { buttonClass, fieldClass } from "$lib/ui/fields";
   import { m } from "$lib/i18n";
-  import type { Scale, TableClass, ToleranceTableInfo, Unit } from "$lib/ipc/bindings";
+  import type {
+    CommandError,
+    Scale,
+    TableClass,
+    ToleranceTableInfo,
+    Unit,
+  } from "$lib/ipc/bindings";
+  import { commandErrorMessage } from "$lib/errors";
   import { SCALE_PRESETS, SHEET_UNITS, presetFor, scaleText } from "$lib/sheet-properties";
   import { setupStore, type SetupAnswers, type SetupStore } from "$lib/stores/setup.svelte";
   import { imageEditor, type ImageEditorStore } from "$lib/stores/image-editor.svelte";
+  import { profileStore, type ProfileStore } from "$lib/stores/profiles.svelte";
+  import { projectStore } from "$lib/stores/project.svelte";
   import { toleranceStore } from "$lib/stores/tolerance.svelte";
 
   /**
@@ -22,6 +32,8 @@
     sheetCount?: number;
     /** The image editor, offered as the first step for a photo or scan. */
     editor?: ImageEditorStore;
+    /** The profile library; the pane offers its profiles before the general tolerance. */
+    profiles?: ProfileStore;
   }
 
   let {
@@ -29,6 +41,7 @@
     tables = toleranceStore,
     sheetCount = 1,
     editor = imageEditor,
+    profiles = profileStore,
   }: Props = $props();
 
   // Step numbers move down by one when the image step comes first.
@@ -94,6 +107,47 @@
   let partNumber = $state("");
   let customer = $state("");
   let filledFor = -1;
+  // The profile of the library the project holds; "" is none. A choice applies at once (one
+  // undo step, as on the Drawing tab) and the answers below show what it set.
+  const NO_PROFILE = "";
+  let profile = $state(NO_PROFILE);
+  let profileError = $state.raw<CommandError | null>(null);
+  let profileApplied = false;
+
+  function heldProfile(): string {
+    const name = projectStore.project?.profile?.profile.name;
+    return profiles.usable.find((e) => e.profile?.profile.name === name)?.id ?? NO_PROFILE;
+  }
+
+  async function chooseProfile(id: string): Promise<void> {
+    profileError = null;
+    if (id === NO_PROFILE) {
+      if (profileApplied) {
+        await profiles.clear();
+        profileApplied = false;
+      }
+      profile = NO_PROFILE;
+      return;
+    }
+    const result = await profiles.apply(id);
+    if (result.status === "ok") {
+      profile = id;
+      profileApplied = true;
+      const current = setup.current();
+      if (current !== null) {
+        general = keyOf(current.general);
+      }
+    } else {
+      profileError = result.error;
+      profile = heldProfile();
+    }
+  }
+
+  $effect(() => {
+    if (setup.visible) {
+      void untrack(() => profiles.load());
+    }
+  });
 
   $effect(() => {
     const session = setup.shownFor;
@@ -105,6 +159,9 @@
         scale = scaleText(current.scale);
         partNumber = current.partNumber;
         customer = current.customer;
+        profile = heldProfile();
+        profileApplied = profile !== NO_PROFILE;
+        profileError = null;
       }
     }
     filledFor = session;
@@ -176,6 +233,32 @@
               editor.show();
             }}>{m.setup_image_button()}</button
           >
+        </div>
+      {/if}
+      {#if profiles.usable.length > 0}
+        <div class="border-b border-border px-4 py-3.5" data-testid="setup-profile">
+          <h3 class="mb-2 font-semibold">{m.setup_profile_title()}</h3>
+          <label class="flex flex-col gap-0.5 text-xs text-text-muted">
+            {m.setup_profile_label()}
+            <select
+              class={inputClass}
+              data-field="setup-profile"
+              value={profile}
+              onchange={(e) => void chooseProfile(e.currentTarget.value)}
+            >
+              <option value={NO_PROFILE}>{m.setup_profile_none()}</option>
+              {#each profiles.usable as entry (entry.id)}
+                <option value={entry.id}>{entry.profile?.profile.name ?? entry.id}</option>
+              {/each}
+            </select>
+          </label>
+          <p class="mt-2 text-xs leading-snug text-text-muted">{m.setup_profile_hint()}</p>
+          {#if profileError !== null}
+            <p class="mt-1 text-xs text-danger" role="alert">
+              <span aria-hidden="true">⚠</span>
+              {commandErrorMessage(profileError)}
+            </p>
+          {/if}
         </div>
       {/if}
       <fieldset class="border-b border-border px-4 py-3.5">

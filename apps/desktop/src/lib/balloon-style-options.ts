@@ -37,3 +37,15 @@ export function shapeLabel(shape: BalloonShape): string {
       return m.shape_rectangle();
   }
 }
+
+/**
+ * The values the balloon style fields show: a project style, or the part of it that a profile
+ * sets (no line width). `outline_mm` is read only where the line width is shown.
+ */
+export interface StyleValues {
+  shape: BalloonShape;
+  size_mm: number | null;
+  outline_mm?: number | null;
+  outline_color: Color;
+  leader: boolean;
+}

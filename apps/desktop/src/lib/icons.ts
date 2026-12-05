@@ -36,6 +36,7 @@ import FolderCheck from "@lucide/svelte/icons/folder-check";
 import FolderOpen from "@lucide/svelte/icons/folder-open";
 import Grid3x3 from "@lucide/svelte/icons/grid-3x3";
 import Hash from "@lucide/svelte/icons/hash";
+import IdCard from "@lucide/svelte/icons/id-card";
 import Info from "@lucide/svelte/icons/info";
 import ListChecks from "@lucide/svelte/icons/list-checks";
 import ListOrdered from "@lucide/svelte/icons/list-ordered";
@@ -110,6 +111,7 @@ export const icons = {
   paste: ClipboardPaste,
   place: CirclePlus,
   previewNumbers: Eye,
+  profile: IdCard,
   projectInfo: Info,
   redo: Redo2,
   report: FileText,

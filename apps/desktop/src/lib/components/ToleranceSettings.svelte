@@ -10,9 +10,10 @@
    * `remove_decimal_rule` for decimal place rules (MF F4).
    */
   import { fieldClass } from "$lib/ui/fields";
+  import DecimalRulesFields from "$lib/components/DecimalRulesFields.svelte";
   import { m, tableImportText } from "$lib/i18n";
   import ErrorDetails from "./ErrorDetails.svelte";
-  import type { DecimalPlaceRule, TableClass, ToleranceTableInfo } from "$lib/ipc/bindings";
+  import type { TableClass, ToleranceTableInfo } from "$lib/ipc/bindings";
   import {
     toleranceStore as appTolerance,
     type ToleranceStore,
@@ -65,33 +66,6 @@
 
   /** True while the last typed number of places is not a whole number. */
   let placesInvalid = $state(false);
-  let newPlaces = $state("");
-  let newTolerance = $state("");
-
-  async function addRule() {
-    if (settings === null || newPlaces.trim() === "" || newTolerance.trim() === "") {
-      return;
-    }
-    const count = places(newPlaces);
-    placesInvalid = count === null;
-    if (count === null) {
-      return;
-    }
-    const rule: DecimalPlaceRule = { places: count, tolerance: newTolerance.trim() };
-    // Rust keeps the rules in order of places; it refuses a second rule for the same places.
-    if (await tolerance.addDecimalRule(rule)) {
-      newPlaces = "";
-      newTolerance = "";
-    }
-  }
-
-  function setRule(count: number, tolerance_: string) {
-    void tolerance.replaceDecimalRule({ places: count, tolerance: tolerance_.trim() });
-  }
-
-  function removeRule(count: number) {
-    void tolerance.removeDecimalRule(count);
-  }
 
   const inputClass = fieldClass();
   const buttonClass =
@@ -198,58 +172,16 @@
     <section class="flex flex-col gap-2" aria-labelledby="decimal-rules-title">
       <h3 id="decimal-rules-title" class="font-semibold">{m.tolerance_decimal_rules()}</h3>
       <p class="text-xs text-text-muted">{m.tolerance_decimal_rules_hint()}</p>
-      {#each settings.decimal_rules as rule (rule.places)}
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="w-40 tabular-nums">{m.tolerance_places()}: {rule.places}</span>
-          <label class="flex items-center gap-2">
-            <span>{m.tolerance_value()}</span>
-            <input
-              class="{inputClass} w-24 font-mono tabular-nums"
-              type="text"
-              spellcheck="false"
-              value={rule.tolerance}
-              onchange={(e) => {
-                setRule(rule.places, e.currentTarget.value);
-              }}
-            />
-          </label>
-          <button
-            type="button"
-            class={buttonClass}
-            aria-label={m.tolerance_remove_rule({ places: String(rule.places) })}
-            onclick={() => {
-              removeRule(rule.places);
-            }}>✕</button
-          >
-        </div>
-      {/each}
-      <form
-        class="flex flex-wrap items-center gap-2"
-        onsubmit={(e) => {
-          e.preventDefault();
-          void addRule();
+      <DecimalRulesFields
+        rules={settings.decimal_rules}
+        onadd={(rule) => tolerance.addDecimalRule(rule)}
+        onset={(rule) => {
+          void tolerance.replaceDecimalRule(rule);
         }}
-      >
-        <label class="flex items-center gap-2">
-          <span class="w-40">{m.tolerance_places()}</span>
-          <input
-            class="{inputClass} w-16 font-mono tabular-nums"
-            type="text"
-            inputmode="numeric"
-            bind:value={newPlaces}
-          />
-        </label>
-        <label class="flex items-center gap-2">
-          <span>{m.tolerance_value()}</span>
-          <input
-            class="{inputClass} w-24 font-mono tabular-nums"
-            type="text"
-            spellcheck="false"
-            bind:value={newTolerance}
-          />
-        </label>
-        <button type="submit" class={buttonClass}>{m.tolerance_add_rule()}</button>
-      </form>
+        onremove={(count) => {
+          void tolerance.removeDecimalRule(count);
+        }}
+      />
     </section>
 
     <section class="flex flex-col gap-2" aria-labelledby="unit-rounding-title">

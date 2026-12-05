@@ -73,7 +73,7 @@ describe("error translations (MF F3)", () => {
         [...typeBody(name).matchAll(/reason: (\w+)/g)].map((match) => match[1] ?? ""),
       ),
     );
-    expect(reasonTypes.size).toBe(10);
+    expect(reasonTypes.size).toBe(11);
     expect(Object.keys(REASON_TEXTS).sort()).toEqual([...reasonTypes].sort());
   });
 

@@ -82,6 +82,7 @@ import { documentStore } from "$lib/stores/document.svelte";
 import { EXPORT_FORMATS, REPORT_FORMATS, exportStore } from "$lib/stores/export.svelte";
 import { guideStore } from "$lib/stores/guide.svelte";
 import { numberingStore } from "$lib/stores/numbering.svelte";
+import { profileStore } from "$lib/stores/profiles.svelte";
 import { projectStore } from "$lib/stores/project.svelte";
 import { selection } from "$lib/stores/selection.svelte";
 import { settingsStore } from "$lib/stores/settings.svelte";
@@ -373,6 +374,23 @@ function gather(): SmokeReport {
       locked: project?.numbering.lock?.reason ?? null,
       undo: projectStore.canUndo,
       restored: projectStore.notice?.restored_unsaved ?? false,
+    },
+    profile: {
+      name: project?.profile?.profile.name ?? null,
+      lock_on_issue: project?.profile?.numbering.lock_on_issue ?? true,
+      markers: project?.profile?.classification.critical_markers ?? [],
+      templates: project?.profile?.export.templates ?? [],
+      strategy: project?.settings.numbering.strategy ?? null,
+      multi_instance: project?.settings.numbering.multi_instance ?? null,
+      insert_when_locked: project?.settings.numbering.insert_when_locked ?? null,
+      balloon_shape: project?.settings.balloon_style.shape ?? null,
+      balloon_size: project?.settings.balloon_style.size_mm ?? null,
+      general: project?.settings.tolerance.general
+        ? `${project.settings.tolerance.general.table.id} ${project.settings.tolerance.general.class}`
+        : null,
+      decimal_rules: project?.settings.tolerance.decimal_rules.length ?? 0,
+      report: exportStore.document,
+      library: profileStore.entries.map((e) => e.profile?.profile.name ?? `(${e.id})`),
     },
     guide: {
       first_run: settingsStore.firstRunPending,

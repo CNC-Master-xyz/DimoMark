@@ -6,6 +6,7 @@ import type {
   ExportReason,
   InternalReason,
   IoReason,
+  ProfileReason,
   ProjectReason,
   RecentReason,
   RejectReason,
@@ -116,6 +117,17 @@ const RECENT: Texts<RecentReason> = {
   missing: m.error_recent_missing,
 };
 
+const PROFILE: Texts<ProfileReason> = {
+  not_found: m.error_profile_not_found,
+  name_taken: m.error_profile_name_taken,
+  invalid_id: m.error_profile_invalid_id,
+  unreadable: m.error_profile_unreadable,
+  too_large: m.error_profile_too_large,
+  not_toml: m.error_profile_not_toml,
+  unknown_entry: m.error_profile_unknown_entry,
+  invalid_value: m.error_profile_invalid_value,
+};
+
 const INTERNAL: Texts<InternalReason> = {
   shipped_tables: m.error_internal_shipped_tables,
   report_template: m.error_internal_report_template,
@@ -150,6 +162,7 @@ export const REASON_TEXTS = {
   ProjectReason: PROJECT,
   ExportReason: EXPORT,
   RecentReason: RECENT,
+  ProfileReason: PROFILE,
   InternalReason: INTERNAL,
   AutosaveReason: AUTOSAVE,
   TableImportReason: TABLE_IMPORT,
@@ -163,6 +176,11 @@ export function rejectReasonText(reason: RejectReason): string {
 /** Translated reason why the autosave journal is not written (NFR-REL-01). */
 export function autosaveFailedText(reason: AutosaveReason): string {
   return AUTOSAVE[reason]();
+}
+
+/** Translated reason why a customer profile cannot be used (FR-SET-01). */
+export function profileReasonText(reason: ProfileReason): string {
+  return PROFILE[reason]();
 }
 
 /** Translated reason why a company table file was refused (FR-TOL-07). */
@@ -203,6 +221,8 @@ export function commandErrorMessage(raw: CommandError): string {
       return EXPORT[error.reason]();
     case "recent":
       return RECENT[error.reason]();
+    case "profile":
+      return PROFILE[error.reason]();
     case "task_failed":
       return m.error_task_failed();
     case "internal":

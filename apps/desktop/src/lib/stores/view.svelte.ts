@@ -18,7 +18,7 @@ export const VIEWS = ["drawing", "review", "measure", "export", "file"] as const
 export type View = (typeof VIEWS)[number];
 
 /** Panes of the File page (ADR 0007). */
-export const FILE_PANES = ["info", "open", "export", "options", "about"] as const;
+export const FILE_PANES = ["info", "open", "export", "profiles", "options", "about"] as const;
 
 export type FilePane = (typeof FILE_PANES)[number];
 

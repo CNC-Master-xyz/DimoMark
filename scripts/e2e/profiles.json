@@ -1,0 +1,68 @@
+[
+  { "mark": "profiles start" },
+  { "until": { "profile": { "name": null, "library": [] } } },
+
+  { "button": "Open demo drawing" },
+  { "until": { "project": { "undo": false } } },
+  { "wait": 800 },
+  { "show": "home" },
+
+  { "mark": "settings of the shop" },
+  { "select": ["Order", "view_clockwise"] },
+  { "select": ["General tolerance", "iso-2768-1|m"] },
+  { "wait": 500 },
+  { "until": { "profile": { "strategy": "view_clockwise", "general": "iso-2768-1 m" } } },
+  { "report": "shop settings" },
+
+  { "show": "file:profiles" },
+  { "fill": ["Name", "Shop profile"] },
+  { "button": "Save as profile" },
+  { "until": { "profile": { "library": ["Shop profile"] } } },
+  { "report": "profile saved" },
+
+  { "mark": "back to other settings" },
+  { "show": "home" },
+  { "select": ["Order", "sheet_zone"] },
+  { "select": ["General tolerance", ""] },
+  { "until": { "profile": { "strategy": "sheet_zone", "general": null, "name": null } } },
+  { "report": "other settings" },
+
+  { "mark": "apply from the drawing tab" },
+  { "show": "tab:drawing" },
+  { "button": "Profile…" },
+  { "select": ["Profile", "shop-profile"] },
+  { "wait": 500 },
+  { "button": "Apply" },
+  {
+    "until": {
+      "profile": {
+        "name": "Shop profile",
+        "strategy": "view_clockwise",
+        "general": "iso-2768-1 m"
+      }
+    }
+  },
+  { "report": "applied" },
+
+  { "mark": "one undo step" },
+  { "key": "z", "mod": true },
+  { "until": { "profile": { "name": null, "strategy": "sheet_zone", "general": null } } },
+  { "report": "undone" },
+  { "key": "z", "mod": true, "shift": true },
+  { "until": { "profile": { "name": "Shop profile", "strategy": "view_clockwise" } } },
+  { "report": "redone" },
+
+  { "mark": "new project with the profile" },
+  { "show": "file:info" },
+  { "button": "Close project" },
+  { "button": "Don't save" },
+  { "wait": 800 },
+  { "button": "New project from drawing" },
+  { "wait": 2500 },
+  { "select": ["Profile", "shop-profile"] },
+  { "until": { "profile": { "name": "Shop profile", "strategy": "view_clockwise" } } },
+  { "report": "setup profile" },
+  { "button": "Start ballooning" },
+  { "wait": 800 },
+  { "report": "final" }
+]

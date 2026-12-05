@@ -1,12 +1,10 @@
 <script lang="ts">
-  import { fieldClass } from "$lib/ui/fields";
+  import NumberingFields from "$lib/components/NumberingFields.svelte";
   import { m } from "$lib/i18n";
-  import type { InsertPolicy, MultiInstance } from "$lib/ipc/bindings";
   import {
-    INSERT_POLICIES,
-    MULTI_INSTANCE,
     numberingStore as appNumbering,
     type NumberingStore,
+    type NumberingValues,
   } from "$lib/stores/numbering.svelte";
 
   /**
@@ -24,23 +22,15 @@
 
   const settings = $derived(numberingStore.settings);
 
-  function multiLabel(value: MultiInstance): string {
-    return value === "sub_number" ? m.numbering_multi_sub_number() : m.numbering_multi_quantity();
+  /** Only the two options of this dialog reach the project (the strategy has its own place). */
+  function change(values: Partial<NumberingValues>): void {
+    void numberingStore.setSettings({
+      ...(values.multi_instance === undefined ? {} : { multi_instance: values.multi_instance }),
+      ...(values.insert_when_locked === undefined
+        ? {}
+        : { insert_when_locked: values.insert_when_locked }),
+    });
   }
-
-  function policyLabel(policy: InsertPolicy): string {
-    switch (policy) {
-      case "next_free":
-        return m.numbering_insert_next_free();
-      case "sub_number":
-        return m.numbering_insert_sub_number();
-      case "letter_suffix":
-        return m.numbering_insert_letter_suffix();
-    }
-  }
-
-  const labelClass = "flex flex-col gap-1 text-sm text-text-muted";
-  const inputClass = fieldClass("text-sm");
 </script>
 
 {#if settings}
@@ -48,37 +38,6 @@
     {#if numberingStore.locked}
       <p class="m-0 text-sm text-text-muted" role="note">{m.numbering_locked()}</p>
     {/if}
-    <label class={labelClass}>
-      {m.numbering_multi_instance()}
-      <select
-        class={inputClass}
-        value={settings.multi_instance}
-        onchange={(e) => {
-          void numberingStore.setSettings({
-            multi_instance: e.currentTarget.value as MultiInstance,
-          });
-        }}
-      >
-        {#each MULTI_INSTANCE as value (value)}
-          <option {value}>{multiLabel(value)}</option>
-        {/each}
-      </select>
-    </label>
-    <label class={labelClass}>
-      {m.numbering_insert_policy()}
-      <select
-        class={inputClass}
-        value={settings.insert_when_locked}
-        onchange={(e) => {
-          void numberingStore.setSettings({
-            insert_when_locked: e.currentTarget.value as InsertPolicy,
-          });
-        }}
-      >
-        {#each INSERT_POLICIES as policy (policy)}
-          <option value={policy}>{policyLabel(policy)}</option>
-        {/each}
-      </select>
-    </label>
+    <NumberingFields values={settings} onchange={change} />
   </div>
 {/if}
