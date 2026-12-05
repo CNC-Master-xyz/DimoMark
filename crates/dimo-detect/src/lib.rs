@@ -14,7 +14,19 @@
 //! A.1 adds [`layout`]: sheet layout analysis from text runs and vector paths (drawing frame,
 //! zone grid, title block fields, ruled tables, view clusters; spec 08 stage 3, FR-DOC-06,
 //! FR-DOC-08), with [`layout::evaluation`] to compare it with a layout truth file.
+//!
+//! A.3 adds what is not a plain dimension (FR-REC-06, FR-REC-12, FR-CHR-03 to FR-CHR-08), all
+//! from PDF text and line work, as pure functions:
+//!
+//! - [`annotations`]: the entry points for a detection job. [`detect_annotations`] per sheet
+//!   and [`link_annotations`] per document give proposals for feature control frames, basic
+//!   dimensions, notes, title block statements and flag notes, the links between them and the
+//!   text runs they are made of.
+//! - [`frames`], [`flags`], [`notes`], [`tables`]: the detectors behind it, usable alone.
+//! - [`symbols`]: user symbol sets and token dictionaries from `data/symbols`.
+//! - [`read_frame`]: a typed or box selected frame text; [`read_callout`] falls back to it.
 
+pub mod annotations;
 pub mod box_select;
 pub mod evaluation;
 pub mod flags;
@@ -28,6 +40,11 @@ mod spatial;
 pub mod symbols;
 pub mod tables;
 
+pub use annotations::{
+    ANNOTATION_ENGINE, AnnotationContext, DimensionLink, DocumentAnnotations, FlagUse,
+    NumberedNote, RunAttachment, SheetAnnotations, SheetInput, SheetRun, UnmatchedFlag,
+    detect_annotations, link_annotations,
+};
 pub use box_select::{BoxSelectContext, Proposed, box_select, box_select_with_notes};
 pub use interpret::{
     CALLOUT_ONLY_ENGINE, CalloutOnly, Interpretation, Interpreter, TOLERANCE_ENGINE,
@@ -36,8 +53,10 @@ pub use interpret::{
 pub use layout::{
     LayoutInput, LayoutOptions, LayoutWords, SheetLayout, analyze_layout, detect_layout,
 };
-pub use read::{PARSER_ENGINE, Reading, read_callout};
+pub use notes::NoteWords;
+pub use read::{PARSER_ENGINE, Reading, read_callout, read_frame};
 pub use reinterpret::{
     LegChange, LegOutcome, Reinterpretation, general_tolerance_update, reinterpret,
     set_shorter_leg, sheet_of, sheet_unit,
 };
+pub use symbols::SymbolSets;
