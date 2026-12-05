@@ -124,3 +124,41 @@ fn rejects_bad_count() {
     assert!(generate(1, 0).is_err());
     assert!(generate(1, 16).is_err());
 }
+
+/// A.20: revision B of a seed is deterministic, keeps every callout it does not edit, and
+/// names its edits.
+#[test]
+fn revision_b_keeps_what_it_does_not_edit() {
+    let a = generate(5, 12).unwrap();
+    let (b, edits) = dimo_synth::generate_revision(5, 12).unwrap();
+    assert_eq!(b.pdf, dimo_synth::generate_revision(5, 12).unwrap().0.pdf);
+    assert_eq!(b.name, "synth_5_b");
+    assert_ne!(a.pdf, b.pdf);
+    validate(&b.truth_json);
+    assert_eq!(edits.changed, ["c02"]);
+    assert_eq!(edits.removed, ["c05"]);
+    assert_eq!(edits.moved, ["c03", "c06", "c09", "c12"]);
+    assert_eq!(edits.added, ["c13"]);
+    let by_id =
+        |file: &TruthFile, id: &str| file.characteristics.iter().find(|c| c.id == id).cloned();
+    for c in &a.truth.characteristics {
+        let other = by_id(&b.truth, &c.id);
+        if edits.removed.contains(&c.id) {
+            assert!(other.is_none());
+            continue;
+        }
+        let other = other.unwrap();
+        if edits.changed.contains(&c.id) {
+            assert_ne!(other.requirement_text, c.requirement_text);
+        } else if edits.moved.contains(&c.id) {
+            assert_eq!(other.requirement_text, c.requirement_text);
+            let (dx, dy) = dimo_synth::REVISION_SHIFT;
+            assert!((other.region.center.x - c.region.center.x - dx).abs() < 0.02);
+            assert!((other.region.center.y - c.region.center.y - dy).abs() < 0.02);
+        } else {
+            assert_eq!(other, *c, "unchanged");
+        }
+    }
+    assert!(by_id(&b.truth, "c13").is_some());
+    assert!(dimo_synth::generate_revision(5, 5).is_err());
+}

@@ -71,6 +71,11 @@ pub enum ParseHint {
     DecimalComma,
 }
 
+/// Engine name of the revision comparison (FR-RVC-03). A pending proposal whose `engines`
+/// name it was found as new text on a new drawing revision; accepting it gives a
+/// characteristic with revision state `new`.
+pub const REVISION_ENGINE: &str = "dimo-revision";
+
 /// Name and version of an engine that took part in making a proposal (data model `Proposal`:
 /// "job ID and engine versions"), for example the callout parser or the tolerance engine.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]

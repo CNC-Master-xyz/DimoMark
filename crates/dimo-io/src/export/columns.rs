@@ -185,13 +185,17 @@ impl Column {
     }
 }
 
-/// Characteristics to export in display number order. Rejected ones are left out (they are kept
-/// in the project for traceability only). Equal numbers keep placement order.
+/// Characteristics to export in display number order. Rejected ones and those removed by the
+/// current drawing revision (FR-RVC-03) are left out (they are kept in the project for
+/// traceability only). Equal numbers keep placement order.
 pub(super) fn rows(project: &Project) -> Vec<&Characteristic> {
     let mut rows: Vec<&Characteristic> = project
         .characteristics
         .iter()
-        .filter(|c| c.status != CharacteristicStatus::Rejected)
+        .filter(|c| {
+            c.status != CharacteristicStatus::Rejected
+                && c.revision_state != dimo_core::RevisionState::Removed
+        })
         .collect();
     rows.sort_by_key(|c| c.number);
     rows

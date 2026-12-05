@@ -14,6 +14,9 @@
 //! A.1 adds [`layout`]: sheet layout analysis from text runs and vector paths (drawing frame,
 //! zone grid, title block fields, ruled tables, view clusters; spec 08 stage 3, FR-DOC-06,
 //! FR-DOC-08), with [`layout::evaluation`] to compare it with a layout truth file.
+//!
+//! A.20 adds [`revision`]: the comparison of a new drawing revision with the current one, the
+//! carry over plan and the one batch command that imports it (FR-RVC-01 to FR-RVC-03).
 
 pub mod box_select;
 pub mod evaluation;
@@ -21,6 +24,7 @@ pub mod interpret;
 pub mod layout;
 pub mod read;
 pub mod reinterpret;
+pub mod revision;
 
 pub use box_select::{BoxSelectContext, Proposed, box_select, box_select_with_notes};
 pub use interpret::{

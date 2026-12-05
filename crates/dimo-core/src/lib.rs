@@ -100,7 +100,7 @@ pub use project::{
 };
 pub use proposal::{
     BalloonPlacement, EngineVersion, LinkKind, LinkTarget, ParseHint, ParseIssue, PendingProposal,
-    Proposal, ProposalLink,
+    Proposal, ProposalLink, REVISION_ENGINE,
 };
 pub use report::{
     IssuedReport, ReportFormat, ReportInfo, ReportInfoField, ReportKind, TemplateRef,

@@ -7,7 +7,8 @@ use super::numbering::{insert_slot, renumber_if_unlocked};
 use super::{CommandError, Tx, finite, index_u32, known_chars};
 use crate::balloon::{Balloon, BalloonStyleOverride, UNITS_PER_MM};
 use crate::characteristic::{
-    Characteristic, CharacteristicKind, FieldError, FieldValue, SourceRegion, TextSource, Unit,
+    Characteristic, CharacteristicKind, FieldError, FieldValue, RevisionState, SourceRegion,
+    TextSource, Unit,
 };
 use crate::env::Environment;
 use crate::geometry::OrientedBox;
@@ -15,7 +16,7 @@ use crate::id::{BalloonId, CharId, ProposalId, SheetId};
 use crate::measurement::{MeasurementResult, ResultCell};
 use crate::patch::Change;
 use crate::project::{MultiInstance, Project};
-use crate::proposal::{BalloonPlacement, LinkTarget, Proposal};
+use crate::proposal::{BalloonPlacement, LinkTarget, Proposal, REVISION_ENGINE};
 
 /// Unit for a characteristic with a nominal: degrees for angles, otherwise the unit of the
 /// sheet the characteristic sits on. Filled when missing, and corrected when it contradicts the
@@ -333,6 +334,10 @@ fn accept_one(
         c.classification = proposal.classification;
         c.geometric.clone_from(&proposal.geometric);
         c.confidence.clone_from(&proposal.confidence);
+        // FR-RVC-03: text that a revision comparison found new on the current revision.
+        if proposal.engines.iter().any(|e| e.name == REVISION_ENGINE) {
+            c.revision_state = RevisionState::New;
+        }
         // Parent and flag note are set by `accept`, once every characteristic exists.
         Ok(())
     })

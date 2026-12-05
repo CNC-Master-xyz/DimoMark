@@ -20,7 +20,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::characteristic::{Characteristic, CharacteristicStatus};
+use crate::characteristic::{Characteristic, CharacteristicStatus, RevisionState};
 use crate::id::{CharId, SampleId};
 use crate::measurement::{AttributeValue, MeasurementResult, ResultType, ResultValue};
 use crate::project::Project;
@@ -179,9 +179,13 @@ pub fn limit_position(
     })
 }
 
-/// True if the characteristic is measured: inspected and not rejected (decision 5).
+/// True if the characteristic is measured: inspected, not rejected (decision 5) and not removed
+/// by the current drawing revision (FR-RVC-03): a removed characteristic keeps its number and
+/// results for traceability, but new reports leave it out.
 pub fn is_measured(characteristic: &Characteristic) -> bool {
-    characteristic.inspect && characteristic.status != CharacteristicStatus::Rejected
+    characteristic.inspect
+        && characteristic.status != CharacteristicStatus::Rejected
+        && characteristic.revision_state != RevisionState::Removed
 }
 
 /// The measured characteristics in number order (decision 5): what the grid, the check sheet

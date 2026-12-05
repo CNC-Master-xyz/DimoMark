@@ -27,6 +27,9 @@
 //! sheet for layout analysis and frame detection (see [`vector`]), and sheet classification
 //! counts outlined glyph contours (see [`sheet_kind`]).
 //!
+//! A.20: [`compare`] finds where the ink of a new drawing revision differs from the old one,
+//! rendered at a low fixed resolution through [`RasterSource`] (FR-RVC-02).
+//!
 //! # Coordinates
 //!
 //! All geometry is in sheet space (AGENTS.md rule 4): PDF user units, origin at the top left of
@@ -65,6 +68,7 @@
 //! filled by `scripts/fetch-pdfium.sh`. The pinned release is in `scripts/pdfium.toml`; its API
 //! level must match the `pdfium_*` feature of pdfium-render in the workspace `Cargo.toml`.
 
+pub mod compare;
 pub mod image_source;
 pub mod library;
 pub mod overlay;
