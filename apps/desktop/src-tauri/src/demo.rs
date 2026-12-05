@@ -16,9 +16,9 @@
 
 use dimo_core::truth::{TruthCharacteristic, TruthError, TruthFile};
 use dimo_core::{
-    BalloonPlacement, Command, DrawingSource, FixedEnvironment, GuideProgress, Language, Origin,
-    Point, ProjectInfo, Proposal, ReportInfoField, ResultEntry, ResultType, SampleField, Sha256Hex,
-    Size, SourceRegion, TextSource, Timestamp,
+    BalloonPlacement, Command, DimensionRole, DrawingSource, FixedEnvironment, GuideProgress,
+    Language, Origin, Point, ProjectInfo, Proposal, ReportInfoField, ResultEntry, ResultType,
+    SampleField, Sha256Hex, Size, SourceRegion, TextSource, Timestamp,
 };
 use dimo_detect::{ToleranceEngine, read_callout};
 use dimo_export::{BalloonMode, ExportFormat, Recorded, RenderOptions};
@@ -221,6 +221,12 @@ fn accept_callouts(
             thickness: None,
         };
         let reading = read_callout(&c.requirement_text, false, sheet.unit, &engine, &measures);
+        let source = SourceRegion {
+            sheet: sheet.id,
+            region: c.region,
+            text_source: TextSource::PdfText,
+            raw_text: Some(c.requirement_text.clone()),
+        };
         proposals.push(Proposal {
             kind: reading.kind,
             requirement_text: reading.requirement_text,
@@ -231,22 +237,16 @@ fn accept_callouts(
             upper_limit: reading.upper_limit,
             lower_limit: reading.lower_limit,
             fit: reading.fit,
+            role: DimensionRole::of(reading.derivation.as_ref()),
             derivation: reading.derivation,
             quantity: reading.quantity,
             inspect: reading.inspect,
-            source: SourceRegion {
-                sheet: sheet.id,
-                region: c.region,
-                text_source: TextSource::PdfText,
-                raw_text: Some(c.requirement_text.clone()),
-            },
-            origin: Origin::BoxSelect,
-            placement: placement(c, sheet.size),
             parse_error: reading.parse_error,
             parse_hints: reading.parse_hints,
             job_id: None,
             engines: reading.engines,
             shorter_leg: reading.shorter_leg,
+            ..Proposal::new(source, Origin::BoxSelect, placement(c, sheet.size))
         });
     }
     env.set_time(time("2026-11-02T08:10:00Z")?);

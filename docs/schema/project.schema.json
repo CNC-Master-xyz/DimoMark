@@ -57,6 +57,24 @@
       "format": "uuid",
       "type": "string"
     },
+    "BalloonPlacement": {
+      "description": "Where the balloon of an accepted proposal goes.",
+      "properties": {
+        "anchor": {
+          "$ref": "#/$defs/Point",
+          "description": "Leader anchor on the feature in sheet space."
+        },
+        "position": {
+          "$ref": "#/$defs/Point",
+          "description": "Balloon center in sheet space."
+        }
+      },
+      "required": [
+        "position",
+        "anchor"
+      ],
+      "type": "object"
+    },
     "BalloonShape": {
       "description": "Outline shape of a balloon.",
       "oneOf": [
@@ -210,6 +228,17 @@
           "description": "Free text.",
           "type": "string"
         },
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Confidence of recognition, overall and per field (FR-REC-10); `null` for\ncharacteristics made by hand."
+        },
         "derivation": {
           "anyOf": [
             {
@@ -227,6 +256,28 @@
             "string",
             "null"
           ]
+        },
+        "flag_note": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CharId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The flag note this characteristic carries the flag of (FR-CHR-06), normally a\ncharacteristic of kind `flag_note`, on any sheet. Cleared when the note is deleted."
+        },
+        "geometric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeometricFrame"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The feature control frame of a geometric tolerance (FR-REC-06, FR-CHR-03); `null` for\neverything else."
         },
         "id": {
           "$ref": "#/$defs/CharId",
@@ -276,6 +327,17 @@
           "$ref": "#/$defs/Origin",
           "description": "How the characteristic came into the project."
         },
+        "parent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CharId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The characteristic this one is a part of (FR-CHR-03), for example the dimension a\nfeature control frame is attached to. One level only: a parent has no parent. Cleared\nwhen the parent is deleted."
+        },
         "quantity": {
           "description": "Number of features the characteristic stands for, from `4X` or `2 PL` (D-22). At least 1.",
           "format": "uint32",
@@ -289,6 +351,14 @@
         "result_type": {
           "$ref": "#/$defs/ResultType",
           "description": "How the characteristic is measured (FR-MEA-06, M3 decision 4). Changed only with\n[`Command::SetResultType`](crate::command::Command::SetResultType)."
+        },
+        "revision_state": {
+          "$ref": "#/$defs/RevisionState",
+          "description": "What the current drawing revision did to the characteristic (FR-RVC-03)."
+        },
+        "role": {
+          "$ref": "#/$defs/DimensionRole",
+          "description": "Toleranced, basic or reference dimension (FR-CHR-08, D-25)."
         },
         "shorter_leg": {
           "anyOf": [
@@ -358,7 +428,9 @@
         "origin",
         "sources",
         "comment",
-        "result_type"
+        "result_type",
+        "role",
+        "revision_state"
       ],
       "type": "object"
     },
@@ -448,7 +520,7 @@
       ]
     },
     "CharacteristicStatus": {
-      "description": "Review state of a characteristic (data model `status`).",
+      "description": "Review state of a characteristic (data model `status`, FR-REV-01).",
       "oneOf": [
         {
           "const": "proposed",
@@ -506,6 +578,87 @@
       "pattern": "^#[0-9A-F]{6}$",
       "type": "string"
     },
+    "Confidence": {
+      "description": "Confidence of a characteristic or proposal from automation: overall and per field\n(FR-REC-10). Characteristics and proposals made by hand have none (`null`).\n\nThe values are what recognition said when it made the proposal. Later edits by the user do\nnot change them; a task that wants \"edited by hand\" to count as certain sets the confidence\nto `null` with [`FieldValue::Confidence`](crate::characteristic::FieldValue::Confidence).",
+      "properties": {
+        "fields": {
+          "description": "Confidence per field, sorted by field (the order of [`ConfidenceField`]), at most one\nentry per field. Fields without an entry have no value of their own.",
+          "items": {
+            "$ref": "#/$defs/FieldConfidence"
+          },
+          "type": "array"
+        },
+        "overall": {
+          "$ref": "#/$defs/Permille",
+          "description": "Confidence of the whole characteristic. The review queue sorts by it (FR-REV-02)."
+        }
+      },
+      "required": [
+        "overall",
+        "fields"
+      ],
+      "type": "object"
+    },
+    "ConfidenceField": {
+      "description": "The part of a characteristic or proposal a confidence value is about (FR-REC-10 \"per\nfield\"). Several stored fields that are read together share one entry.",
+      "oneOf": [
+        {
+          "const": "kind",
+          "description": "The kind, such as diameter or thread.",
+          "type": "string"
+        },
+        {
+          "const": "requirement_text",
+          "description": "The text as read (`requirement_text`): token recognition.",
+          "type": "string"
+        },
+        {
+          "const": "nominal",
+          "description": "The nominal value.",
+          "type": "string"
+        },
+        {
+          "const": "unit",
+          "description": "The unit.",
+          "type": "string"
+        },
+        {
+          "const": "tolerance",
+          "description": "Deviations and limits, together.",
+          "type": "string"
+        },
+        {
+          "const": "fit",
+          "description": "The fit designation.",
+          "type": "string"
+        },
+        {
+          "const": "quantity",
+          "description": "The quantity from `4X` or `2 PL`.",
+          "type": "string"
+        },
+        {
+          "const": "geometric",
+          "description": "The feature control frame (`geometric`).",
+          "type": "string"
+        },
+        {
+          "const": "role",
+          "description": "Basic or reference marking (`role`).",
+          "type": "string"
+        },
+        {
+          "const": "classification",
+          "description": "The classification from a marker symbol.",
+          "type": "string"
+        },
+        {
+          "const": "region",
+          "description": "The source region: which text belongs to the callout (token grouping).",
+          "type": "string"
+        }
+      ]
+    },
     "CustomTable": {
       "description": "A custom tolerance table stored in the project container as `tolerances/<id>.toml`\n(FR-TOL-07, M2 decision 4).",
       "properties": {
@@ -521,6 +674,52 @@
       "required": [
         "table",
         "sha256"
+      ],
+      "type": "object"
+    },
+    "DatumModifier": {
+      "description": "A modifier after a datum letter.",
+      "oneOf": [
+        {
+          "const": "maximum_material",
+          "description": "Maximum material, circled `M`.",
+          "type": "string"
+        },
+        {
+          "const": "least_material",
+          "description": "Least material, circled `L`.",
+          "type": "string"
+        },
+        {
+          "const": "regardless_of_feature_size",
+          "description": "Regardless of feature size, circled `S` (older drawings).",
+          "type": "string"
+        },
+        {
+          "const": "translation",
+          "description": "Translation modifier (a triangle after the letter).",
+          "type": "string"
+        }
+      ]
+    },
+    "DatumReference": {
+      "description": "One datum reference of a frame segment: the content of one datum cell.",
+      "properties": {
+        "label": {
+          "description": "The datum letters as printed, such as `A`, or `A-B` for a common datum. Trimmed, not\nempty, at most 16 bytes.",
+          "type": "string"
+        },
+        "modifiers": {
+          "description": "Modifiers after the letters, in printed order.",
+          "items": {
+            "$ref": "#/$defs/DatumModifier"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "label",
+        "modifiers"
       ],
       "type": "object"
     },
@@ -806,13 +1005,33 @@
         }
       ]
     },
+    "DimensionRole": {
+      "description": "Whether a dimension is toleranced, basic or for reference (FR-CHR-08, D-25).\n\nIndependent of the kind: a diameter can be basic. Recognition sets it from the frame around\na basic dimension or the parentheses of a reference dimension, together with\n`inspect = false`; the user may switch `inspect` back on.",
+      "oneOf": [
+        {
+          "const": "normal",
+          "description": "An ordinary requirement with a tolerance of its own or a general one. Also the value\nfor notes and everything that is not a dimension.",
+          "type": "string"
+        },
+        {
+          "const": "basic",
+          "description": "Basic (theoretically exact) dimension: no tolerance of its own, the tolerance is in a\nfeature control frame.",
+          "type": "string"
+        },
+        {
+          "const": "reference",
+          "description": "Reference dimension: for information, no tolerance.",
+          "type": "string"
+        }
+      ]
+    },
     "DisplayNumber": {
       "description": "Display number: base, optional sub-number and letter suffix, e.g. \"12\", \"12.1\" or \"12A\".",
       "pattern": "^[1-9][0-9]*(\\.[1-9][0-9]*)?[A-Z]*$",
       "type": "string"
     },
     "DrawingRevision": {
-      "description": "One imported drawing file (data model `DrawingRevision`, FR-DOC-07).",
+      "description": "One imported drawing file (data model `DrawingRevision`, FR-DOC-07, FR-RVC-01).\n\nA project keeps every revision it ever had, oldest first; one of them is the current\nrevision ([`Project::current_revision`](crate::project::Project::current_revision)). Sheets\nbelong to exactly one revision and sheet IDs are unique in the project, so a balloon or a\nsource region names its revision through its sheet.",
       "properties": {
         "file_name": {
           "description": "File name at import, without directories.",
@@ -900,6 +1119,305 @@
           "type": "object"
         }
       ]
+    },
+    "EngineVersion": {
+      "description": "Name and version of an engine that took part in making a proposal (data model `Proposal`:\n\"job ID and engine versions\"), for example the callout parser or the tolerance engine.",
+      "properties": {
+        "name": {
+          "description": "Engine name, such as `dimo-notation`.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Engine version, such as the crate version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "type": "object"
+    },
+    "FieldConfidence": {
+      "description": "Confidence of one field.",
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/ConfidenceField",
+          "description": "Which field."
+        },
+        "value": {
+          "$ref": "#/$defs/Permille",
+          "description": "Its confidence."
+        }
+      },
+      "required": [
+        "field",
+        "value"
+      ],
+      "type": "object"
+    },
+    "FrameKind": {
+      "description": "How the segments of a frame belong together (FR-CHR-03).",
+      "oneOf": [
+        {
+          "const": "single",
+          "description": "One segment.",
+          "type": "string"
+        },
+        {
+          "const": "multi_segment",
+          "description": "Two or more complete segments stacked below each other, each with its own symbol.",
+          "type": "string"
+        },
+        {
+          "const": "composite",
+          "description": "Two or more segments that share one symbol cell.",
+          "type": "string"
+        }
+      ]
+    },
+    "FrameSegment": {
+      "description": "One segment (row) of a feature control frame.",
+      "properties": {
+        "extra": {
+          "description": "Anything else printed in the tolerance cell that has no modifier of its own, as text in\nprinted order: the height of a projected zone, the value after an unequally disposed\nsign, `ACS`, `NC` and the like. Each entry trimmed and not empty.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "modifiers": {
+          "description": "Modifiers after the tolerance value, in printed order.",
+          "items": {
+            "$ref": "#/$defs/ToleranceModifier"
+          },
+          "type": "array"
+        },
+        "primary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatumReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Primary datum reference."
+        },
+        "secondary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatumReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Secondary datum reference; only with a primary one."
+        },
+        "symbol": {
+          "$ref": "#/$defs/GeometricSymbol",
+          "description": "The geometric characteristic symbol. The segments of a composite frame all carry the\nsymbol of the shared cell."
+        },
+        "tertiary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatumReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tertiary datum reference; only with a secondary one."
+        },
+        "tolerance": {
+          "description": "The tolerance value in the unit of the characteristic, positive; `null` if it could not\nbe read.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "zone_shape": {
+          "$ref": "#/$defs/ZoneShape",
+          "description": "Shape of the tolerance zone."
+        }
+      },
+      "required": [
+        "symbol",
+        "zone_shape",
+        "tolerance",
+        "modifiers",
+        "extra"
+      ],
+      "type": "object"
+    },
+    "GeometricDerivation": {
+      "description": "The parameters of a general geometric tolerance (FR-TOL-03, FR-TOL-05, FR-TOL-08): what\nwas asked of the table, so the explanation can be rendered from the stored characteristic.\n\nThe table, part, class and row are in the `lookup` of the rule (`general`, or `drawing_rule`\nor `custom_table` for a custom table). A row range without bounds means the value holds\nfor any length.",
+      "properties": {
+        "length": {
+          "description": "The length in mm the row was selected with; `null` if none was needed or known.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "length_of": {
+          "$ref": "#/$defs/GeometricLength",
+          "description": "Which length selected the row."
+        },
+        "symbol": {
+          "$ref": "#/$defs/GeometricSymbol",
+          "description": "The geometric characteristic the tolerance was asked for."
+        },
+        "zone": {
+          "description": "Width of the tolerance zone in mm, as the table gives it. The limits of the\ncharacteristic are `0` and this width, converted and rounded if `conversion` is set.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "length_of",
+        "length",
+        "zone"
+      ],
+      "type": "object"
+    },
+    "GeometricFrame": {
+      "description": "A feature control frame (data model `geometric`, FR-REC-06).\n\nA characteristic of kind `geometric` normally has `nominal` `null`, the tolerance of the\nfirst segment as `upper_limit` and `0` as `lower_limit`, so a measured deviation is judged\nlike any other value. The model does not enforce this; the task that fills the frame sets\nthe limits in the same command.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/FrameKind",
+          "description": "How the segments belong together."
+        },
+        "segments": {
+          "description": "The segments, top to bottom. Exactly one for `single`, two to\n[`GeometricFrame::MAX_SEGMENTS`] otherwise.",
+          "items": {
+            "$ref": "#/$defs/FrameSegment"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "segments"
+      ],
+      "type": "object"
+    },
+    "GeometricLength": {
+      "description": "Which length selected the row of a general geometric tolerance (FR-TOL-03, FR-TOL-05).",
+      "oneOf": [
+        {
+          "const": "feature",
+          "description": "The length of the toleranced feature.",
+          "type": "string"
+        },
+        {
+          "const": "shorter_side",
+          "description": "The shorter of the two sides that form a right angle.",
+          "type": "string"
+        },
+        {
+          "const": "longer_side",
+          "description": "The longer side of a surface.",
+          "type": "string"
+        }
+      ]
+    },
+    "GeometricSymbol": {
+      "description": "The geometric characteristic symbol of a frame segment.",
+      "oneOf": [
+        {
+          "const": "straightness",
+          "description": "Straightness.",
+          "type": "string"
+        },
+        {
+          "const": "flatness",
+          "description": "Flatness.",
+          "type": "string"
+        },
+        {
+          "const": "circularity",
+          "description": "Circularity (roundness).",
+          "type": "string"
+        },
+        {
+          "const": "cylindricity",
+          "description": "Cylindricity.",
+          "type": "string"
+        },
+        {
+          "const": "profile_line",
+          "description": "Profile of a line.",
+          "type": "string"
+        },
+        {
+          "const": "profile_surface",
+          "description": "Profile of a surface.",
+          "type": "string"
+        },
+        {
+          "const": "parallelism",
+          "description": "Parallelism.",
+          "type": "string"
+        },
+        {
+          "const": "perpendicularity",
+          "description": "Perpendicularity.",
+          "type": "string"
+        },
+        {
+          "const": "angularity",
+          "description": "Angularity.",
+          "type": "string"
+        },
+        {
+          "const": "position",
+          "description": "Position.",
+          "type": "string"
+        },
+        {
+          "const": "concentricity",
+          "description": "Concentricity or coaxiality.",
+          "type": "string"
+        },
+        {
+          "const": "symmetry",
+          "description": "Symmetry.",
+          "type": "string"
+        },
+        {
+          "const": "circular_runout",
+          "description": "Circular run-out.",
+          "type": "string"
+        },
+        {
+          "const": "total_runout",
+          "description": "Total run-out.",
+          "type": "string"
+        }
+      ]
+    },
+    "IgnoredRegion": {
+      "description": "A piece of drawing text the user marked as \"not a requirement\" in the coverage view\n(FR-REV-05, spec 08 stage 10). The coverage view no longer highlights text inside the region.",
+      "properties": {
+        "region": {
+          "$ref": "#/$defs/OrientedBox",
+          "description": "The region in sheet space."
+        },
+        "text": {
+          "description": "The text that was in the region when the user ignored it, for the audit log and for\nshowing what was ignored. May be empty. At most 4096 bytes.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "region",
+        "text"
+      ],
+      "type": "object"
     },
     "ImageEdit": {
       "description": "Non-destructive settings that turn a stored image into a sheet (R01 decisions 8 to 11).\nSee the module docs for coordinates and order. [`ImageEdit::default`] leaves the image as\nit is.",
@@ -1107,6 +1625,47 @@
         "unit"
       ],
       "type": "object"
+    },
+    "LinkTarget": {
+      "description": "What a link of a proposal points at (FR-CHR-03, FR-CHR-06): a characteristic of the\nproject, or another pending proposal that is not a characteristic yet.\n\nWhen proposals are accepted, a link to a proposal accepted in the same command becomes a\nlink to its new characteristic; a link to a proposal that stays pending is dropped. Pending\nproposals that point at an accepted proposal are changed to point at its characteristic, so\naccepting the parent first and the child later keeps the link.",
+      "oneOf": [
+        {
+          "description": "A characteristic of the project.",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/CharId",
+              "description": "The characteristic."
+            },
+            "type": {
+              "const": "characteristic",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A pending proposal of the project.",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/ProposalId",
+              "description": "The proposal."
+            },
+            "type": {
+              "const": "proposal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "LockReason": {
       "description": "Why numbering was locked (FR-BAL-10).",
@@ -1339,7 +1898,7 @@
         },
         {
           "const": "carried_over",
-          "description": "Carried over from an earlier drawing revision (M6).",
+          "description": "Carried over from an earlier drawing revision by the revision import (M6, FR-RVC-03).",
           "type": "string"
         }
       ]
@@ -1437,6 +1996,74 @@
         }
       ]
     },
+    "ParseHint": {
+      "description": "Something the parser assumed that the user should check (spec 08 stage 6).",
+      "oneOf": [
+        {
+          "const": "inch_from_notation",
+          "description": "The unit inch was read from the notation (fraction or no leading zero), not from an\nexplicit unit marker (D-20).",
+          "type": "string"
+        },
+        {
+          "const": "stacked_lines_joined",
+          "description": "Tolerance lines stacked above each other were joined.",
+          "type": "string"
+        },
+        {
+          "const": "decimal_comma",
+          "description": "A decimal comma was read as decimal point.",
+          "type": "string"
+        }
+      ]
+    },
+    "ParseIssue": {
+      "description": "A callout text that could not be parsed (spec 08 stage 6).",
+      "properties": {
+        "expected": {
+          "description": "What the parser expected there, in English.",
+          "type": "string"
+        },
+        "position": {
+          "description": "Byte position in the raw text where parsing stopped.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "position",
+        "expected"
+      ],
+      "type": "object"
+    },
+    "PendingProposal": {
+      "description": "A proposal stored in the project until the user accepts or discards it (data model\n`PROJECT ||--o{ PROPOSAL`, ADR 0006, FR-REV-01).",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ProposalId",
+          "description": "Stable ID, given when the proposal is stored."
+        },
+        "proposal": {
+          "$ref": "#/$defs/Proposal",
+          "description": "The proposed characteristic, with job ID and engine versions."
+        },
+        "rejected": {
+          "description": "True if the user rejected the proposal (FR-REV-01, FR-REV-04). A rejected proposal\nstays in the project, out of the review queue, so a later detection run can skip what\nthe user already refused, and the coverage view counts its text as handled (FR-REV-05).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "rejected",
+        "proposal"
+      ],
+      "type": "object"
+    },
+    "Permille": {
+      "maximum": 1000,
+      "minimum": 0,
+      "type": "integer"
+    },
     "Point": {
       "additionalProperties": false,
       "description": "A point in sheet space.",
@@ -1455,6 +2082,188 @@
       "required": [
         "x",
         "y"
+      ],
+      "type": "object"
+    },
+    "Profile": {
+      "description": "A customer profile (data model \"Profiles and data files\", FR-SET-01).\n\nThe fields are the tables of the TOML file, in file order.",
+      "properties": {
+        "balloon": {
+          "$ref": "#/$defs/ProfileBalloon",
+          "description": "`[balloon]`."
+        },
+        "classification": {
+          "$ref": "#/$defs/ProfileClassification",
+          "description": "`[classification]`."
+        },
+        "export": {
+          "$ref": "#/$defs/ProfileExport",
+          "description": "`[export]`."
+        },
+        "numbering": {
+          "$ref": "#/$defs/ProfileNumbering",
+          "description": "`[numbering]`."
+        },
+        "profile": {
+          "$ref": "#/$defs/ProfileHeader",
+          "description": "`[profile]`."
+        },
+        "tolerance": {
+          "$ref": "#/$defs/ProfileTolerance",
+          "description": "`[tolerance]`."
+        }
+      },
+      "required": [
+        "profile",
+        "numbering",
+        "balloon",
+        "tolerance",
+        "classification",
+        "export"
+      ],
+      "type": "object"
+    },
+    "ProfileBalloon": {
+      "description": "Section `[balloon]` (D-24). The parts of the balloon style a profile sets; outline width,\nfill and number color keep the project's values.",
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/Color",
+          "description": "Outline and leader color, `#RRGGBB`."
+        },
+        "leader": {
+          "description": "Whether a leader line is drawn.",
+          "type": "boolean"
+        },
+        "shape": {
+          "$ref": "#/$defs/BalloonShape",
+          "description": "Outline shape."
+        },
+        "size_mm": {
+          "description": "Diameter of a circle, height of a flag or rectangle, in mm. Finite and positive.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "shape",
+        "size_mm",
+        "color",
+        "leader"
+      ],
+      "type": "object"
+    },
+    "ProfileClassification": {
+      "description": "Section `[classification]` (D-26).",
+      "properties": {
+        "critical_markers": {
+          "description": "Texts or symbols next to a callout that mark it as critical, such as `CC` or `▼`.\nEach trimmed, not empty, at most 32 bytes, no duplicates. Recognition proposes the\nclassification `critical` where it finds one.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "critical_markers"
+      ],
+      "type": "object"
+    },
+    "ProfileDecimalRule": {
+      "description": "One decimal place rule of a profile: a nominal written with `places` decimals gets `±tol`\n(FR-TOL-06). In TOML: `{ places = 2, tol = \"0.05\" }`.",
+      "properties": {
+        "places": {
+          "description": "Decimal places of the nominal, 0 to 10.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tol": {
+          "description": "Symmetric tolerance, positive, as a decimal string.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "places",
+        "tol"
+      ],
+      "type": "object"
+    },
+    "ProfileExport": {
+      "description": "Section `[export]` (FR-SET-01 \"templates\").",
+      "properties": {
+        "templates": {
+          "description": "IDs of the report templates the customer wants, in menu order. Each trimmed, not empty,\nat most 128 bytes, no duplicates. Empty means no preference.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "templates"
+      ],
+      "type": "object"
+    },
+    "ProfileHeader": {
+      "description": "Section `[profile]`: what the profile is.",
+      "properties": {
+        "name": {
+          "description": "Name shown in the app, such as `Customer A, aerospace`. Trimmed, not empty, at most 200\nbytes.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "ProfileNumbering": {
+      "description": "Section `[numbering]` (FR-BAL-04, FR-BAL-07, FR-BAL-10, FR-BAL-11).",
+      "properties": {
+        "insert_when_locked": {
+          "$ref": "#/$defs/InsertPolicy",
+          "description": "How characteristics added while numbering is locked are numbered (D-23)."
+        },
+        "lock_on_issue": {
+          "description": "Whether exporting a report as issued locks the numbering (D-23, data model\n`IssuedReport` \"configurable\"). Read with\n[`Project::lock_on_issue`](crate::project::Project::lock_on_issue).",
+          "type": "boolean"
+        },
+        "multi_instance": {
+          "$ref": "#/$defs/MultiInstance",
+          "description": "Numbering of multi-instance callouts (D-22)."
+        },
+        "strategy": {
+          "$ref": "#/$defs/NumberingStrategy",
+          "description": "Numbering strategy (D-21)."
+        }
+      },
+      "required": [
+        "strategy",
+        "multi_instance",
+        "lock_on_issue",
+        "insert_when_locked"
+      ],
+      "type": "object"
+    },
+    "ProfileTolerance": {
+      "description": "Section `[tolerance]` (FR-TOL-02, FR-TOL-06).",
+      "properties": {
+        "decimal_rules": {
+          "description": "Decimal place rules, sorted by places, at most one per number of places.",
+          "items": {
+            "$ref": "#/$defs/ProfileDecimalRule"
+          },
+          "type": "array"
+        },
+        "default_general": {
+          "description": "General tolerance as written on drawings, such as `ISO 2768-mK`; empty for none. The\ntolerance engine resolves it to table and class when the profile is applied\n([`Command::ApplyProfile`](crate::command::Command::ApplyProfile)); `dimo-core` does\nnot know the tables.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "default_general",
+        "decimal_rules"
       ],
       "type": "object"
     },
@@ -1508,6 +2317,232 @@
         "tolerance"
       ],
       "type": "object"
+    },
+    "Proposal": {
+      "description": "A suggested characteristic (data model `Proposal`, ADR 0006): characteristic fields plus\nsource region, origin, balloon placement, parse hints, confidence, job ID and engine\nversions.\n\nThe frontend may change the fields before accepting, like any typed value. Limits are stored\nas proposed, they are not derived again from nominal and deviations.",
+      "properties": {
+        "classification": {
+          "$ref": "#/$defs/Classification",
+          "description": "Importance class, proposed from a marker symbol of the profile (D-26); `none` if no\nmarker was found."
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Confidence of recognition, overall and per field (FR-REC-10, spec 08 stage 8); `null`\nif the engine gives none (box select before M4)."
+        },
+        "derivation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ToleranceDerivation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which rule produced the limits (FR-TOL-08)."
+        },
+        "engines": {
+          "default": [],
+          "description": "Engines that made the proposal, in pipeline order (parser, then interpreter). Missing in\naudit entries written before T2.6, which read as empty.",
+          "items": {
+            "$ref": "#/$defs/EngineVersion"
+          },
+          "type": "array"
+        },
+        "fit": {
+          "description": "Fit designation such as `H7`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flag_note": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LinkTarget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The flag note this one carries the flag of (FR-CHR-06)."
+        },
+        "geometric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeometricFrame"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The feature control frame of a geometric tolerance (FR-REC-06)."
+        },
+        "inspect": {
+          "description": "False for reference and basic dimensions (D-25, FR-CHR-08).",
+          "type": "boolean"
+        },
+        "job_id": {
+          "default": null,
+          "description": "The recognition job that made the proposal, if it ran as a job or was numbered like one.\nProposals of one box selection share it. Missing in audit entries written before T2.6,\nwhich read as `null`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/CharacteristicKind",
+          "description": "What the characteristic describes."
+        },
+        "lower_dev": {
+          "description": "Lower deviation.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lower_limit": {
+          "description": "Lower limit.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nominal": {
+          "description": "Nominal value.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "origin": {
+          "$ref": "#/$defs/Origin",
+          "description": "How the proposal was made, e.g. `box_select`."
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LinkTarget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The characteristic or proposal this one is a part of (FR-CHR-03)."
+        },
+        "parse_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParseIssue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the text could not be parsed, if it could not. Such a proposal has no limits."
+        },
+        "parse_hints": {
+          "description": "Assumptions of the parser to check.",
+          "items": {
+            "$ref": "#/$defs/ParseHint"
+          },
+          "type": "array"
+        },
+        "placement": {
+          "$ref": "#/$defs/BalloonPlacement",
+          "description": "Where the balloon goes when accepted."
+        },
+        "quantity": {
+          "description": "Number of features, from `4X` or `2 PL`. At least 1.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requirement_text": {
+          "description": "Text as read from the drawing.",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/DimensionRole",
+          "description": "Toleranced, basic or reference dimension (FR-CHR-08)."
+        },
+        "shorter_leg": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Shorter leg of an angle entered on the card (T2.9a), in the unit of the sheet. Stored on\nthe accepted characteristic. Missing in audit entries written before T2.9a, which read\nas `null`."
+        },
+        "source": {
+          "$ref": "#/$defs/SourceRegion",
+          "description": "Region and text the proposal was read from (FR-CHR-09)."
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Unit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Unit of nominal, deviations and limits."
+        },
+        "upper_dev": {
+          "description": "Upper deviation.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "upper_limit": {
+          "description": "Upper limit.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "requirement_text",
+        "nominal",
+        "upper_dev",
+        "lower_dev",
+        "upper_limit",
+        "lower_limit",
+        "quantity",
+        "inspect",
+        "source",
+        "origin",
+        "placement",
+        "parse_hints",
+        "role",
+        "classification"
+      ],
+      "type": "object"
+    },
+    "ProposalId": {
+      "format": "uuid",
+      "type": "string"
     },
     "RangeBound": {
       "description": "One end of a size range, as in the table row (exact decimals, rule 5).",
@@ -1616,7 +2651,7 @@
       ]
     },
     "ResultSource": {
-      "description": "Where a result came from (data model \"Result source\"). Serialized as `{ \"type\": \"manual\" }`\nso the import source of M7 (file and row) can be added without a format change.",
+      "description": "Where a result came from (data model \"Result source\", FR-MEA-04). Serialized as\n`{ \"type\": \"manual\" }` or `{ \"type\": \"import\", \"file_name\": \"cmm.csv\", \"row\": 12 }`.",
       "oneOf": [
         {
           "description": "Typed or pasted by the user.",
@@ -1628,6 +2663,31 @@
           },
           "required": [
             "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Read from a result file with\n[`Command::ImportResults`](crate::command::Command::ImportResults) (FR-MEA-04).",
+          "properties": {
+            "file_name": {
+              "description": "File name at import, without directories.",
+              "type": "string"
+            },
+            "row": {
+              "description": "One based row of the file the value was read from (for a spreadsheet the row\nnumber the user sees).",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": {
+              "const": "import",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "file_name",
+            "row"
           ],
           "type": "object"
         }
@@ -1698,6 +2758,31 @@
     "RevisionId": {
       "format": "uuid",
       "type": "string"
+    },
+    "RevisionState": {
+      "description": "What a new drawing revision did to a characteristic (FR-RVC-03).\n\nSet by the revision import when it maps the characteristics of the old revision onto the\nnew one, and cleared back to `unchanged` by the user after review. In a project with one\nrevision every characteristic is `unchanged`.",
+      "oneOf": [
+        {
+          "const": "unchanged",
+          "description": "Found unchanged on the current revision, or never compared.",
+          "type": "string"
+        },
+        {
+          "const": "changed",
+          "description": "Found on the current revision with a different requirement; to be reviewed.",
+          "type": "string"
+        },
+        {
+          "const": "removed",
+          "description": "Not found on the current revision. The characteristic is kept with its number and\nresults; its balloons stay on the sheets of the old revision.",
+          "type": "string"
+        },
+        {
+          "const": "new",
+          "description": "First seen on the current revision.",
+          "type": "string"
+        }
+      ]
     },
     "Rotation": {
       "description": "Clockwise rotation used to view a sheet, in 90 degree steps (FR-DOC-05).\n\nOnly the view rotates. Stored geometry stays in unrotated sheet space (rule 4).",
@@ -1799,6 +2884,13 @@
           "$ref": "#/$defs/SheetId",
           "description": "Stable ID."
         },
+        "ignored_regions": {
+          "description": "Drawing text the user marked as ignored in the coverage view (FR-REV-05), in the order\nit was ignored. No two entries are equal.",
+          "items": {
+            "$ref": "#/$defs/IgnoredRegion"
+          },
+          "type": "array"
+        },
         "index": {
           "description": "Zero based page index in the PDF.",
           "format": "uint32",
@@ -1829,6 +2921,17 @@
         "size": {
           "$ref": "#/$defs/Size",
           "description": "Size in PDF user units, unrotated."
+        },
+        "title_block": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TitleBlock"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The title block as detected, with the fields read from it (FR-DOC-08); `null` before\nlayout analysis ran or if it found none."
         },
         "unit": {
           "$ref": "#/$defs/Unit",
@@ -1861,7 +2964,8 @@
         "kind",
         "unit",
         "scale",
-        "views"
+        "views",
+        "ignored_regions"
       ],
       "type": "object"
     },
@@ -2159,6 +3263,123 @@
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$",
       "type": "string"
     },
+    "TitleBlock": {
+      "description": "The title block of a sheet as detected by layout analysis: its region and the fields read\nfrom it (FR-DOC-08, spec 08 stage 3).\n\nThis is what the drawing says, kept next to the sheet. It never changes project settings by\nitself: the app offers the values (general tolerance, unit, part number, revision) and the\nuser applies them with the commands for those settings (FR-REV-06).",
+      "properties": {
+        "fields": {
+          "description": "The fields, sorted by key, at most one per key.",
+          "items": {
+            "$ref": "#/$defs/TitleBlockField"
+          },
+          "type": "array"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rect"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The region of the title block in sheet space; `null` if only fields are known. Dimension\ndetection leaves this region out."
+        }
+      },
+      "required": [
+        "fields"
+      ],
+      "type": "object"
+    },
+    "TitleBlockField": {
+      "description": "One field read from the title block (FR-DOC-08).",
+      "properties": {
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Permille"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Confidence of the reading (FR-REC-10); `null` if typed by the user."
+        },
+        "key": {
+          "$ref": "#/$defs/TitleBlockKey",
+          "description": "Which field."
+        },
+        "region": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rect"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where on the sheet the value was read; `null` if typed by the user."
+        },
+        "text": {
+          "description": "The value as read, trimmed, not empty.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "text"
+      ],
+      "type": "object"
+    },
+    "TitleBlockKey": {
+      "description": "A field of the title block (FR-DOC-08, spec 08 stage 3).",
+      "oneOf": [
+        {
+          "const": "part_number",
+          "description": "Part or drawing number.",
+          "type": "string"
+        },
+        {
+          "const": "part_name",
+          "description": "Part name or title.",
+          "type": "string"
+        },
+        {
+          "const": "revision",
+          "description": "Revision label.",
+          "type": "string"
+        },
+        {
+          "const": "material",
+          "description": "Material.",
+          "type": "string"
+        },
+        {
+          "const": "general_tolerance",
+          "description": "General tolerance as printed, such as `ISO 2768-mK`.",
+          "type": "string"
+        },
+        {
+          "const": "units",
+          "description": "Units as printed, such as `mm`.",
+          "type": "string"
+        },
+        {
+          "const": "projection",
+          "description": "Projection method. From the projection symbol the text is `first_angle` or\n`third_angle`; from printed words it is those words.",
+          "type": "string"
+        },
+        {
+          "const": "scale",
+          "description": "Drawing scale as printed, such as `1:2`.",
+          "type": "string"
+        },
+        {
+          "const": "surface_texture",
+          "description": "Default surface texture as printed.",
+          "type": "string"
+        }
+      ]
+    },
     "ToleranceDerivation": {
       "description": "Which rule produced the limits of a characteristic and what the user should know about it\n(data model `ToleranceDerivation`, FR-TOL-08). No free text: explanations are rendered from\nthis (M2 decision 3).",
       "properties": {
@@ -2176,6 +3397,17 @@
         "draft": {
           "description": "True if a value came from a table with `status = \"draft\"`; the UI shows a badge (D-43).",
           "type": "boolean"
+        },
+        "geometric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeometricDerivation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set if the limits are a general geometric tolerance (FR-TOL-03): the characteristic,\nlength and zone width the table was asked for. `null` for every tolerance of a size or\nangle."
         },
         "hints": {
           "description": "Remarks for the user.",
@@ -2195,6 +3427,71 @@
         "hints"
       ],
       "type": "object"
+    },
+    "ToleranceModifier": {
+      "description": "A modifier after the tolerance value of a frame segment.",
+      "oneOf": [
+        {
+          "const": "maximum_material",
+          "description": "Maximum material requirement, circled `M`.",
+          "type": "string"
+        },
+        {
+          "const": "least_material",
+          "description": "Least material requirement, circled `L`.",
+          "type": "string"
+        },
+        {
+          "const": "regardless_of_feature_size",
+          "description": "Regardless of feature size, circled `S` (older drawings).",
+          "type": "string"
+        },
+        {
+          "const": "reciprocity",
+          "description": "Reciprocity requirement, circled `R`.",
+          "type": "string"
+        },
+        {
+          "const": "projected_zone",
+          "description": "Projected tolerance zone, circled `P`.",
+          "type": "string"
+        },
+        {
+          "const": "free_state",
+          "description": "Free state, circled `F`.",
+          "type": "string"
+        },
+        {
+          "const": "tangent_plane",
+          "description": "Tangent plane, circled `T`.",
+          "type": "string"
+        },
+        {
+          "const": "unequally_disposed",
+          "description": "Unequally disposed profile, circled `U`.",
+          "type": "string"
+        },
+        {
+          "const": "statistical",
+          "description": "Statistical tolerance, `ST`.",
+          "type": "string"
+        },
+        {
+          "const": "continuous_feature",
+          "description": "Continuous feature, `CF`.",
+          "type": "string"
+        },
+        {
+          "const": "common_zone",
+          "description": "Common zone, `CZ`.",
+          "type": "string"
+        },
+        {
+          "const": "separate_zones",
+          "description": "Separate zones, `SZ`.",
+          "type": "string"
+        }
+      ]
     },
     "ToleranceSettings": {
       "description": "Tolerance settings of a project (M2 decision 2, FR-TOL-01, FR-TOL-06, FR-TOL-09).\n\nNew projects have no general tolerance, so untoleranced dimensions get \"no tolerance\ndefined\" until the user sets one.",
@@ -2234,6 +3531,28 @@
             }
           ],
           "description": "General tolerance standard and class (FR-TOL-02)."
+        },
+        "general_geometric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TableClass"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "General geometric tolerance standard and class, such as ISO 2768-2 class `K`\n(FR-TOL-03); `null` if the drawing declares none. `general` holds the standard for\nsizes and angles, which may also be a welding or cutting standard (FR-TOL-05)."
+        },
+        "thickness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Thickness of the workpiece, for general tolerances that depend on it (thermal cutting,\nISO 9013, FR-TOL-05); `null` if unknown. A positive length in mm or inch. One value for\nthe whole project."
         },
         "unit_rounding": {
           "$ref": "#/$defs/UnitRounding",
@@ -2374,6 +3693,26 @@
         "row_labels"
       ],
       "type": "object"
+    },
+    "ZoneShape": {
+      "description": "Shape of the tolerance zone, from the sign before the tolerance value.",
+      "oneOf": [
+        {
+          "const": "width",
+          "description": "No sign: the zone is a width between two lines or planes.",
+          "type": "string"
+        },
+        {
+          "const": "diameter",
+          "description": "Diameter sign: a cylindrical or circular zone.",
+          "type": "string"
+        },
+        {
+          "const": "spherical_diameter",
+          "description": "Spherical diameter sign: a spherical zone.",
+          "type": "string"
+        }
+      ]
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2395,7 +3734,7 @@
     },
     "current_revision": {
       "$ref": "#/$defs/RevisionId",
-      "description": "The revision that is ballooned."
+      "description": "The revision that is ballooned, shown and exported (FR-RVC-01). Balloons and source\nregions name a sheet, and every sheet belongs to one revision: what is on a sheet of\nthe current revision is on the current drawing ([`Project::is_current_sheet`]). After a\nrevision import, the balloons of characteristics that were not found on the new\nrevision stay on the sheets of the old one, and the characteristic is marked\n[`RevisionState::Removed`](crate::characteristic::RevisionState::Removed)."
     },
     "info": {
       "$ref": "#/$defs/ProjectInfo",
@@ -2412,6 +3751,24 @@
       "$ref": "#/$defs/Numbering",
       "description": "Numbering state."
     },
+    "profile": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Profile"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Snapshot of the customer profile last applied to the project (FR-SET-01); `null` if\nnone was. Also written to the container as `profile.toml`."
+    },
+    "proposals": {
+      "description": "Proposals of detection jobs that the user has not accepted or discarded yet, in the\norder they were added (data model `PROJECT ||--o{ PROPOSAL`, ADR 0006). The review\nqueue sorts them itself (FR-REV-02).",
+      "items": {
+        "$ref": "#/$defs/PendingProposal"
+      },
+      "type": "array"
+    },
     "report_info": {
       "$ref": "#/$defs/ReportInfo",
       "description": "Report header and approval data (M3 decision 1)."
@@ -2424,7 +3781,7 @@
       "type": "array"
     },
     "revisions": {
-      "description": "Imported drawing files, oldest first. Old revisions stay for traceability.",
+      "description": "Imported drawing files, oldest first. Old revisions stay for comparison and\ntraceability (FR-RVC-01).",
       "items": {
         "$ref": "#/$defs/DrawingRevision"
       },
@@ -2453,7 +3810,8 @@
     "samples",
     "results",
     "report_info",
-    "issued_reports"
+    "issued_reports",
+    "proposals"
   ],
   "title": "Project",
   "type": "object"

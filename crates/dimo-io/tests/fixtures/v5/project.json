@@ -1,0 +1,1343 @@
+{
+  "info": {
+    "part_number": "P-100",
+    "part_name": "Bracket",
+    "customer": "Example customer",
+    "order_reference": "PO 4711"
+  },
+  "revisions": [
+    {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "label": "B",
+      "file_name": "part-100.pdf",
+      "sha256": "afeeeee7d0ae4766925fdc4e895b12d25a34a0f6f1b8a3d9ced882ebab4004f6",
+      "source": {
+        "type": "pdf"
+      },
+      "imported_at": "2026-03-01T08:00:00Z",
+      "sheets": [
+        {
+          "id": "00000000-0000-0000-0000-000000000002",
+          "index": 0,
+          "size": {
+            "width": 1190.55,
+            "height": 841.89
+          },
+          "rotation": "deg0",
+          "kind": "vector_text",
+          "raster_dpi": null,
+          "unit": "mm",
+          "scale": {
+            "drawing": 1,
+            "actual": 1
+          },
+          "zone_grid": {
+            "frame": {
+              "origin": {
+                "x": 20.0,
+                "y": 20.0
+              },
+              "size": {
+                "width": 1150.55,
+                "height": 801.89
+              }
+            },
+            "column_labels": [
+              "1",
+              "2",
+              "3",
+              "4",
+              "5",
+              "6",
+              "7",
+              "8"
+            ],
+            "row_labels": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F"
+            ]
+          },
+          "views": [
+            {
+              "label": "A-A",
+              "rect": {
+                "origin": {
+                  "x": 40.0,
+                  "y": 40.0
+                },
+                "size": {
+                  "width": 400.0,
+                  "height": 300.25
+                }
+              }
+            },
+            {
+              "label": "",
+              "rect": {
+                "origin": {
+                  "x": 500.0,
+                  "y": 40.0
+                },
+                "size": {
+                  "width": 0.3333333333333333,
+                  "height": 300.0
+                }
+              }
+            }
+          ],
+          "title_block": {
+            "region": {
+              "origin": {
+                "x": 800.0,
+                "y": 700.0
+              },
+              "size": {
+                "width": 370.55,
+                "height": 121.89
+              }
+            },
+            "fields": [
+              {
+                "key": "part_number",
+                "text": "P-100",
+                "region": {
+                  "origin": {
+                    "x": 810.0,
+                    "y": 710.0
+                  },
+                  "size": {
+                    "width": 120.0,
+                    "height": 12.5
+                  }
+                },
+                "confidence": 930
+              },
+              {
+                "key": "material",
+                "text": "EN AW-6082 T6",
+                "region": null,
+                "confidence": null
+              },
+              {
+                "key": "general_tolerance",
+                "text": "ISO 2768-mK",
+                "region": null,
+                "confidence": null
+              }
+            ]
+          },
+          "ignored_regions": [
+            {
+              "region": {
+                "center": {
+                  "x": 60.0,
+                  "y": 780.25
+                },
+                "size": {
+                  "width": 48.5,
+                  "height": 9.0
+                },
+                "angle": 0.0
+              },
+              "text": "SCALE 1:2"
+            }
+          ]
+        },
+        {
+          "id": "00000000-0000-0000-0000-000000000003",
+          "index": 1,
+          "size": {
+            "width": 595.276,
+            "height": 841.89
+          },
+          "rotation": "deg0",
+          "kind": "vector_outlined",
+          "raster_dpi": null,
+          "unit": "mm",
+          "scale": {
+            "drawing": 1,
+            "actual": 1
+          },
+          "zone_grid": null,
+          "views": [],
+          "title_block": null,
+          "ignored_regions": []
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000020",
+      "label": "C",
+      "file_name": "part-100-b.pdf",
+      "sha256": "eb3bad8d31f622aeb97084f78b8908fa992e71355dd5f2535a952a2062346025",
+      "source": {
+        "type": "pdf"
+      },
+      "imported_at": "2026-03-04T10:00:00Z",
+      "sheets": [
+        {
+          "id": "00000000-0000-0000-0000-000000000021",
+          "index": 0,
+          "size": {
+            "width": 1190.55,
+            "height": 841.89
+          },
+          "rotation": "deg0",
+          "kind": "vector_text",
+          "raster_dpi": null,
+          "unit": "mm",
+          "scale": {
+            "drawing": 1,
+            "actual": 1
+          },
+          "zone_grid": null,
+          "views": [],
+          "title_block": null,
+          "ignored_regions": []
+        }
+      ]
+    }
+  ],
+  "current_revision": "00000000-0000-0000-0000-000000000001",
+  "characteristics": [
+    {
+      "id": "00000000-0000-0000-0000-000000000004",
+      "number": "1",
+      "kind": "diameter",
+      "requirement_text": "Ø8 ±0.1",
+      "nominal": "8.000",
+      "unit": "mm",
+      "upper_dev": "0.1",
+      "lower_dev": "-0.1",
+      "upper_limit": "8.100",
+      "lower_limit": "7.900",
+      "fit": null,
+      "derivation": {
+        "rule": {
+          "rule": "manual"
+        },
+        "draft": false,
+        "hints": [],
+        "conversion": null,
+        "geometric": null
+      },
+      "quantity": 1,
+      "classification": "none",
+      "inspection": {
+        "method": "",
+        "gauge": "",
+        "sampling": "",
+        "frequency": ""
+      },
+      "inspect": true,
+      "status": "verified",
+      "origin": "manual",
+      "sources": [
+        {
+          "sheet": "00000000-0000-0000-0000-000000000002",
+          "region": {
+            "center": {
+              "x": 60.25,
+              "y": 200.5
+            },
+            "size": {
+              "width": 33.3,
+              "height": 7.1
+            },
+            "angle": 0.1
+          },
+          "text_source": {
+            "type": "manual"
+          },
+          "raw_text": null
+        }
+      ],
+      "comment": "",
+      "shorter_leg": null,
+      "result_type": "variable",
+      "role": "reference",
+      "geometric": null,
+      "parent": "00000000-0000-0000-0000-000000000019",
+      "flag_note": null,
+      "confidence": {
+        "overall": 1000,
+        "fields": []
+      },
+      "revision_state": "unchanged"
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000000a",
+      "number": "1A",
+      "kind": "diameter",
+      "requirement_text": "Ø30 H7 +0.0203 0",
+      "nominal": "30",
+      "unit": "mm",
+      "upper_dev": "0.0203",
+      "lower_dev": "0",
+      "upper_limit": "30.0203",
+      "lower_limit": "30",
+      "fit": "H7",
+      "derivation": {
+        "rule": {
+          "rule": "explicit"
+        },
+        "draft": false,
+        "hints": [
+          {
+            "hint": "fit_deviations_differ",
+            "fit": "H7",
+            "table_upper_dev": "0.021",
+            "table_lower_dev": "0"
+          }
+        ],
+        "conversion": null,
+        "geometric": null
+      },
+      "quantity": 2,
+      "classification": "none",
+      "inspection": {
+        "method": "",
+        "gauge": "",
+        "sampling": "",
+        "frequency": ""
+      },
+      "inspect": true,
+      "status": "accepted",
+      "origin": "box_select",
+      "sources": [
+        {
+          "sheet": "00000000-0000-0000-0000-000000000002",
+          "region": {
+            "center": {
+              "x": 700.5,
+              "y": 400.0
+            },
+            "size": {
+              "width": 60.0,
+              "height": 9.5
+            },
+            "angle": 90.0
+          },
+          "text_source": {
+            "type": "pdf_text"
+          },
+          "raw_text": "Ø30 H7 +0.0203 0"
+        }
+      ],
+      "comment": "",
+      "shorter_leg": null,
+      "result_type": "attribute",
+      "role": "normal",
+      "geometric": null,
+      "parent": null,
+      "flag_note": null,
+      "confidence": null,
+      "revision_state": "unchanged"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000017",
+      "number": "1B",
+      "kind": "flag_note",
+      "requirement_text": "1 DEBURR ALL EDGES",
+      "nominal": null,
+      "unit": null,
+      "upper_dev": null,
+      "lower_dev": null,
+      "upper_limit": null,
+      "lower_limit": null,
+      "fit": null,
+      "derivation": null,
+      "quantity": 1,
+      "classification": "none",
+      "inspection": {
+        "method": "",
+        "gauge": "",
+        "sampling": "",
+        "frequency": ""
+      },
+      "inspect": true,
+      "status": "accepted",
+      "origin": "auto_detect",
+      "sources": [
+        {
+          "sheet": "00000000-0000-0000-0000-000000000002",
+          "region": {
+            "center": {
+              "x": 310.0,
+              "y": 520.0
+            },
+            "size": {
+              "width": 48.5,
+              "height": 9.0
+            },
+            "angle": 0.0
+          },
+          "text_source": {
+            "type": "pdf_text"
+          },
+          "raw_text": "1 DEBURR ALL EDGES"
+        }
+      ],
+      "comment": "",
+      "shorter_leg": null,
+      "result_type": "auto",
+      "role": "normal",
+      "geometric": null,
+      "parent": null,
+      "flag_note": null,
+      "confidence": null,
+      "revision_state": "unchanged"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000019",
+      "number": "1C",
+      "kind": "diameter",
+      "requirement_text": "Ø12 H8 (+0.027 0)",
+      "nominal": "12",
+      "unit": "mm",
+      "upper_dev": "0.027",
+      "lower_dev": "0",
+      "upper_limit": "12.027",
+      "lower_limit": "12.000",
+      "fit": "H8",
+      "derivation": null,
+      "quantity": 1,
+      "classification": "critical",
+      "inspection": {
+        "method": "",
+        "gauge": "",
+        "sampling": "",
+        "frequency": ""
+      },
+      "inspect": true,
+      "status": "accepted",
+      "origin": "auto_detect",
+      "sources": [
+        {
+          "sheet": "00000000-0000-0000-0000-000000000002",
+          "region": {
+            "center": {
+              "x": 150.0,
+              "y": 520.0
+            },
+            "size": {
+              "width": 48.5,
+              "height": 9.0
+            },
+            "angle": 0.0
+          },
+          "text_source": {
+            "type": "pdf_text"
+          },
+          "raw_text": "Ø12 H8"
+        }
+      ],
+      "comment": "",
+      "shorter_leg": null,
+      "result_type": "variable",
+      "role": "normal",
+      "geometric": null,
+      "parent": null,
+      "flag_note": "00000000-0000-0000-0000-000000000017",
+      "confidence": {
+        "overall": 870,
+        "fields": [
+          {
+            "field": "kind",
+            "value": 990
+          },
+          {
+            "field": "tolerance",
+            "value": 640
+          }
+        ]
+      },
+      "revision_state": "unchanged"
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000001b",
+      "number": "1D",
+      "kind": "geometric",
+      "requirement_text": "⏥ 0.05 / ⏥ 0.02",
+      "nominal": null,
+      "unit": null,
+      "upper_dev": null,
+      "lower_dev": null,
+      "upper_limit": null,
+      "lower_limit": null,
+      "fit": null,
+      "derivation": null,
+      "quantity": 1,
+      "classification": "major",
+      "inspection": {
+        "method": "",
+        "gauge": "",
+        "sampling": "",
+        "frequency": ""
+      },
+      "inspect": true,
+      "status": "accepted",
+      "origin": "auto_detect",
+      "sources": [
+        {
+          "sheet": "00000000-0000-0000-0000-000000000002",
+          "region": {
+            "center": {
+              "x": 390.0,
+              "y": 520.0
+            },
+            "size": {
+              "width": 48.5,
+              "height": 9.0
+            },
+            "angle": 0.0
+          },
+          "text_source": {
+            "type": "pdf_text"
+          },
+          "raw_text": "⏥ 0.05 / ⏥ 0.02"
+        }
+      ],
+      "comment": "",
+      "shorter_leg": null,
+      "result_type": "auto",
+      "role": "normal",
+      "geometric": {
+        "kind": "composite",
+        "segments": [
+          {
+            "symbol": "flatness",
+            "zone_shape": "width",
+            "tolerance": "0.05",
+            "modifiers": [],
+            "extra": [],
+            "primary": null,
+            "secondary": null,
+            "tertiary": null
+          },
+          {
+            "symbol": "flatness",
+            "zone_shape": "width",
+            "tolerance": "0.02",
+            "modifiers": [],
+            "extra": [
+              "/25"
+            ],
+            "primary": null,
+            "secondary": null,
+            "tertiary": null
+          }
+        ]
+      },
+      "parent": null,
+      "flag_note": null,
+      "confidence": {
+        "overall": 870,
+        "fields": [
+          {
+            "field": "kind",
+            "value": 990
+          },
+          {
+            "field": "tolerance",
+            "value": 640
+          }
+        ]
+      },
+      "revision_state": "unchanged"
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000001d",
+      "number": "1E",
+      "kind": "geometric",
+      "requirement_text": "ISO 2768-K",
+      "nominal": null,
+      "unit": "mm",
+      "upper_dev": null,
+      "lower_dev": null,
+      "upper_limit": "0.4",
+      "lower_limit": "0",
+      "fit": null,
+      "derivation": {
+        "rule": {
+          "rule": "general",
+          "lookup": {
+            "table": {
+              "id": "iso-2768-2",
+              "version": 1
+            },
+            "part": "perpendicularity",
+            "class": "K",
+            "range": {
+              "min": null,
+              "max": {
+                "value": "100",
+                "inclusive": true
+              }
+            }
+          }
+        },
+        "draft": true,
+        "hints": [],
+        "conversion": null,
+        "geometric": {
+          "symbol": "perpendicularity",
+          "length_of": "shorter_side",
+          "length": "80",
+          "zone": "0.4"
+        }
+      },
+      "quantity": 1,
+      "classification": "none",
+      "inspection": {
+        "method": "",
+        "gauge": "",
+        "sampling": "",
+        "frequency": ""
+      },
+      "inspect": true,
+      "status": "accepted",
+      "origin": "auto_detect",
+      "sources": [
+        {
+          "sheet": "00000000-0000-0000-0000-000000000002",
+          "region": {
+            "center": {
+              "x": 630.0,
+              "y": 520.0
+            },
+            "size": {
+              "width": 48.5,
+              "height": 9.0
+            },
+            "angle": 0.0
+          },
+          "text_source": {
+            "type": "pdf_text"
+          },
+          "raw_text": "ISO 2768-K"
+        }
+      ],
+      "comment": "",
+      "shorter_leg": null,
+      "result_type": "auto",
+      "role": "normal",
+      "geometric": null,
+      "parent": null,
+      "flag_note": null,
+      "confidence": {
+        "overall": 870,
+        "fields": [
+          {
+            "field": "kind",
+            "value": 990
+          },
+          {
+            "field": "tolerance",
+            "value": 640
+          }
+        ]
+      },
+      "revision_state": "unchanged"
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000006",
+      "number": "2",
+      "kind": "linear",
+      "requirement_text": "",
+      "nominal": "30.0203",
+      "unit": "mm",
+      "upper_dev": null,
+      "lower_dev": null,
+      "upper_limit": "30.3203",
+      "lower_limit": "29.7203",
+      "fit": null,
+      "derivation": {
+        "rule": {
+          "rule": "general",
+          "lookup": {
+            "table": {
+              "id": "iso-2768-1",
+              "version": 1
+            },
+            "part": "linear",
+            "class": "m",
+            "range": {
+              "min": {
+                "value": "6",
+                "inclusive": false
+              },
+              "max": {
+                "value": "30",
+                "inclusive": true
+              }
+            }
+          }
+        },
+        "draft": true,
+        "hints": [],
+        "conversion": null,
+        "geometric": null
+      },
+      "quantity": 1,
+      "classification": "none",
+      "inspection": {
+        "method": "",
+        "gauge": "",
+        "sampling": "",
+        "frequency": ""
+      },
+      "inspect": true,
+      "status": "accepted",
+      "origin": "manual",
+      "sources": [
+        {
+          "sheet": "00000000-0000-0000-0000-000000000002",
+          "region": {
+            "center": {
+              "x": 260.0,
+              "y": 0.3333333333333333
+            },
+            "size": {
+              "width": 33.3,
+              "height": 7.1
+            },
+            "angle": 0.1
+          },
+          "text_source": {
+            "type": "manual"
+          },
+          "raw_text": null
+        }
+      ],
+      "comment": "check twice",
+      "shorter_leg": null,
+      "result_type": "variable",
+      "role": "normal",
+      "geometric": null,
+      "parent": null,
+      "flag_note": null,
+      "confidence": null,
+      "revision_state": "unchanged"
+    }
+  ],
+  "balloons": [
+    {
+      "id": "00000000-0000-0000-0000-000000000005",
+      "characteristic": "00000000-0000-0000-0000-000000000004",
+      "sheet": "00000000-0000-0000-0000-000000000002",
+      "position": {
+        "x": 0.30000000000000004,
+        "y": 1e-7
+      },
+      "anchor": {
+        "x": 78.95,
+        "y": 200.6
+      },
+      "style": {
+        "shape": null,
+        "size_mm": null,
+        "outline_mm": null,
+        "outline_color": null,
+        "fill_color": null,
+        "text_color": null,
+        "leader": null
+      }
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000007",
+      "characteristic": "00000000-0000-0000-0000-000000000006",
+      "sheet": "00000000-0000-0000-0000-000000000002",
+      "position": {
+        "x": 300.0,
+        "y": 0.3333333333333333
+      },
+      "anchor": {
+        "x": 278.7,
+        "y": 0.43333333333333335
+      },
+      "style": {
+        "shape": null,
+        "size_mm": null,
+        "outline_mm": null,
+        "outline_color": null,
+        "fill_color": null,
+        "text_color": null,
+        "leader": null
+      }
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000000b",
+      "characteristic": "00000000-0000-0000-0000-00000000000a",
+      "sheet": "00000000-0000-0000-0000-000000000002",
+      "position": {
+        "x": 720.0,
+        "y": 380.0
+      },
+      "anchor": {
+        "x": 700.5,
+        "y": 400.0
+      },
+      "style": {
+        "shape": null,
+        "size_mm": null,
+        "outline_mm": null,
+        "outline_color": null,
+        "fill_color": null,
+        "text_color": null,
+        "leader": null
+      }
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000018",
+      "characteristic": "00000000-0000-0000-0000-000000000017",
+      "sheet": "00000000-0000-0000-0000-000000000002",
+      "position": {
+        "x": 310.0,
+        "y": 490.0
+      },
+      "anchor": {
+        "x": 310.0,
+        "y": 515.5
+      },
+      "style": {
+        "shape": null,
+        "size_mm": null,
+        "outline_mm": null,
+        "outline_color": null,
+        "fill_color": null,
+        "text_color": null,
+        "leader": null
+      }
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000001a",
+      "characteristic": "00000000-0000-0000-0000-000000000019",
+      "sheet": "00000000-0000-0000-0000-000000000002",
+      "position": {
+        "x": 162.5,
+        "y": 480.0
+      },
+      "anchor": {
+        "x": 150.0,
+        "y": 515.5
+      },
+      "style": {
+        "shape": null,
+        "size_mm": null,
+        "outline_mm": null,
+        "outline_color": null,
+        "fill_color": null,
+        "text_color": null,
+        "leader": null
+      }
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000001c",
+      "characteristic": "00000000-0000-0000-0000-00000000001b",
+      "sheet": "00000000-0000-0000-0000-000000000002",
+      "position": {
+        "x": 390.0,
+        "y": 490.0
+      },
+      "anchor": {
+        "x": 390.0,
+        "y": 515.5
+      },
+      "style": {
+        "shape": null,
+        "size_mm": null,
+        "outline_mm": null,
+        "outline_color": null,
+        "fill_color": null,
+        "text_color": null,
+        "leader": null
+      }
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000001e",
+      "characteristic": "00000000-0000-0000-0000-00000000001d",
+      "sheet": "00000000-0000-0000-0000-000000000002",
+      "position": {
+        "x": 630.0,
+        "y": 490.0
+      },
+      "anchor": {
+        "x": 630.0,
+        "y": 515.5
+      },
+      "style": {
+        "shape": null,
+        "size_mm": null,
+        "outline_mm": null,
+        "outline_color": null,
+        "fill_color": null,
+        "text_color": null,
+        "leader": null
+      }
+    }
+  ],
+  "numbering": {
+    "lock": {
+      "reason": "manual",
+      "locked_at": "2026-03-01T08:09:59.999Z",
+      "locked_by": "tester",
+      "highest_number": 2,
+      "given": [
+        "1A",
+        "1B",
+        "1C",
+        "1D",
+        "1E"
+      ]
+    }
+  },
+  "settings": {
+    "balloon_style": {
+      "shape": "circle",
+      "size_mm": 6.5,
+      "outline_mm": 0.35,
+      "outline_color": "#0057B8",
+      "fill_color": "#FFFFFF",
+      "text_color": "#000000",
+      "leader": true
+    },
+    "numbering": {
+      "strategy": "sheet_zone",
+      "multi_instance": "sub_number",
+      "insert_when_locked": "letter_suffix"
+    },
+    "tolerance": {
+      "general": {
+        "table": {
+          "id": "iso-2768-1",
+          "version": 1
+        },
+        "class": "m"
+      },
+      "drawing_rule": {
+        "table": {
+          "id": "shop-table",
+          "version": 1
+        },
+        "class": "a"
+      },
+      "decimal_rules": [
+        {
+          "places": 2,
+          "tolerance": "0.05"
+        }
+      ],
+      "unit_rounding": {
+        "mm_places": 3,
+        "inch_places": 4
+      },
+      "custom_tables": [
+        {
+          "table": {
+            "id": "shop-table",
+            "version": 1
+          },
+          "sha256": "6f1bf96d05bafbfebcc5543a1a78fdb78fb4649669d5053037c0af3dd28bfc1a"
+        }
+      ],
+      "general_geometric": {
+        "table": {
+          "id": "iso-2768-2",
+          "version": 1
+        },
+        "class": "K"
+      },
+      "thickness": {
+        "value": "12.5",
+        "unit": "mm"
+      }
+    }
+  },
+  "samples": [
+    {
+      "id": "00000000-0000-0000-0000-00000000000e",
+      "serial": "SN-0042",
+      "date": "2026-03-02",
+      "inspector": "tester",
+      "gauges": "Caliper 0-150, plug gauge Ø8 H7",
+      "comment": "first off"
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000000c",
+      "serial": "1",
+      "date": "",
+      "inspector": "tester",
+      "gauges": "",
+      "comment": ""
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000000d",
+      "serial": "2",
+      "date": "",
+      "inspector": "tester",
+      "gauges": "",
+      "comment": ""
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000001f",
+      "serial": "SN-0100",
+      "date": "2026-03-03",
+      "inspector": "tester",
+      "gauges": "CMM",
+      "comment": ""
+    }
+  ],
+  "results": [
+    {
+      "sample": "00000000-0000-0000-0000-00000000000e",
+      "characteristic": "00000000-0000-0000-0000-000000000004",
+      "value": {
+        "type": "variable",
+        "value": "8.1"
+      },
+      "source": {
+        "type": "manual"
+      },
+      "comment": ""
+    },
+    {
+      "sample": "00000000-0000-0000-0000-00000000000c",
+      "characteristic": "00000000-0000-0000-0000-000000000004",
+      "value": {
+        "type": "variable",
+        "value": "8.03"
+      },
+      "source": {
+        "type": "import",
+        "file_name": "cmm-2026-03-03.csv",
+        "row": 2
+      },
+      "comment": ""
+    },
+    {
+      "sample": "00000000-0000-0000-0000-00000000000c",
+      "characteristic": "00000000-0000-0000-0000-00000000000a",
+      "value": {
+        "type": "attribute",
+        "value": "ok"
+      },
+      "source": {
+        "type": "manual"
+      },
+      "comment": ""
+    },
+    {
+      "sample": "00000000-0000-0000-0000-00000000000c",
+      "characteristic": "00000000-0000-0000-0000-000000000006",
+      "value": {
+        "type": "variable",
+        "value": "30.0100"
+      },
+      "source": {
+        "type": "manual"
+      },
+      "comment": "near upper limit"
+    },
+    {
+      "sample": "00000000-0000-0000-0000-00000000000d",
+      "characteristic": "00000000-0000-0000-0000-000000000004",
+      "value": {
+        "type": "variable",
+        "value": "7.950"
+      },
+      "source": {
+        "type": "manual"
+      },
+      "comment": ""
+    },
+    {
+      "sample": "00000000-0000-0000-0000-00000000000d",
+      "characteristic": "00000000-0000-0000-0000-00000000000a",
+      "value": {
+        "type": "attribute",
+        "value": "not_ok"
+      },
+      "source": {
+        "type": "manual"
+      },
+      "comment": ""
+    },
+    {
+      "sample": "00000000-0000-0000-0000-00000000001f",
+      "characteristic": "00000000-0000-0000-0000-000000000004",
+      "value": {
+        "type": "variable",
+        "value": "7.98"
+      },
+      "source": {
+        "type": "import",
+        "file_name": "cmm-2026-03-03.csv",
+        "row": 3
+      },
+      "comment": ""
+    },
+    {
+      "sample": "00000000-0000-0000-0000-00000000001f",
+      "characteristic": "00000000-0000-0000-0000-000000000019",
+      "value": {
+        "type": "variable",
+        "value": "12.010"
+      },
+      "source": {
+        "type": "import",
+        "file_name": "cmm-2026-03-03.csv",
+        "row": 4
+      },
+      "comment": ""
+    }
+  ],
+  "report_info": {
+    "report_number": "IR-2026-007",
+    "report_date": "2026-03-02",
+    "company_name": "Example shop",
+    "inspected_by": "tester",
+    "approved_by": "Head of QA",
+    "remarks": "Lot of 3, all measured.\nSecond line."
+  },
+  "issued_reports": [
+    {
+      "kind": "inspection_report",
+      "template": {
+        "id": "dimo-default",
+        "version": 1
+      },
+      "revision": "00000000-0000-0000-0000-000000000001",
+      "drawing_sha256": "afeeeee7d0ae4766925fdc4e895b12d25a34a0f6f1b8a3d9ced882ebab4004f6",
+      "exported_at": "2026-03-02T08:00:00Z",
+      "output_sha256": "845e91831319e89c4d656bdb80c278ac09a7230d61e5dfd2e1b1fbb436ac8917",
+      "format": "pdf"
+    }
+  ],
+  "proposals": [
+    {
+      "id": "00000000-0000-0000-0000-000000000011",
+      "rejected": false,
+      "proposal": {
+        "kind": "geometric",
+        "requirement_text": "⌖ Ø0.1 Ⓜ A B",
+        "nominal": null,
+        "unit": "mm",
+        "upper_dev": null,
+        "lower_dev": null,
+        "upper_limit": "0.1",
+        "lower_limit": "0",
+        "fit": null,
+        "derivation": null,
+        "quantity": 1,
+        "inspect": true,
+        "source": {
+          "sheet": "00000000-0000-0000-0000-000000000002",
+          "region": {
+            "center": {
+              "x": 230.0,
+              "y": 520.0
+            },
+            "size": {
+              "width": 48.5,
+              "height": 9.0
+            },
+            "angle": 0.0
+          },
+          "text_source": {
+            "type": "pdf_text"
+          },
+          "raw_text": "⌖ Ø0.1 Ⓜ A B"
+        },
+        "origin": "auto_detect",
+        "placement": {
+          "position": {
+            "x": 230.0,
+            "y": 490.0
+          },
+          "anchor": {
+            "x": 230.0,
+            "y": 515.5
+          }
+        },
+        "parse_error": null,
+        "parse_hints": [],
+        "job_id": 12,
+        "engines": [
+          {
+            "name": "dimo-detect",
+            "version": "0.2.0"
+          },
+          {
+            "name": "dimo-notation",
+            "version": "0.2.0"
+          }
+        ],
+        "shorter_leg": null,
+        "role": "normal",
+        "classification": "none",
+        "geometric": {
+          "kind": "single",
+          "segments": [
+            {
+              "symbol": "position",
+              "zone_shape": "diameter",
+              "tolerance": "0.1",
+              "modifiers": [
+                "maximum_material"
+              ],
+              "extra": [],
+              "primary": {
+                "label": "A",
+                "modifiers": []
+              },
+              "secondary": {
+                "label": "B",
+                "modifiers": []
+              },
+              "tertiary": null
+            }
+          ]
+        },
+        "parent": {
+          "type": "characteristic",
+          "id": "00000000-0000-0000-0000-000000000019"
+        },
+        "flag_note": null,
+        "confidence": {
+          "overall": 870,
+          "fields": [
+            {
+              "field": "kind",
+              "value": 990
+            },
+            {
+              "field": "tolerance",
+              "value": 640
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000014",
+      "rejected": true,
+      "proposal": {
+        "kind": "linear",
+        "requirement_text": "[40]",
+        "nominal": "40",
+        "unit": null,
+        "upper_dev": null,
+        "lower_dev": null,
+        "upper_limit": null,
+        "lower_limit": null,
+        "fit": null,
+        "derivation": null,
+        "quantity": 1,
+        "inspect": true,
+        "source": {
+          "sheet": "00000000-0000-0000-0000-000000000002",
+          "region": {
+            "center": {
+              "x": 470.0,
+              "y": 520.0
+            },
+            "size": {
+              "width": 48.5,
+              "height": 9.0
+            },
+            "angle": 0.0
+          },
+          "text_source": {
+            "type": "pdf_text"
+          },
+          "raw_text": "[40]"
+        },
+        "origin": "auto_detect",
+        "placement": {
+          "position": {
+            "x": 470.0,
+            "y": 490.0
+          },
+          "anchor": {
+            "x": 470.0,
+            "y": 515.5
+          }
+        },
+        "parse_error": null,
+        "parse_hints": [],
+        "job_id": 12,
+        "engines": [
+          {
+            "name": "dimo-detect",
+            "version": "0.2.0"
+          },
+          {
+            "name": "dimo-notation",
+            "version": "0.2.0"
+          }
+        ],
+        "shorter_leg": null,
+        "role": "basic",
+        "classification": "none",
+        "geometric": null,
+        "parent": null,
+        "flag_note": null,
+        "confidence": {
+          "overall": 870,
+          "fields": [
+            {
+              "field": "kind",
+              "value": 990
+            },
+            {
+              "field": "tolerance",
+              "value": 640
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "profile": {
+    "profile": {
+      "name": "Example customer"
+    },
+    "numbering": {
+      "strategy": "sheet_zone",
+      "multi_instance": "sub_number",
+      "lock_on_issue": false,
+      "insert_when_locked": "letter_suffix"
+    },
+    "balloon": {
+      "shape": "circle",
+      "size_mm": 6.5,
+      "color": "#0057B8",
+      "leader": true
+    },
+    "tolerance": {
+      "default_general": "ISO 2768-mK",
+      "decimal_rules": [
+        {
+          "places": 2,
+          "tol": "0.05"
+        }
+      ]
+    },
+    "classification": {
+      "critical_markers": [
+        "CC",
+        "<C>"
+      ]
+    },
+    "export": {
+      "templates": [
+        "dimo-default"
+      ]
+    }
+  }
+}

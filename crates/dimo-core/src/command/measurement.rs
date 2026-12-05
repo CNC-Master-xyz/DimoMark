@@ -6,8 +6,9 @@ use super::{CommandError, Tx, index_u32, known_chars};
 use crate::env::Environment;
 use crate::id::{CharId, SampleId};
 use crate::measurement::{
-    MAX_SAMPLES, MAX_SAMPLES_PER_ADD, MeasurementResult, ResultCell, ResultEntry, ResultSource,
-    ResultType, Sample, SampleField, check_serial, is_date_or_empty, next_serials, parse_result,
+    ImportSample, ImportedResult, ImportedSample, MAX_SAMPLES, MAX_SAMPLES_PER_ADD,
+    MeasurementResult, ResultCell, ResultEntry, ResultSource, ResultType, Sample, SampleField,
+    check_serial, is_date_or_empty, next_serials, parse_result,
 };
 use crate::patch::Change;
 use crate::project::Project;
@@ -193,48 +194,138 @@ pub(super) fn set_results(tx: &mut Tx<'_>, entries: &[ResultEntry]) -> Result<()
             set_result(tx, cell, None)?;
             continue;
         }
-        let Some(characteristic) = tx.project.characteristic(cell.characteristic) else {
-            return Err(CommandError::UnknownCharacteristic(cell.characteristic));
-        };
-        let effective = characteristic.effective_result_type();
-        let value =
-            parse_result(&entry.text, effective).map_err(|error| CommandError::InvalidResult {
-                characteristic: cell.characteristic,
-                error,
-            })?;
-        // M3 decision 4 (owner addition): a result pins an `auto` characteristic to its
-        // effective type in the same undo step, so a later limit change never flips it.
-        if characteristic.result_type == ResultType::Auto {
-            // Only a project file written before pinning existed can hold results on an
-            // `auto` characteristic; never mix types in one row.
-            if tx
-                .project
-                .results_of(cell.characteristic)
-                .any(|r| r.value.result_type() != effective)
-            {
-                return Err(CommandError::ResultTypeConflict(cell.characteristic));
-            }
-            let before = Box::new(characteristic.clone());
-            let mut after = before.clone();
-            after.result_type = effective;
-            tx.push(Change::CharacteristicChanged { before, after })?;
+        enter(
+            tx,
+            cell,
+            &entry.text,
+            entry.comment.as_ref(),
+            ResultSource::Manual,
+        )?;
+    }
+    Ok(())
+}
+
+/// Parses `text` for the existing cell `cell` and stores it with `source`; `comment` `None`
+/// keeps the comment of the cell. Pins an `auto` characteristic to its effective type.
+fn enter(
+    tx: &mut Tx<'_>,
+    cell: ResultCell,
+    text: &str,
+    comment: Option<&String>,
+    source: ResultSource,
+) -> Result<(), CommandError> {
+    let Some(characteristic) = tx.project.characteristic(cell.characteristic) else {
+        return Err(CommandError::UnknownCharacteristic(cell.characteristic));
+    };
+    let effective = characteristic.effective_result_type();
+    let value = parse_result(text, effective).map_err(|error| CommandError::InvalidResult {
+        characteristic: cell.characteristic,
+        error,
+    })?;
+    // M3 decision 4 (owner addition): a result pins an `auto` characteristic to its
+    // effective type in the same undo step, so a later limit change never flips it.
+    if characteristic.result_type == ResultType::Auto {
+        // Only a project file written before pinning existed can hold results on an
+        // `auto` characteristic; never mix types in one row.
+        if tx
+            .project
+            .results_of(cell.characteristic)
+            .any(|r| r.value.result_type() != effective)
+        {
+            return Err(CommandError::ResultTypeConflict(cell.characteristic));
         }
-        let comment = match &entry.comment {
-            Some(comment) => comment.clone(),
-            None => tx
-                .project
-                .result(cell)
-                .map(|r| r.comment.clone())
-                .unwrap_or_default(),
+        let before = Box::new(characteristic.clone());
+        let mut after = before.clone();
+        after.result_type = effective;
+        tx.push(Change::CharacteristicChanged { before, after })?;
+    }
+    let comment = match comment {
+        Some(comment) => comment.clone(),
+        None => tx
+            .project
+            .result(cell)
+            .map(|r| r.comment.clone())
+            .unwrap_or_default(),
+    };
+    let result = MeasurementResult {
+        sample: cell.sample,
+        characteristic: cell.characteristic,
+        value,
+        source,
+        comment,
+    };
+    set_result(tx, cell, Some(result))
+}
+
+/// Stores results read from a file: new samples first, then the values with their file name
+/// and row as source (FR-MEA-04).
+pub(super) fn import_results(
+    tx: &mut Tx<'_>,
+    file_name: &str,
+    samples: &[ImportedSample],
+    results: &[ImportedResult],
+    env: &mut dyn Environment,
+) -> Result<(), CommandError> {
+    if file_name.is_empty()
+        || file_name.trim() != file_name
+        || file_name.len() > 255
+        || file_name.contains(['/', '\\'])
+    {
+        return Err(CommandError::InvalidImport(
+            "the file name must be 1 to 255 bytes without directories",
+        ));
+    }
+    if tx.project.samples.len().saturating_add(samples.len()) > MAX_SAMPLES {
+        return Err(CommandError::TooManySamples);
+    }
+    let mut created = Vec::with_capacity(samples.len());
+    for sample in samples {
+        let serial = check_serial(&tx.project.samples, &sample.serial, None)?;
+        if !is_date_or_empty(&sample.date) {
+            return Err(CommandError::InvalidDate(sample.date.clone()));
+        }
+        let id = SampleId::from_uuid(env.new_uuid());
+        tx.push(Change::SampleInserted {
+            index: index_u32(tx.project.samples.len()),
+            sample: Sample {
+                id,
+                serial,
+                date: sample.date.clone(),
+                inspector: sample.inspector.clone(),
+                gauges: sample.gauges.clone(),
+                comment: String::new(),
+            },
+        })?;
+        created.push(id);
+    }
+    for result in results {
+        let sample = match result.sample {
+            ImportSample::Existing { id } => id,
+            ImportSample::New { index } => *usize::try_from(index)
+                .ok()
+                .and_then(|i| created.get(i))
+                .ok_or(CommandError::InvalidImport(
+                    "a result names a new sample that the import does not create",
+                ))?,
         };
-        let result = MeasurementResult {
-            sample: cell.sample,
-            characteristic: cell.characteristic,
-            value,
-            source: ResultSource::Manual,
-            comment,
+        let cell = ResultCell {
+            sample,
+            characteristic: result.characteristic,
         };
-        set_result(tx, cell, Some(result))?;
+        check_cell(tx.project, cell)?;
+        if result.row == 0 {
+            return Err(CommandError::InvalidImport("rows are counted from 1"));
+        }
+        if result.text.trim().is_empty() {
+            return Err(CommandError::InvalidImport(
+                "an import never clears a cell: empty values are left out",
+            ));
+        }
+        let source = ResultSource::Import {
+            file_name: file_name.to_owned(),
+            row: result.row,
+        };
+        enter(tx, cell, &result.text, None, source)?;
     }
     Ok(())
 }

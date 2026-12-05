@@ -37,6 +37,7 @@ const DRAFT_GENERAL: ToleranceDerivation = {
   draft: true,
   hints: [],
   conversion: null,
+  geometric: null,
 };
 
 function withDerivation(id: string, number: number, derivation: ToleranceDerivation) {
@@ -52,6 +53,7 @@ function projectOf(): Project {
       draft: false,
       hints: [],
       conversion: null,
+      geometric: null,
     }),
     withDerivation("c3", 3, {
       rule: { rule: "explicit" },
@@ -65,12 +67,14 @@ function projectOf(): Project {
         },
       ],
       conversion: null,
+      geometric: null,
     }),
     withDerivation("c4", 4, {
       rule: { rule: "no_tolerance_defined" },
       draft: false,
       hints: [{ hint: "reference_dimension" }],
       conversion: null,
+      geometric: null,
     }),
     {
       ...characteristic("c5", 5),

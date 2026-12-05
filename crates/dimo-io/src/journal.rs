@@ -320,6 +320,12 @@ pub fn recover(path: &Path, project: &mut Project) -> Result<Recovery, ProjectEr
             }
         }
     }
+    // The journal carries no drawing files (FR-RVC-01): a revision added after the last save
+    // has no file in the project, so the replayed project could be neither shown nor saved.
+    let saved = |hash| project.revisions.iter().any(|r| r.sha256 == hash);
+    if replayed.revisions.iter().any(|r| !saved(r.sha256)) {
+        return discard("adds a drawing revision whose file was not saved with the project".into());
+    }
     let journal = Journal::open(path, complete as u64)?;
     *project = replayed;
     Ok(Recovery::Replayed {

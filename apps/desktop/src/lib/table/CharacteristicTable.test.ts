@@ -393,12 +393,14 @@ describe("rule column (T2.8)", () => {
         draft: true,
         hints: [],
         conversion: null,
+        geometric: null,
       };
       second.derivation = {
         rule: { rule: "no_tolerance_defined" },
         draft: false,
         hints: [],
         conversion: null,
+        geometric: null,
       };
     }
     project.load(loaded(1, data));

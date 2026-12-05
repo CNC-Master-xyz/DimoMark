@@ -71,6 +71,11 @@ id_type!(
     /// ID of a [`Sample`](crate::measurement::Sample), a measured part (FR-MEA-01).
     SampleId
 );
+id_type!(
+    /// ID of a [`PendingProposal`](crate::proposal::PendingProposal), a proposal stored in the
+    /// project until the user accepts or discards it (ADR 0006, schema 5).
+    ProposalId
+);
 
 #[cfg(test)]
 mod tests {

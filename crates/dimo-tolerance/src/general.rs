@@ -6,9 +6,15 @@
 //! shipped tables and their class columns. [`general_geometric`] answers what the geometric
 //! class allows for one characteristic and length.
 
+use dimo_core::derivation::{
+    DerivationRule, GeometricDerivation, GeometricLength, TableLookup, TableRef,
+    ToleranceDerivation,
+};
+use dimo_core::geometric::GeometricSymbol;
 use rust_decimal::Decimal;
 
-use crate::format::GeometricCharacteristic;
+use crate::format::{GeometricCharacteristic, RangeOf};
+use crate::interpret::size_range;
 use crate::load::TableSet;
 use crate::table::{GeometricTolerance, LookupError};
 
@@ -164,6 +170,60 @@ pub fn general_geometric(
             characteristic,
         })?
         .geometric(characteristic, class, length)
+}
+
+impl GeometricCharacteristic {
+    /// The symbol of a feature control frame for this characteristic (data model
+    /// `geometric`).
+    pub fn symbol(self) -> GeometricSymbol {
+        match self {
+            Self::Straightness => GeometricSymbol::Straightness,
+            Self::Flatness => GeometricSymbol::Flatness,
+            Self::Parallelism => GeometricSymbol::Parallelism,
+            Self::Perpendicularity => GeometricSymbol::Perpendicularity,
+            Self::Symmetry => GeometricSymbol::Symmetry,
+            Self::CircularRunOut => GeometricSymbol::CircularRunout,
+        }
+    }
+
+    /// The characteristic general tolerance tables can hold for a frame symbol; `None` for
+    /// symbols without general tolerances (ISO 2768-2 gives none for them).
+    pub fn of_symbol(symbol: GeometricSymbol) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.symbol() == symbol)
+    }
+}
+
+impl GeometricTolerance {
+    /// The derivation to store on a characteristic that gets this general geometric tolerance
+    /// (FR-TOL-08): rule `general` with the table row, and what was asked of the table.
+    /// `length` is the length in mm the tolerance was looked up with. The limits of the
+    /// characteristic are `0` and [`GeometricTolerance::value`] in mm.
+    pub fn derivation(&self, length: Option<Decimal>) -> ToleranceDerivation {
+        ToleranceDerivation {
+            draft: self.draft,
+            geometric: Some(GeometricDerivation {
+                symbol: self.characteristic.symbol(),
+                length_of: match self.range_of {
+                    RangeOf::ShorterSide => GeometricLength::ShorterSide,
+                    RangeOf::LongerSide => GeometricLength::LongerSide,
+                    RangeOf::Nominal | RangeOf::ShorterLeg => GeometricLength::Feature,
+                },
+                length,
+                zone: self.value,
+            }),
+            ..ToleranceDerivation::new(DerivationRule::General {
+                lookup: TableLookup {
+                    table: TableRef {
+                        id: self.table.clone(),
+                        version: self.version,
+                    },
+                    part: self.part.clone(),
+                    class: self.class.clone(),
+                    range: size_range(&self.range),
+                },
+            })
+        }
+    }
 }
 
 #[cfg(test)]

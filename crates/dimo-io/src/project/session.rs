@@ -243,6 +243,9 @@ impl ProjectSession {
         if let Some(id) = self.missing_table(&command) {
             return Err(CommandError::MissingTable(id));
         }
+        if let Some(hash) = self.missing_drawing(&command) {
+            return Err(CommandError::MissingDrawing(hash));
+        }
         let patch = self.document.execute(command, env)?;
         Ok(self.changed(patch))
     }
@@ -363,6 +366,34 @@ impl ProjectSession {
                 .find(|t| self.file.table(&t.sha256).is_none())
                 .map(|t| t.table.id.clone()),
             Command::Batch { commands } => commands.iter().find_map(|c| self.missing_table(c)),
+            _ => None,
+        }
+    }
+
+    /// Keeps the drawing file of a new revision for the project and returns its hash
+    /// (FR-RVC-01). Call it before executing
+    /// [`Command::AddRevision`](dimo_core::Command::AddRevision), which is refused without the
+    /// file. The file is saved once a revision uses it.
+    ///
+    /// The autosave journal does not carry drawing files. If the app dies after a revision
+    /// was added and before the project was saved, the journal is set aside at the next open
+    /// ([`OpenReport::discarded_journal`]) and the project opens as last saved. Save right
+    /// after importing a revision.
+    pub fn insert_drawing(&mut self, bytes: Vec<u8>) -> Sha256Hex {
+        self.file.insert_drawing(bytes)
+    }
+
+    /// The hash of a drawing that `command` would add as a revision without its file in the
+    /// project, `None` if all are present. Such a command must be refused, otherwise the
+    /// project could not be saved.
+    pub fn missing_drawing(&self, command: &Command) -> Option<Sha256Hex> {
+        match command {
+            Command::AddRevision { revision, .. } => self
+                .file
+                .drawing(&revision.sha256)
+                .is_none()
+                .then_some(revision.sha256),
+            Command::Batch { commands } => commands.iter().find_map(|c| self.missing_drawing(c)),
             _ => None,
         }
     }

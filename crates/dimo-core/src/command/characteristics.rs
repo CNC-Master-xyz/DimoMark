@@ -1,7 +1,7 @@
 //! Characteristics: add, accept proposals, edit fields, delete and reorder (FR-BAL-01,
 //! FR-CHR-02, ADR 0006).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::numbering::{insert_slot, renumber_if_unlocked};
 use super::{CommandError, Tx, finite, index_u32, known_chars};
@@ -11,11 +11,11 @@ use crate::characteristic::{
 };
 use crate::env::Environment;
 use crate::geometry::OrientedBox;
-use crate::id::{BalloonId, CharId, SheetId};
+use crate::id::{BalloonId, CharId, ProposalId, SheetId};
 use crate::measurement::{MeasurementResult, ResultCell};
 use crate::patch::Change;
 use crate::project::{MultiInstance, Project};
-use crate::proposal::{BalloonPlacement, Proposal};
+use crate::proposal::{BalloonPlacement, LinkTarget, Proposal};
 
 /// Unit for a characteristic with a nominal: degrees for angles, otherwise the unit of the
 /// sheet the characteristic sits on. Filled when missing, and corrected when it contradicts the
@@ -76,7 +76,49 @@ fn check_new(
     Ok(())
 }
 
-/// Inserts a characteristic built by `build` from its ID and number, with one balloon.
+/// Checks the references of a characteristic into the project (FR-CHR-03, FR-CHR-06,
+/// FR-CHR-09): `parent` names another characteristic that has no parent itself, and a
+/// characteristic with a parent is no parent of others (one level); `flag_note` names another
+/// characteristic; every source region is valid and on an existing sheet.
+pub(super) fn check_refs(project: &Project, c: &Characteristic) -> Result<(), CommandError> {
+    if let Some(parent) = c.parent {
+        if parent == c.id {
+            return Err(CommandError::InvalidLink(
+                "a characteristic is not its own parent",
+            ));
+        }
+        let target = project
+            .characteristic(parent)
+            .ok_or(CommandError::UnknownCharacteristic(parent))?;
+        if target.parent.is_some() || project.children_of(c.id).next().is_some() {
+            return Err(CommandError::InvalidLink(
+                "composite characteristics have one level: a parent has no parent",
+            ));
+        }
+    }
+    if let Some(note) = c.flag_note {
+        if note == c.id {
+            return Err(CommandError::InvalidLink(
+                "a characteristic is not its own flag note",
+            ));
+        }
+        if project.characteristic(note).is_none() {
+            return Err(CommandError::UnknownCharacteristic(note));
+        }
+    }
+    for source in &c.sources {
+        if project.sheet(source.sheet).is_none() {
+            return Err(CommandError::UnknownSheet(source.sheet));
+        }
+        if !source.region.is_valid() {
+            return Err(CommandError::InvalidGeometry("region"));
+        }
+    }
+    Ok(())
+}
+
+/// Inserts a characteristic built by `build` from its ID and number, with one balloon, and
+/// returns its ID.
 fn insert_new(
     tx: &mut Tx<'_>,
     sheet: SheetId,
@@ -84,12 +126,13 @@ fn insert_new(
     insert_after: Option<CharId>,
     env: &mut dyn Environment,
     build: impl FnOnce(&mut Characteristic) -> Result<(), CommandError>,
-) -> Result<(), CommandError> {
+) -> Result<CharId, CommandError> {
     let id = CharId::from_uuid(env.new_uuid());
     let balloon_id = BalloonId::from_uuid(env.new_uuid());
     let (number, index) = insert_slot(tx, insert_after)?;
     let mut characteristic = Characteristic::manual(id, number);
     build(&mut characteristic)?;
+    check_refs(tx.project, &characteristic)?;
     fill_unit(tx.project, &mut characteristic, Some(sheet));
     tx.push(Change::CharacteristicInserted {
         index: index_u32(index),
@@ -105,7 +148,8 @@ fn insert_new(
             anchor: placement.anchor,
             style: BalloonStyleOverride::default(),
         }),
-    })
+    })?;
+    Ok(id)
 }
 
 pub(super) fn add(
@@ -134,26 +178,73 @@ pub(super) fn add(
     renumber_if_unlocked(tx)
 }
 
-/// Accepts proposals in order, then renumbers once (ADR 0006).
+/// Accepts proposals that are not stored in the project (box select), in order (ADR 0006).
 pub(super) fn accept_proposals(
     tx: &mut Tx<'_>,
     proposals: &[Proposal],
     insert_after: Option<CharId>,
     env: &mut dyn Environment,
 ) -> Result<(), CommandError> {
-    for proposal in proposals {
-        accept_proposal(tx, proposal, insert_after, env)?;
+    let items: Vec<(Option<ProposalId>, &Proposal)> = proposals.iter().map(|p| (None, p)).collect();
+    accept(tx, &items, insert_after, env)
+}
+
+/// Accepts proposals in order, sets their links, then renumbers once (ADR 0006). An item
+/// with an ID was a pending proposal, already removed from the pending list.
+///
+/// Links (FR-CHR-03, FR-CHR-06): a link to a characteristic is kept; a link to a proposal of
+/// `items` becomes a link to its characteristic (the first one, if the callout was split); a
+/// link to any other proposal is dropped. Pending proposals that pointed at an accepted
+/// proposal now point at its characteristic.
+pub(super) fn accept(
+    tx: &mut Tx<'_>,
+    items: &[(Option<ProposalId>, &Proposal)],
+    insert_after: Option<CharId>,
+    env: &mut dyn Environment,
+) -> Result<(), CommandError> {
+    let mut made: Vec<(Vec<CharId>, &Proposal)> = Vec::new();
+    let mut by_proposal: BTreeMap<ProposalId, CharId> = BTreeMap::new();
+    for (id, proposal) in items {
+        let chars = accept_proposal(tx, proposal, insert_after, env)?;
+        if let (Some(id), Some(first)) = (id, chars.first()) {
+            by_proposal.insert(*id, *first);
+        }
+        made.push((chars, proposal));
     }
+    for (chars, proposal) in &made {
+        let resolve = |link: Option<LinkTarget>| match link {
+            Some(LinkTarget::Characteristic { id }) => Some(id),
+            Some(LinkTarget::Proposal { id }) => by_proposal.get(&id).copied(),
+            None => None,
+        };
+        let (parent, flag_note) = (resolve(proposal.parent), resolve(proposal.flag_note));
+        if parent.is_none() && flag_note.is_none() {
+            continue;
+        }
+        for id in chars {
+            let Some(current) = tx.project.characteristic(*id) else {
+                continue;
+            };
+            let before = Box::new(current.clone());
+            let mut after = before.clone();
+            after.parent = parent;
+            after.flag_note = flag_note;
+            check_refs(tx.project, &after)?;
+            tx.push(Change::CharacteristicChanged { before, after })?;
+        }
+    }
+    super::proposals::retarget(tx, &by_proposal)?;
     renumber_if_unlocked(tx)
 }
 
-/// One accepted proposal becomes a characteristic with the proposed values (ADR 0006).
+/// One accepted proposal becomes a characteristic with the proposed values, or one per
+/// feature (ADR 0006, D-22). Returns the new characteristics.
 fn accept_proposal(
     tx: &mut Tx<'_>,
     proposal: &Proposal,
     insert_after: Option<CharId>,
     env: &mut dyn Environment,
-) -> Result<(), CommandError> {
+) -> Result<Vec<CharId>, CommandError> {
     let sheet = proposal.source.sheet;
     check_new(
         tx.project,
@@ -163,6 +254,12 @@ fn accept_proposal(
     )?;
     if proposal.quantity == 0 {
         return Err(FieldError::ZeroQuantity.into());
+    }
+    if let Some(frame) = &proposal.geometric {
+        frame.validate().map_err(FieldError::InvalidGeometric)?;
+    }
+    if proposal.confidence.as_ref().is_some_and(|c| !c.is_valid()) {
+        return Err(FieldError::InvalidConfidence.into());
     }
     // D-22, FR-BAL-07: with sub-numbers, a callout for several features becomes one
     // characteristic per feature with the same source region; their balloons are stacked
@@ -179,12 +276,20 @@ fn accept_proposal(
     };
     // Whole sheet units, so positions stay exact in `project.json`.
     let step = (tx.project.settings.balloon_style.size_mm * UNITS_PER_MM * 1.2).round();
+    let mut made = Vec::new();
     for copy in 0..copies {
         let mut placement = proposal.placement;
         placement.position.y += step * f64::from(copy);
-        accept_one(tx, proposal, placement, quantity, insert_after, env)?;
+        made.push(accept_one(
+            tx,
+            proposal,
+            placement,
+            quantity,
+            insert_after,
+            env,
+        )?);
     }
-    Ok(())
+    Ok(made)
 }
 
 /// Most characteristics one multi-instance callout is split into (D-22).
@@ -198,7 +303,7 @@ fn accept_one(
     quantity: u32,
     insert_after: Option<CharId>,
     env: &mut dyn Environment,
-) -> Result<(), CommandError> {
+) -> Result<CharId, CommandError> {
     let sheet = proposal.source.sheet;
     insert_new(tx, sheet, placement, insert_after, env, |c| {
         c.kind = proposal.kind;
@@ -224,6 +329,11 @@ fn accept_one(
         c.origin = proposal.origin;
         c.sources = vec![proposal.source.clone()];
         c.shorter_leg = proposal.shorter_leg;
+        c.role = proposal.role;
+        c.classification = proposal.classification;
+        c.geometric.clone_from(&proposal.geometric);
+        c.confidence.clone_from(&proposal.confidence);
+        // Parent and flag note are set by `accept`, once every characteristic exists.
         Ok(())
     })
 }
@@ -242,6 +352,11 @@ pub(super) fn update_fields(
         after.set_values(values)?;
         let sheet = sheet_of(tx.project, &after);
         fill_unit(tx.project, &mut after, sheet);
+        if (after.parent, after.flag_note) != (before.parent, before.flag_note)
+            || after.sources != before.sources
+        {
+            check_refs(tx.project, &after)?;
+        }
         if after != before || digits_differ(&before, &after) {
             tx.push(Change::CharacteristicChanged { before, after })?;
         }
@@ -267,8 +382,32 @@ fn digits_differ(a: &Characteristic, b: &Characteristic) -> bool {
     digits(a) != digits(b)
 }
 
+/// Clears every parent and flag note link to characteristic `id`, on characteristics and on
+/// pending proposals, before it is deleted (FR-CHR-03, FR-CHR-06).
+fn unlink(tx: &mut Tx<'_>, id: CharId) -> Result<(), CommandError> {
+    let linked: Vec<CharId> = tx
+        .project
+        .characteristics
+        .iter()
+        .filter(|c| c.parent == Some(id) || c.flag_note == Some(id))
+        .map(|c| c.id)
+        .collect();
+    for other in linked {
+        let Some(current) = tx.project.characteristic(other) else {
+            continue;
+        };
+        let before = Box::new(current.clone());
+        let mut after = before.clone();
+        after.parent = after.parent.filter(|p| *p != id);
+        after.flag_note = after.flag_note.filter(|n| *n != id);
+        tx.push(Change::CharacteristicChanged { before, after })?;
+    }
+    super::proposals::clear_links(tx, LinkTarget::Characteristic { id })
+}
+
 pub(super) fn delete(tx: &mut Tx<'_>, ids: &[CharId]) -> Result<(), CommandError> {
     for id in known_chars(tx.project, ids)? {
+        unlink(tx, id)?;
         // M3 decision 16: results go with their characteristic, in the same undo step.
         let cells: Vec<ResultCell> = tx
             .project

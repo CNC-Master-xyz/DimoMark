@@ -3,7 +3,9 @@
 //! Both hold the same entries. Reading checks every name and size before any content is used
 //! (NFR-SEC-05): names that could leave the container (zip slip), symbolic links, encrypted
 //! entries and anything above [`Limits`] are refused. Entries outside the known layout are
-//! ignored and dropped on the next save. Nothing in a project is ever executed.
+//! ignored and dropped on the next save. `profile.toml` is not read either: it is a copy of the
+//! profile in `project.json`, written again on every save. Nothing in a project is ever
+//! executed.
 //!
 //! Writing is deterministic (FR-EXP-11): entries in a fixed order, all stored uncompressed,
 //! one timestamp derived from the project, fixed permissions and host system.
@@ -21,7 +23,7 @@ use zip::{CompressionMethod, DateTime, System, ZipArchive, ZipWriter};
 use super::error::ProjectError;
 use dimo_core::project::is_table_id;
 
-use super::{AUDIT, DRAWINGS_DIR, MANIFEST, PROJECT, TOLERANCES_DIR};
+use super::{AUDIT, DRAWINGS_DIR, MANIFEST, PROFILE, PROJECT, TOLERANCES_DIR};
 
 /// A named entry to write, in container order.
 pub(crate) type Entry<'a> = (String, Cow<'a, [u8]>);
@@ -396,6 +398,15 @@ pub(crate) fn write_folder(dir: &Path, entries: &[Entry<'_>]) -> Result<(), Proj
     // Drawings first and the manifest last, so a folder with a new manifest is complete.
     for (name, data) in entries.iter().rev() {
         write_atomic(&dir.join(name), data)?;
+    }
+    // The profile snapshot of a project that has no profile any more.
+    if !entries.iter().any(|(name, _)| name == PROFILE) {
+        let stale = dir.join(PROFILE);
+        match fs::remove_file(&stale) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(ProjectError::io(&stale, e)),
+        }
     }
     for (sub, folder) in [(DRAWINGS_DIR, &drawings), (TOLERANCES_DIR, &tables)] {
         let listing = match fs::read_dir(folder) {

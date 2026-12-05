@@ -93,6 +93,18 @@ pub enum CharacteristicField {
     ShorterLeg,
     /// Result type (FR-MEA-06).
     ResultType,
+    /// Toleranced, basic or reference dimension (FR-CHR-08).
+    Role,
+    /// Feature control frame (FR-REC-06).
+    Geometric,
+    /// Parent of a composite characteristic (FR-CHR-03).
+    Parent,
+    /// Flag note link (FR-CHR-06).
+    FlagNote,
+    /// Confidence of recognition (FR-REC-10).
+    Confidence,
+    /// What the current drawing revision did to it (FR-RVC-03).
+    RevisionState,
 }
 
 /// The fields that differ between two states of a characteristic.
@@ -138,6 +150,15 @@ pub fn changed_fields(before: &Characteristic, after: &Characteristic) -> Vec<Ch
         (F::Comment, before.comment != after.comment),
         (F::ShorterLeg, before.shorter_leg != after.shorter_leg),
         (F::ResultType, before.result_type != after.result_type),
+        (F::Role, before.role != after.role),
+        (F::Geometric, before.geometric != after.geometric),
+        (F::Parent, before.parent != after.parent),
+        (F::FlagNote, before.flag_note != after.flag_note),
+        (F::Confidence, before.confidence != after.confidence),
+        (
+            F::RevisionState,
+            before.revision_state != after.revision_state,
+        ),
     ];
     checks
         .into_iter()
@@ -297,7 +318,9 @@ pub fn changed_since_issued_report<'a>(
 fn source(command: &Command, id: CharId, created: bool) -> Option<ChangeSource> {
     match command {
         Command::AddCharacteristic { .. } => created.then_some(ChangeSource::Manual),
-        Command::AcceptProposals { .. } => created.then_some(ChangeSource::Recognition),
+        Command::AcceptProposals { .. } | Command::AcceptPending { .. } => {
+            created.then_some(ChangeSource::Recognition)
+        }
         Command::UpdateFields { ids, values } if ids.contains(&id) => {
             let by_rule = values.iter().any(|v| {
                 matches!(v, FieldValue::Derivation(Some(d)) if d.rule != DerivationRule::Manual)
@@ -311,6 +334,7 @@ fn source(command: &Command, id: CharId, created: bool) -> Option<ChangeSource> 
         Command::DeleteCharacteristics { ids }
         | Command::MoveCharacteristics { ids, .. }
         | Command::SetResultType { ids, .. }
+        | Command::SetStatus { ids, .. }
             if ids.contains(&id) =>
         {
             Some(ChangeSource::Manual)

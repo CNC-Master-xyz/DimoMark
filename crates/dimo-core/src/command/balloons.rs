@@ -1,6 +1,6 @@
 //! Balloons: move, restyle and reset style (FR-BAL-12).
 
-use super::{BalloonMove, CommandError, Tx, finite};
+use super::{BalloonMove, BalloonTransfer, CommandError, Tx, finite};
 use crate::balloon::{Balloon, BalloonStyleOverride};
 use crate::id::BalloonId;
 use crate::patch::Change;
@@ -38,6 +38,24 @@ fn update_balloons(
         if after != before {
             tx.push(Change::BalloonChanged { before, after })?;
         }
+    }
+    Ok(())
+}
+
+/// Moves balloons to a sheet with a new position and anchor (FR-RVC-03).
+pub(super) fn transfer(tx: &mut Tx<'_>, moves: &[BalloonTransfer]) -> Result<(), CommandError> {
+    for m in moves {
+        if tx.project.sheet(m.sheet).is_none() {
+            return Err(CommandError::UnknownSheet(m.sheet));
+        }
+        if !finite(m.position) || !finite(m.anchor) {
+            return Err(CommandError::InvalidGeometry("balloon position or anchor"));
+        }
+        update_balloons(tx, &[m.id], |b| {
+            b.sheet = m.sheet;
+            b.position = m.position;
+            b.anchor = m.anchor;
+        })?;
     }
     Ok(())
 }

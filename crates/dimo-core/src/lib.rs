@@ -18,11 +18,13 @@
 pub mod balloon;
 pub mod characteristic;
 pub mod command;
+pub mod confidence;
 pub mod decimal;
 pub mod derivation;
 pub mod document;
 pub mod env;
 pub mod evaluation;
+pub mod geometric;
 pub mod geometry;
 pub mod guide;
 pub mod hash;
@@ -33,6 +35,7 @@ pub mod measurement;
 pub mod number;
 pub mod numbering;
 pub mod patch;
+pub mod profile;
 pub mod project;
 pub mod proposal;
 pub mod report;
@@ -48,14 +51,17 @@ pub use balloon::{
     BalloonStyleOverride, Color, UNITS_PER_MM,
 };
 pub use characteristic::{
-    Characteristic, CharacteristicKind, CharacteristicStatus, Classification, FieldError,
-    FieldValue, Inspection, InvalidLength, Length, Origin, SourceRegion, TextSource, ToleranceRule,
-    Unit,
+    Characteristic, CharacteristicKind, CharacteristicStatus, Classification, DimensionRole,
+    FieldError, FieldValue, Inspection, InvalidLength, Length, Origin, RevisionState, SourceRegion,
+    TextSource, ToleranceRule, Unit,
 };
-pub use command::{BalloonMove, Command, CommandError, RejectReason, off_sheet_balloons};
+pub use command::{
+    BalloonMove, BalloonTransfer, Command, CommandError, RejectReason, off_sheet_balloons,
+};
+pub use confidence::{Confidence, ConfidenceField, FieldConfidence, Permille};
 pub use derivation::{
-    DerivationHint, DerivationRule, RangeBound, SizeRange, TableLookup, TableRef,
-    ToleranceDerivation, UnitConversion,
+    DerivationHint, DerivationRule, GeometricDerivation, GeometricLength, RangeBound, SizeRange,
+    TableLookup, TableRef, ToleranceDerivation, UnitConversion,
 };
 pub use document::{AuditAction, AuditEntry, Document};
 pub use env::{Environment, FixedEnvironment, Timestamp};
@@ -63,32 +69,45 @@ pub use evaluation::{
     LimitPosition, MeasurementState, OverallVerdict, RowState, SampleState, Verdict, VerdictCounts,
     evaluate, limit_position, measured_characteristics, measurement_state,
 };
+pub use geometric::{
+    DatumModifier, DatumReference, FrameKind, FrameSegment, GeometricFrame, GeometricSymbol,
+    ToleranceModifier, ZoneShape,
+};
 pub use geometry::{OrientedBox, Point, Rect, Size};
 pub use guide::{GuideProgress, GuideStep, GuideStepState, guide_progress};
 pub use history::{
     ChangeSource, CharacteristicField, HistoryAction, HistoryEntry, changed_since_issued_report,
     characteristic_history,
 };
-pub use id::{BalloonId, CharId, RevisionId, SampleId, SheetId};
+pub use id::{BalloonId, CharId, ProposalId, RevisionId, SampleId, SheetId};
 pub use language::Language;
 pub use measurement::{
-    AttributeValue, MAX_SAMPLES, MAX_SAMPLES_PER_ADD, MeasurementResult, ResultCell, ResultEntry,
-    ResultParseError, ResultSource, ResultType, ResultValue, Sample, SampleField, SerialError,
+    AttributeValue, ImportSample, ImportedResult, ImportedSample, MAX_SAMPLES, MAX_SAMPLES_PER_ADD,
+    MeasurementResult, ResultCell, ResultEntry, ResultParseError, ResultSource, ResultType,
+    ResultValue, Sample, SampleField, SerialError,
 };
 pub use number::DisplayNumber;
 pub use numbering::{NumberedCharacteristic, NumberingPreview};
 pub use patch::{Change, Patch};
+pub use profile::{
+    Profile, ProfileBalloon, ProfileClassification, ProfileDecimalRule, ProfileExport,
+    ProfileHeader, ProfileNumbering, ProfileTolerance,
+};
 pub use project::{
     CustomTable, DecimalPlaceRule, DeleteCheck, InsertPolicy, LockReason, MultiInstance, Numbering,
     NumberingLock, NumberingSettings, NumberingStrategy, Project, ProjectInfo, ProjectInfoField,
     ProjectSettings, TableClass, ToleranceField, ToleranceSettings, UnitRounding,
 };
-pub use proposal::{BalloonPlacement, EngineVersion, ParseHint, ParseIssue, Proposal};
+pub use proposal::{
+    BalloonPlacement, EngineVersion, LinkKind, LinkTarget, ParseHint, ParseIssue, PendingProposal,
+    Proposal, ProposalLink,
+};
 pub use report::{
     IssuedReport, ReportFormat, ReportInfo, ReportInfoField, ReportKind, TemplateRef,
 };
 pub use sheet::{
-    DrawingRevision, Rotation, Scale, Sha256Hex, Sheet, SheetField, SheetKind, SheetView, ZoneGrid,
+    DrawingRevision, IgnoredRegion, Rotation, Scale, Sha256Hex, Sheet, SheetField, SheetKind,
+    SheetView, TitleBlock, TitleBlockField, TitleBlockKey, ZoneGrid,
 };
 pub use sheet_map::{Homography, SheetMap};
 pub use source::{

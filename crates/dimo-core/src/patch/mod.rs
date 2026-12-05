@@ -12,6 +12,7 @@
 
 mod characteristics;
 mod measurement;
+mod proposals;
 mod revisions;
 
 use schemars::JsonSchema;
@@ -21,9 +22,11 @@ use crate::balloon::Balloon;
 use crate::characteristic::Characteristic;
 use crate::id::{CharId, RevisionId, SampleId};
 use crate::measurement::{MeasurementResult, ResultCell, Sample};
+use crate::profile::Profile;
 use crate::project::{Numbering, Project, ProjectInfo, ProjectSettings};
+use crate::proposal::PendingProposal;
 use crate::report::{IssuedReport, ReportInfo};
-use crate::sheet::Sheet;
+use crate::sheet::{DrawingRevision, Sheet};
 use crate::source::DrawingSource;
 
 /// One primitive change of a project.
@@ -80,7 +83,8 @@ pub enum Change {
         /// Characteristic IDs in the order after.
         after: Vec<CharId>,
     },
-    /// Rotation, unit or scale of a sheet changed.
+    /// Settings or analysis data of a sheet changed: rotation, unit, scale, kind, zone grid,
+    /// views, title block or ignored regions.
     SheetChanged {
         /// State before.
         before: Box<Sheet>,
@@ -186,6 +190,57 @@ pub enum Change {
         /// The record.
         report: IssuedReport,
     },
+    /// A pending proposal was inserted at `index` of `Project::proposals` (schema 5).
+    ProposalInserted {
+        /// Position in the proposal list.
+        index: u32,
+        /// The new proposal.
+        proposal: Box<PendingProposal>,
+    },
+    /// The pending proposal at `index` was removed: discarded, or accepted (then the same
+    /// patch inserts its characteristic).
+    ProposalRemoved {
+        /// Position before removal.
+        index: u32,
+        /// The removed proposal.
+        proposal: Box<PendingProposal>,
+    },
+    /// Fields, links or the rejected mark of a pending proposal changed. The ID stays the same.
+    ProposalChanged {
+        /// State before.
+        before: Box<PendingProposal>,
+        /// State after.
+        after: Box<PendingProposal>,
+    },
+    /// A drawing revision with its sheets was inserted at `index` of `Project::revisions`
+    /// (FR-RVC-01).
+    RevisionInserted {
+        /// Position in the revision list.
+        index: u32,
+        /// The new revision.
+        revision: Box<DrawingRevision>,
+    },
+    /// The drawing revision at `index` was removed. Nothing refers to its sheets any more.
+    RevisionRemoved {
+        /// Position before removal.
+        index: u32,
+        /// The removed revision.
+        revision: Box<DrawingRevision>,
+    },
+    /// Another revision became the current one (FR-RVC-01).
+    CurrentRevisionChanged {
+        /// Current revision before.
+        before: RevisionId,
+        /// Current revision after.
+        after: RevisionId,
+    },
+    /// The profile snapshot of the project changed (FR-SET-01).
+    ProfileChanged {
+        /// Snapshot before; `null` if there was none.
+        before: Option<Box<Profile>>,
+        /// Snapshot after; `null` if it was removed.
+        after: Option<Box<Profile>>,
+    },
 }
 
 /// Builds [`Change::inverse`]: insert and remove variants swap into each other with the same
@@ -224,6 +279,8 @@ impl Change {
                 BalloonInserted <=> BalloonRemoved { index, balloon },
                 SampleInserted <=> SampleRemoved { index, sample },
                 IssuedReportInserted <=> IssuedReportRemoved { index, report },
+                ProposalInserted <=> ProposalRemoved { index, proposal },
+                RevisionInserted <=> RevisionRemoved { index, revision },
             ];
             before_after: [
                 CharacteristicChanged,
@@ -239,6 +296,9 @@ impl Change {
                 ReportInfoChanged,
                 RevisionLabelChanged { revision },
                 RevisionChanged { revision },
+                ProposalChanged,
+                CurrentRevisionChanged,
+                ProfileChanged,
             ];
         }
     }
@@ -358,6 +418,28 @@ impl Project {
             C::IssuedReportRemoved { index, report } => {
                 self.remove_issued_report(position(*index), report)
             }
+            C::ProposalInserted { index, proposal } => {
+                self.insert_proposal(position(*index), proposal)
+            }
+            C::ProposalRemoved { index, proposal } => {
+                self.remove_proposal(position(*index), proposal)
+            }
+            C::ProposalChanged { before, after } => self.change_proposal(before, after),
+            C::RevisionInserted { index, revision } => {
+                self.insert_revision(position(*index), revision)
+            }
+            C::RevisionRemoved { index, revision } => {
+                self.remove_revision(position(*index), revision)
+            }
+            C::CurrentRevisionChanged { before, after } => {
+                self.change_current_revision(*before, *after)
+            }
+            C::ProfileChanged { before, after } => replace(
+                &mut self.profile,
+                &before.as_deref().cloned(),
+                &after.as_deref().cloned(),
+                "profile differs from before",
+            ),
         }
     }
 }

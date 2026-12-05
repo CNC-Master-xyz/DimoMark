@@ -407,6 +407,12 @@ fn locked_numbering_refuses_renumbering_and_adds_by_the_insert_policy() {
 /// A proposal for `text` with `quantity` features, read at `at` on sheet 0.
 fn multi(synth: &Synth, text: &str, quantity: u32, at: Point) -> Proposal {
     Proposal {
+        role: dimo_core::DimensionRole::Normal,
+        classification: dimo_core::Classification::None,
+        geometric: None,
+        parent: None,
+        flag_note: None,
+        confidence: None,
         kind: K::Diameter,
         requirement_text: text.into(),
         nominal: None,

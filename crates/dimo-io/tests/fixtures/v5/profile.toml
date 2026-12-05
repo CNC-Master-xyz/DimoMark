@@ -1,0 +1,27 @@
+[profile]
+name = "Example customer"
+
+[numbering]
+strategy = "sheet_zone"
+multi_instance = "sub_number"
+lock_on_issue = false
+insert_when_locked = "letter_suffix"
+
+[balloon]
+shape = "circle"
+size_mm = 6.5
+color = "#0057B8"
+leader = true
+
+[tolerance]
+default_general = "ISO 2768-mK"
+
+[[tolerance.decimal_rules]]
+places = 2
+tol = "0.05"
+
+[classification]
+critical_markers = ["CC", "<C>"]
+
+[export]
+templates = ["dimo-default"]

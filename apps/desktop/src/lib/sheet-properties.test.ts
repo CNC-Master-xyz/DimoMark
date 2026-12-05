@@ -16,6 +16,8 @@ function apply(sheet: Sheet, value: SheetField): Sheet {
       return sheet;
     case "unit":
       return { ...sheet, unit: value.value };
+    case "kind":
+      return { ...sheet, kind: value.value };
     case "scale_drawing":
       return { ...sheet, scale: { ...sheet.scale, drawing: value.value } };
     case "scale_actual":
@@ -69,6 +71,8 @@ function sheet(id: string, rotation: Sheet["rotation"] = "deg0"): Sheet {
     scale: { drawing: 1, actual: 1 },
     zone_grid: null,
     views: [],
+    title_block: null,
+    ignored_regions: [],
   };
 }
 

@@ -351,6 +351,28 @@
           ],
           "description": "General tolerance standard and class (FR-TOL-02)."
         },
+        "general_geometric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TableClass"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "General geometric tolerance standard and class, such as ISO 2768-2 class `K`\n(FR-TOL-03); `null` if the drawing declares none. `general` holds the standard for\nsizes and angles, which may also be a welding or cutting standard (FR-TOL-05)."
+        },
+        "thickness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Thickness of the workpiece, for general tolerances that depend on it (thermal cutting,\nISO 9013, FR-TOL-05); `null` if unknown. A positive length in mm or inch. One value for\nthe whole project."
+        },
         "unit_rounding": {
           "$ref": "#/$defs/UnitRounding",
           "description": "Rounding of unit conversions (FR-TOL-09)."

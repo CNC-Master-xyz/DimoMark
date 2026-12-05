@@ -179,6 +179,7 @@ pub fn propose(
             drawing_unit: target.unit,
             placement,
             job_id: Some(next_job_id().0),
+            thickness: target.settings.tolerance.thickness,
         },
     );
     tracing::debug!(
@@ -257,7 +258,8 @@ pub fn read_typed(
         false,
         target.unit,
         interpreter.as_ref(),
-        &Measures::with_shorter_leg(shorter_leg),
+        &Measures::with_shorter_leg(shorter_leg)
+            .with_thickness(target.settings.tolerance.thickness),
     );
     let values = Values {
         nominal: r.nominal,

@@ -92,7 +92,9 @@ expression: migrated
                 }
               }
             }
-          ]
+          ],
+          "title_block": null,
+          "ignored_regions": []
         },
         {
           "id": "00000000-0000-0000-0000-000000000003",
@@ -110,7 +112,9 @@ expression: migrated
             "actual": 1
           },
           "zone_grid": null,
-          "views": []
+          "views": [],
+          "title_block": null,
+          "ignored_regions": []
         }
       ]
     }
@@ -135,7 +139,8 @@ expression: migrated
         },
         "draft": false,
         "hints": [],
-        "conversion": null
+        "conversion": null,
+        "geometric": null
       },
       "quantity": 1,
       "classification": "none",
@@ -170,7 +175,13 @@ expression: migrated
       ],
       "comment": "",
       "shorter_leg": null,
-      "result_type": "auto"
+      "result_type": "auto",
+      "role": "normal",
+      "geometric": null,
+      "parent": null,
+      "flag_note": null,
+      "confidence": null,
+      "revision_state": "unchanged"
     },
     {
       "id": "00000000-0000-0000-0000-00000000000a",
@@ -197,7 +208,8 @@ expression: migrated
             "table_lower_dev": "0"
           }
         ],
-        "conversion": null
+        "conversion": null,
+        "geometric": null
       },
       "quantity": 2,
       "classification": "none",
@@ -232,7 +244,13 @@ expression: migrated
       ],
       "comment": "",
       "shorter_leg": null,
-      "result_type": "attribute"
+      "result_type": "attribute",
+      "role": "normal",
+      "geometric": null,
+      "parent": null,
+      "flag_note": null,
+      "confidence": null,
+      "revision_state": "unchanged"
     },
     {
       "id": "00000000-0000-0000-0000-000000000006",
@@ -270,7 +288,8 @@ expression: migrated
         },
         "draft": true,
         "hints": [],
-        "conversion": null
+        "conversion": null,
+        "geometric": null
       },
       "quantity": 1,
       "classification": "none",
@@ -305,7 +324,13 @@ expression: migrated
       ],
       "comment": "check twice",
       "shorter_leg": null,
-      "result_type": "auto"
+      "result_type": "auto",
+      "role": "normal",
+      "geometric": null,
+      "parent": null,
+      "flag_note": null,
+      "confidence": null,
+      "revision_state": "unchanged"
     }
   ],
   "balloons": [
@@ -439,7 +464,9 @@ expression: migrated
           },
           "sha256": "6f1bf96d05bafbfebcc5543a1a78fdb78fb4649669d5053037c0af3dd28bfc1a"
         }
-      ]
+      ],
+      "general_geometric": null,
+      "thickness": null
     }
   },
   "samples": [
@@ -563,5 +590,7 @@ expression: migrated
       "output_sha256": "845e91831319e89c4d656bdb80c278ac09a7230d61e5dfd2e1b1fbb436ac8917",
       "format": "pdf"
     }
-  ]
+  ],
+  "proposals": [],
+  "profile": null
 }

@@ -42,6 +42,7 @@ describe("table columns (T1.7, FR-CHR-02)", () => {
         draft: false,
         hints: [],
         conversion: null,
+        geometric: null,
       },
     };
     expect(rawText(derived, "rule")).toBe("explicit");

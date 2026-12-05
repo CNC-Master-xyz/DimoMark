@@ -47,7 +47,13 @@ function proposal(text = "Ø30 H7 +0.0203 -0"): Proposal {
     upper_limit: "30.0203",
     lower_limit: "30",
     fit: "H7",
-    derivation: { rule: { rule: "explicit" }, draft: false, hints: [], conversion: null },
+    derivation: {
+      rule: { rule: "explicit" },
+      draft: false,
+      hints: [],
+      conversion: null,
+      geometric: null,
+    },
     quantity: 1,
     inspect: true,
     source: { sheet: SHEET_ID, region: BOX, text_source: { type: "pdf_text" }, raw_text: text },
@@ -57,6 +63,12 @@ function proposal(text = "Ø30 H7 +0.0203 -0"): Proposal {
     parse_hints: ["stacked_lines_joined"],
     job_id: 4,
     engines: [{ name: "dimo-notation", version: "0.0.0" }],
+    role: "normal",
+    classification: "none",
+    geometric: null,
+    parent: null,
+    flag_note: null,
+    confidence: null,
   };
 }
 
@@ -241,6 +253,7 @@ function angle(): Proposal {
       draft: false,
       hints: [],
       conversion: null,
+      geometric: null,
     },
     parse_hints: [],
   };

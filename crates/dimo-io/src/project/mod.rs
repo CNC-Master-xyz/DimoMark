@@ -7,18 +7,21 @@
 //!   manifest.json         format name, schema version, app version, created, modified
 //!   project.json          dimo_core::Project, schema in docs/schema/project.schema.json
 //!   audit.jsonl           one dimo_core::AuditEntry per line, append only
+//!   profile.toml          snapshot of the customer profile, only if the project has one
+//!                         (FR-SET-01); written from `Project::profile`, not read back
 //!   tolerances/<id>.toml  custom tolerance tables used by the project (M2 decision 4)
 //!   drawings/<sha256>.<ext> original drawing files, byte identical to the import (FR-DOC-07);
 //!                         `pdf`, or `jpg`, `png`, `tiff` for images (ADR 0010)
 //! ```
 //!
-//! `profile.toml` and `templates/` from the data model are added together with profiles and
-//! issued reports, with a schema version increase.
+//! `templates/` from the data model is added together with template snapshots of issued
+//! reports.
 //!
 //! # Determinism
 //!
 //! The same [`ProjectFile`] always gives the same bytes (FR-EXP-11, rule 11): entries in the
-//! order above with tables sorted by id and drawings sorted by hash, JSON from the Rust types
+//! order above with tables sorted by id and drawings sorted by hash (all revisions, old ones
+//! included, FR-RVC-01), JSON from the Rust types
 //! (no maps with random order), every ZIP entry stored uncompressed with the manifest's
 //! `modified` time, fixed permissions and host system. `modified` is the time of the last audit
 //! entry, so saving an unchanged project after loading it gives identical bytes.
@@ -62,7 +65,7 @@ pub use session::{CreateOptions, OpenReport, ProjectSession};
 /// The `format` value in every manifest.
 pub const FORMAT_NAME: &str = "dimo-project";
 /// The schema version this build writes and the highest it reads (NFR-REL-03).
-pub const SCHEMA_VERSION: u32 = 4;
+pub const SCHEMA_VERSION: u32 = 5;
 /// File extension of project files, without the dot.
 pub const EXTENSION: &str = "dimo";
 /// Version of the DimoMark build, written to the manifest.
@@ -74,6 +77,8 @@ pub const MANIFEST: &str = "manifest.json";
 pub const PROJECT: &str = "project.json";
 /// Entry name of the audit log.
 pub const AUDIT: &str = "audit.jsonl";
+/// Entry name of the profile snapshot (data model 07, FR-SET-01).
+pub const PROFILE: &str = "profile.toml";
 /// Folder of the drawing files.
 pub const DRAWINGS_DIR: &str = "drawings";
 /// Folder of the custom tolerance tables (M2 decision 4).
@@ -228,6 +233,13 @@ impl ProjectFile {
             (PROJECT.to_owned(), Cow::Owned(project)),
             (AUDIT.to_owned(), Cow::Owned(audit)),
         ];
+        if let Some(profile) = &self.project.profile {
+            let text = crate::profile::to_toml(profile).map_err(|e| ProjectError::Json {
+                entry: PROFILE.to_owned(),
+                message: e.to_string(),
+            })?;
+            entries.push((PROFILE.to_owned(), Cow::Owned(text.into_bytes())));
+        }
         // Sorted by id (the settings keep them sorted, ids unique).
         let mut tables: Vec<&dimo_core::CustomTable> = self
             .project
@@ -366,9 +378,13 @@ fn parse(mut raw: container::RawEntries) -> Result<LoadedProject, ProjectError> 
 
     let project: Project =
         serde_json::from_value(project).map_err(|e| ProjectError::json(PROJECT, &e))?;
+    // One stored file per drawing; checked before the references, which would report two
+    // revisions of one file with the same sheets less clearly.
+    let names = drawing_names(&project)?;
     // A hand edited file must not break the rules commands rely on (T3.1).
     project
         .check_measurements()
+        .and_then(|()| project.check_references())
         .map_err(|message| ProjectError::Json {
             entry: PROJECT.to_owned(),
             message: message.to_owned(),
@@ -383,7 +399,7 @@ fn parse(mut raw: container::RawEntries) -> Result<LoadedProject, ProjectError> 
         .collect::<Result<Vec<AuditEntry>, _>>()?;
 
     let mut drawings = BTreeMap::new();
-    for (hash, name) in drawing_names(&project)? {
+    for (hash, name) in names {
         let bytes = raw
             .drawings
             .remove(&name)

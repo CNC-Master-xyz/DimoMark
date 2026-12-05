@@ -39,6 +39,12 @@ export function characteristic(id: string, number: number): Characteristic {
     comment: "",
     shorter_leg: null,
     result_type: "auto",
+    role: "normal",
+    geometric: null,
+    parent: null,
+    flag_note: null,
+    confidence: null,
+    revision_state: "unchanged",
   };
 }
 
@@ -84,6 +90,8 @@ export function emptyProject(): Project {
             scale: { drawing: 1, actual: 1 },
             zone_grid: null,
             views: [],
+            title_block: null,
+            ignored_regions: [],
           },
         ],
       },
@@ -109,6 +117,8 @@ export function emptyProject(): Project {
       },
       tolerance: {
         general: null,
+        general_geometric: null,
+        thickness: null,
         drawing_rule: null,
         decimal_rules: [],
         unit_rounding: { mm_places: 3, inch_places: 4 },
@@ -126,6 +136,8 @@ export function emptyProject(): Project {
       remarks: "",
     },
     issued_reports: [],
+    proposals: [],
+    profile: null,
   };
 }
 

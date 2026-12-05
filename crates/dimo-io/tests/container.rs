@@ -199,7 +199,11 @@ fn container_layout_is_fixed() {
     assert_eq!(bytes, common::sample().to_zip().unwrap());
 
     let mut archive = ZipArchive::new(Cursor::new(bytes.as_slice())).unwrap();
-    let hash = sha256(common::DRAWING);
+    // Drawings of all revisions, sorted by hash.
+    let mut drawings = [sha256(common::DRAWING), sha256(common::DRAWING_B)]
+        .map(|hash| format!("drawings/{hash}.pdf"));
+    drawings.sort();
+    let [first, second] = drawings;
     let names: Vec<String> = (0..archive.len())
         .map(|i| archive.by_index(i).unwrap().name().to_owned())
         .collect();
@@ -209,23 +213,25 @@ fn container_layout_is_fixed() {
             "manifest.json".to_owned(),
             "project.json".to_owned(),
             "audit.jsonl".to_owned(),
+            "profile.toml".to_owned(),
             "tolerances/shop-table.toml".to_owned(),
-            format!("drawings/{hash}.pdf"),
+            first,
+            second,
         ]
     );
     for i in 0..archive.len() {
         let entry = archive.by_index(i).unwrap();
         assert_eq!(entry.compression(), zip::CompressionMethod::Stored);
         assert_eq!(entry.unix_mode(), Some(0o100_644));
-        // The time of the last audit entry, 2026-03-02T08:00:00Z, at 2 s resolution.
+        // The time of the last audit entry, 2026-03-04T10:00:00Z, at 2 s resolution.
         let time = entry.last_modified().unwrap();
         assert_eq!(
             (time.year(), time.month(), time.day()),
-            (2026, 3, 2),
+            (2026, 3, 4),
             "{}",
             entry.name()
         );
-        assert_eq!((time.hour(), time.minute(), time.second()), (8, 0, 0));
+        assert_eq!((time.hour(), time.minute(), time.second()), (10, 0, 0));
     }
 }
 
@@ -236,7 +242,7 @@ fn container_layout_is_fixed() {
 fn container_zip_metadata_is_platform_independent() {
     let bytes = common::sample().to_zip().unwrap();
     let meta = dimo_core::zip_host::entry_metadata(&bytes).unwrap();
-    assert_eq!(meta.len(), 5);
+    assert_eq!(meta.len(), 7);
     for entry in &meta {
         assert_eq!(entry.host(), 3, "{}: host Unix", entry.name);
         assert_eq!(
@@ -279,7 +285,7 @@ fn manifest_and_audit_content() {
     let audit = String::from_utf8(entries[2].1.clone()).unwrap();
     assert_eq!(audit.lines().count(), file.audit.len());
     assert!(audit.ends_with('\n'));
-    assert_eq!(SCHEMA_VERSION, 4);
+    assert_eq!(SCHEMA_VERSION, 5);
 }
 
 #[test]
@@ -413,7 +419,7 @@ fn newer_schema_versions_are_refused_and_left_untouched() {
             error,
             ProjectError::NewerVersion {
                 found: 99,
-                supported: 4
+                supported: 5
             }
         ),
         "{error}"

@@ -275,6 +275,11 @@ pub fn evaluate_drawing(
 ) -> Vec<CaseResult> {
     // Proposals are compared field by field; the sheet id is never looked at.
     let sheet = SheetId::from_uuid(FixedEnvironment::new().new_uuid());
+    // The workpiece thickness the expected limits assume (FR-TOL-05).
+    let thickness = truth
+        .tolerance_settings
+        .as_ref()
+        .and_then(|settings| settings.thickness);
     truth
         .characteristics
         .iter()
@@ -294,6 +299,7 @@ pub fn evaluate_drawing(
                             anchor: region.center,
                         },
                         job_id: None,
+                        thickness,
                     };
                     let proposed = box_select_with_notes(sheet, &region, &text, &context);
                     let proposals: Vec<Proposal> = proposed
@@ -301,7 +307,7 @@ pub fn evaluate_drawing(
                         .map(|p| match c.shorter_leg {
                             Some(leg) if p.notes.contains(&Note::ShorterLegUnknown) => {
                                 leg_entered = true;
-                                enter_shorter_leg(p.proposal, leg, interpreter)
+                                enter_shorter_leg(p.proposal, leg, thickness, interpreter)
                             }
                             _ => p.proposal,
                         })
@@ -325,13 +331,18 @@ pub fn evaluate_drawing(
 
 /// The proposal read again with the shorter leg the user enters on the card (T2.9a): the same
 /// reading as `read_callout_text` with the leg, applied to the proposal's tolerance fields.
-fn enter_shorter_leg(mut p: Proposal, leg: Length, interpreter: &dyn Interpreter) -> Proposal {
+fn enter_shorter_leg(
+    mut p: Proposal,
+    leg: Length,
+    thickness: Option<Length>,
+    interpreter: &dyn Interpreter,
+) -> Proposal {
     let r = read_callout(
         &p.requirement_text,
         false,
         Unit::Mm,
         interpreter,
-        &Measures::with_shorter_leg(Some(leg)),
+        &Measures::with_shorter_leg(Some(leg)).with_thickness(thickness),
     );
     if r.parse_error.is_none() {
         p.nominal = r.nominal;

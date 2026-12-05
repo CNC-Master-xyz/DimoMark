@@ -95,7 +95,7 @@ pub enum TableImportPlan {
         /// The table.
         table: TableRef,
         /// The tolerance settings with the table listed.
-        settings: ToleranceSettings,
+        settings: Box<ToleranceSettings>,
     },
 }
 
@@ -140,7 +140,7 @@ pub fn plan_table_import<'a>(
     } else {
         TableImportPlan::Import {
             table,
-            settings: next,
+            settings: Box::new(next),
         }
     })
 }

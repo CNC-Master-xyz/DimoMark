@@ -158,7 +158,7 @@ fn var(name: &str) -> Option<String> {
 #[serde(rename_all = "snake_case")]
 pub enum DevStep {
     /// Executes a document command.
-    Execute(Command),
+    Execute(Box<Command>),
     /// Undoes the last command.
     Undo,
     /// Redoes the last undone command.
@@ -431,7 +431,7 @@ fn run_step(
     let count = |s: &AppSession| s.project().map_or(0, |p| p.characteristics.len());
     let summary = match step {
         DevStep::Execute(command) => {
-            let p = session.execute(command)?;
+            let p = session.execute(*command)?;
             if !p.patch.is_empty() {
                 emit(app, &p);
             }
@@ -550,7 +550,10 @@ mod tests {
         .unwrap();
         assert_eq!(steps.len(), 7);
         assert_eq!(steps[4], DevStep::SaveAs("/tmp/a.dimo".into()));
-        assert_eq!(steps[6], DevStep::Execute(Command::UnlockNumbering));
+        assert_eq!(
+            steps[6],
+            DevStep::Execute(Box::new(Command::UnlockNumbering))
+        );
     }
 
     #[test]

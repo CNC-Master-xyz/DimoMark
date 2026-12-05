@@ -22,7 +22,9 @@
 //! Nothing here changes the project: the result are proposals that only an accept command
 //! turns into characteristics (ADR 0006).
 
-use dimo_core::characteristic::{Origin, SourceRegion, TextSource, Unit};
+use dimo_core::characteristic::{
+    Classification, DimensionRole, Length, Origin, SourceRegion, TextSource, Unit,
+};
 use dimo_core::geometry::{OrientedBox, Point, Size};
 use dimo_core::id::SheetId;
 use dimo_core::proposal::{BalloonPlacement, ParseHint, Proposal};
@@ -64,6 +66,9 @@ pub struct BoxSelectContext<'a> {
     pub placement: BalloonPlacement,
     /// Job ID stored on the proposals.
     pub job_id: Option<u32>,
+    /// Workpiece thickness of the project, for general tolerances that depend on it
+    /// (`ToleranceSettings::thickness`, FR-TOL-05).
+    pub thickness: Option<Length>,
 }
 
 /// Proposals for the text inside `region` of `sheet` (FR-REC-01, FR-REC-02). Empty when the
@@ -117,7 +122,7 @@ pub fn box_select_with_notes(
                 line.framed,
                 context.drawing_unit,
                 context.interpreter,
-                &Measures::default(),
+                &Measures::default().with_thickness(context.thickness),
             );
             let source_box = if single { *region } else { line.bounds };
             let placement = if single {
@@ -130,6 +135,12 @@ pub fn box_select_with_notes(
                 parse_hints.push(ParseHint::StackedLinesJoined);
             }
             let proposal = Proposal {
+                role: DimensionRole::of(reading.derivation.as_ref()),
+                classification: Classification::None,
+                geometric: None,
+                parent: None,
+                flag_note: None,
+                confidence: None,
                 kind: reading.kind,
                 requirement_text: reading.requirement_text,
                 nominal: reading.nominal,
@@ -514,6 +525,7 @@ mod tests {
                 anchor: Point { x: 150.0, y: 75.0 },
             },
             job_id: Some(3),
+            thickness: None,
         };
         let sheet = SheetId::from_uuid(dimo_core::FixedEnvironment::new().new_uuid());
         box_select(sheet, &region(), &text, &context)

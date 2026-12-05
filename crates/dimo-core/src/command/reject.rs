@@ -56,6 +56,25 @@ pub enum RejectReason {
     ResultTypeConflict,
     /// A custom tolerance table of the settings is not stored in the project (M2 decision 4).
     MissingTable,
+    /// A pending proposal of the command does not exist.
+    UnknownProposal,
+    /// A proposal has no valid region, placement, quantity, frame or confidence.
+    InvalidProposal,
+    /// A parent or flag note link is not allowed (FR-CHR-03, FR-CHR-06).
+    InvalidLink,
+    /// A field value is not valid for this item: a broken feature control frame or
+    /// confidence, or a field that proposals do not have.
+    InvalidField,
+    /// A drawing revision cannot be added as given.
+    InvalidRevision,
+    /// The drawing revision is the current one or still referred to.
+    RevisionInUse,
+    /// A profile breaks its rules (FR-SET-01).
+    InvalidProfile,
+    /// A result import has a bad file name, sample, row or value (FR-MEA-04).
+    InvalidImport,
+    /// The drawing file of a new revision is not stored in the project.
+    MissingDrawing,
     /// Undo without history.
     NothingToUndo,
     /// Redo without history.
@@ -79,6 +98,19 @@ impl CommandError {
             Self::InvalidProjectSetting(_) => R::InvalidProjectSetting,
             Self::InvalidMoveTarget => R::InvalidMoveTarget,
             Self::Field(FieldError::ZeroQuantity) => R::ZeroQuantity,
+            Self::Field(
+                FieldError::InvalidGeometric(_)
+                | FieldError::InvalidConfidence
+                | FieldError::NotOnProposal,
+            ) => R::InvalidField,
+            Self::UnknownProposal(_) => R::UnknownProposal,
+            Self::InvalidProposal(_) => R::InvalidProposal,
+            Self::InvalidLink(_) => R::InvalidLink,
+            Self::InvalidRevision(_) => R::InvalidRevision,
+            Self::RevisionInUse(_) => R::RevisionInUse,
+            Self::InvalidProfile(_) => R::InvalidProfile,
+            Self::InvalidImport(_) => R::InvalidImport,
+            Self::MissingDrawing(_) => R::MissingDrawing,
             Self::UnknownSample(_) => R::UnknownSample,
             Self::UnknownRevision(_) => R::UnknownRevision,
             Self::NotAnImage(_) => R::NotAnImage,
@@ -124,6 +156,18 @@ mod tests {
         assert_eq!(
             CommandError::Serial(SerialError::Duplicate("7".to_owned())).reject_reason(),
             RejectReason::DuplicateSerial
+        );
+        assert_eq!(
+            CommandError::Field(FieldError::NotOnProposal).reject_reason(),
+            RejectReason::InvalidField
+        );
+        assert_eq!(
+            CommandError::RevisionInUse(RevisionId::from_uuid(uuid::Uuid::nil())).reject_reason(),
+            RejectReason::RevisionInUse
+        );
+        assert_eq!(
+            CommandError::InvalidLink("x").reject_reason(),
+            RejectReason::InvalidLink
         );
         assert_eq!(
             serde_json::to_value(RejectReason::NumberingLocked).unwrap(),

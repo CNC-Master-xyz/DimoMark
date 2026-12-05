@@ -1,13 +1,75 @@
-//! Appliers for drawing revisions: sheets, revision sources and labels, issued reports.
+//! Appliers for drawing revisions: sheets, revision sources and labels, issued reports,
+//! inserting and removing revisions and the current revision (FR-RVC-01).
 
 use super::{ChangeError, ensure};
 use crate::id::RevisionId;
 use crate::project::Project;
 use crate::report::IssuedReport;
-use crate::sheet::Sheet;
+use crate::sheet::{DrawingRevision, Sheet};
 use crate::source::DrawingSource;
 
 impl Project {
+    pub(super) fn insert_revision(
+        &mut self,
+        index: usize,
+        revision: &DrawingRevision,
+    ) -> Result<(), ChangeError> {
+        ensure(index <= self.revisions.len(), "insert index out of range")?;
+        ensure(self.revision(revision.id).is_none(), "revision ID exists")?;
+        let mut ids: Vec<_> = revision.sheets.iter().map(|s| s.id).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ensure(
+            ids.len() == revision.sheets.len() && ids.iter().all(|id| self.sheet(*id).is_none()),
+            "sheet ID exists",
+        )?;
+        self.revisions.insert(index, revision.clone());
+        Ok(())
+    }
+
+    pub(super) fn remove_revision(
+        &mut self,
+        index: usize,
+        revision: &DrawingRevision,
+    ) -> Result<(), ChangeError> {
+        ensure(
+            self.revisions.get(index) == Some(revision),
+            "removed revision differs",
+        )?;
+        ensure(
+            revision.id != self.current_revision,
+            "the current revision cannot be removed",
+        )?;
+        let on_it = |sheet| revision.sheets.iter().any(|s| s.id == sheet);
+        ensure(
+            !self.balloons.iter().any(|b| on_it(b.sheet)),
+            "revision still has balloons",
+        )?;
+        ensure(
+            !self
+                .proposals
+                .iter()
+                .any(|p| on_it(p.proposal.source.sheet)),
+            "revision still has proposals",
+        )?;
+        self.revisions.remove(index);
+        Ok(())
+    }
+
+    pub(super) fn change_current_revision(
+        &mut self,
+        before: RevisionId,
+        after: RevisionId,
+    ) -> Result<(), ChangeError> {
+        ensure(
+            self.current_revision == before,
+            "current revision differs from before",
+        )?;
+        ensure(self.revision(after).is_some(), "unknown revision")?;
+        self.current_revision = after;
+        Ok(())
+    }
+
     pub(super) fn change_sheet(
         &mut self,
         before: &Sheet,

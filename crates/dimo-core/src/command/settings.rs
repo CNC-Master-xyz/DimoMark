@@ -1,11 +1,57 @@
 //! Project settings and part data (M2 decision 2, FR-TOL-06, FR-TOL-09).
 
+use super::numbering::renumber_if_unlocked;
 use super::{CommandError, Tx};
 use crate::balloon::BalloonStyle;
 use crate::patch::Change;
+use crate::profile::Profile;
 use crate::project::{
-    DecimalPlaceRule, ProjectInfoField, ProjectSettings, ToleranceField, ToleranceSettings,
+    DecimalPlaceRule, ProjectInfoField, ProjectSettings, TableClass, ToleranceField,
+    ToleranceSettings,
 };
+
+/// Applies a profile to the settings and keeps it as the project's snapshot (FR-SET-01).
+pub(super) fn apply_profile(
+    tx: &mut Tx<'_>,
+    profile: &Profile,
+    general: Option<&TableClass>,
+    general_geometric: Option<&TableClass>,
+) -> Result<(), CommandError> {
+    profile.validate().map_err(CommandError::InvalidProfile)?;
+    let mut settings = tx.project.settings.clone();
+    profile.apply_to(&mut settings);
+    if let Some(general) = general {
+        settings.tolerance.general = Some(general.clone());
+    }
+    if let Some(geometric) = general_geometric {
+        settings.tolerance.general_geometric = Some(geometric.clone());
+    }
+    if !settings.balloon_style.is_valid() {
+        return Err(CommandError::InvalidStyle);
+    }
+    settings
+        .tolerance
+        .validate()
+        .map_err(CommandError::InvalidProjectSetting)?;
+    change_settings(tx, |s| *s = settings)?;
+    set_profile(tx, Some(profile))?;
+    renumber_if_unlocked(tx)
+}
+
+/// Removes the profile snapshot; settings stay.
+pub(super) fn clear_profile(tx: &mut Tx<'_>) -> Result<(), CommandError> {
+    set_profile(tx, None)
+}
+
+fn set_profile(tx: &mut Tx<'_>, profile: Option<&Profile>) -> Result<(), CommandError> {
+    if tx.project.profile.as_ref() != profile {
+        tx.push(Change::ProfileChanged {
+            before: tx.project.profile.clone().map(Box::new),
+            after: profile.cloned().map(Box::new),
+        })?;
+    }
+    Ok(())
+}
 
 /// Sets the tolerance rules. Limits of existing characteristics do not change.
 pub(super) fn set_tolerance(
