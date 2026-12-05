@@ -32,6 +32,8 @@ describe("project messages", () => {
           status: "error",
           error: { kind: "newer_version", found: 99, supported: 4 },
         }),
+      openDemoDrawing: unused,
+      openSampleProject: unused,
       execute: unused,
       undo: unused,
       redo: unused,

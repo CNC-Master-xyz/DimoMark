@@ -61,6 +61,11 @@ export interface SmokeReport {
     undo: boolean;
     restored: boolean;
   };
+  /**
+   * First run and guided example (R.8): whether the first run dialog is due, whether the guide
+   * pane is shown, and the steps Rust reports as done.
+   */
+  guide: { first_run: boolean; shown: boolean; done: string[]; complete: boolean };
   balloons: { number: string; shape: string; x: number | null; y: number | null; text: string }[];
   selection: {
     count: number;
@@ -146,7 +151,7 @@ export function formatReport(label: string, r: SmokeReport): string {
   const limits = r.limits.map((l) => `#${l.number} ${limitsText(l)}`).join("; ");
   const groups = r.ribbon.groups.map((g) => `${g.name}:${String(g.width)}`).join(" ");
   const ribbon = `ribbon ${String(r.ribbon.groups.length)} groups more ${r.ribbon.more ? "yes" : "no"} tall [${r.ribbon.tall.join("; ")}] width ${String(r.ribbon.width)} [${groups}]`;
-  return `${label}: ${measure}, card [${card}]${region}, view ${r.view.current}, theme ${r.view.theme}, lang ${r.view.lang}, exports [${exports}], locked ${r.project.locked ?? "no"}, ${String(r.balloons.length)} balloons [${balloons.join("; ")}], selected ${String(r.selection.count)} [${r.selection.numbers.join(",")}], table rows [${r.selection.rows.join(",")}], rotation ${String(r.view.rotation)}, sheet ${sheet}, undo ${String(r.project.undo)}, restored ${String(r.project.restored)}, focus ${focus}, editor ${String(r.editor.open)} ${r.editor.editing ?? "-"}, ${r.view.visibility}, numbering ${r.numbering.strategy ?? "-"} ghosts [${ghosts}] zones ${zones} views ${String(r.numbering.views)}, tool ${r.tools.tool} on [${r.tools.on.join(",")}], limits [${limits}], ${ribbon}`;
+  return `${label}: ${measure}, card [${card}]${region}, view ${r.view.current}, theme ${r.view.theme}, lang ${r.view.lang}, exports [${exports}], locked ${r.project.locked ?? "no"}, ${String(r.balloons.length)} balloons [${balloons.join("; ")}], selected ${String(r.selection.count)} [${r.selection.numbers.join(",")}], table rows [${r.selection.rows.join(",")}], rotation ${String(r.view.rotation)}, sheet ${sheet}, undo ${String(r.project.undo)}, restored ${String(r.project.restored)}, focus ${focus}, editor ${String(r.editor.open)} ${r.editor.editing ?? "-"}, ${r.view.visibility}, numbering ${r.numbering.strategy ?? "-"} ghosts [${ghosts}] zones ${zones} views ${String(r.numbering.views)}, tool ${r.tools.tool} on [${r.tools.on.join(",")}], limits [${limits}], ${ribbon}, first run ${r.guide.first_run ? "due" : "done"}, guide ${r.guide.shown ? "shown" : "hidden"} [${r.guide.done.join(",")}]${r.guide.complete ? " complete" : ""}`;
 }
 
 /**

@@ -26,6 +26,7 @@ import {
 import { balloonTools } from "$lib/stores/balloon-tools.svelte";
 import { documentStore } from "$lib/stores/document.svelte";
 import { exportStore } from "$lib/stores/export.svelte";
+import { guideStore } from "$lib/stores/guide.svelte";
 import { imageEditor } from "$lib/stores/image-editor.svelte";
 import { numberingStore } from "$lib/stores/numbering.svelte";
 import { projectStore } from "$lib/stores/project.svelte";
@@ -157,6 +158,39 @@ export const COMMANDS = {
     shortcut: "open_project",
     disabled: () => (projectStore.busy ? m.reason_busy() : null),
     run: () => projectStore.open(),
+  },
+  // The demo drawing and the sample project that come with the app, and the guided example
+  // (R.7, R.8).
+  open_demo: {
+    label: () => m.cmd_open_demo(),
+    icon: icons.openDemo,
+    description: () => m.cmd_open_demo_desc(),
+    disabled: () => (projectStore.busy ? m.reason_busy() : null),
+    run: () => guideStore.openDemo(),
+  },
+  open_sample: {
+    label: () => m.cmd_open_sample(),
+    icon: icons.openSample,
+    description: () => m.cmd_open_sample_desc(),
+    disabled: () => (projectStore.busy ? m.reason_busy() : null),
+    run: () => projectStore.openSample(),
+  },
+  guided_example: {
+    label: () => m.cmd_guide(),
+    icon: icons.guide,
+    description: () => m.cmd_guide_desc(),
+    pressed: () => guideStore.visible,
+    // Shown next to the drawing; the same command again closes it.
+    run: () => {
+      if (guideStore.visible) {
+        return guideStore.close();
+      }
+      view.shortcutsOpen = false;
+      if (view.current === "file") {
+        view.back();
+      }
+      return guideStore.open();
+    },
   },
   undo: {
     label: () => m.cmd_undo(),

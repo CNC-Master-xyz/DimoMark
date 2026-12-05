@@ -594,6 +594,27 @@ else
   fail "missing or empty: $IPDF"
 fi
 
+step "13. first run and guided example (R.7, R.8)"
+# DIMO_DEV_FIRST_RUN=1 shows the first run dialog, which scripted runs skip otherwise. The script
+# answers it, opens the demo drawing from the start screen and does the six steps of the guide.
+mkdir -p "$WORK/out13"
+run_app first-run "$SCRIPTS/first-run.json" term home13 \
+  DIMO_DEV_FIRST_RUN=1 DIMO_DEV_EXPORT_DIR="$WORK/out13"
+guide() { node "$SCRIPTS/report.mjs" "$WORK/first-run.log" "$1" "$2" 2>/dev/null || echo "?"; }
+expect "first run: the dialog is due on the first start" "true" "$(guide 'first run' guide.first_run)"
+expect "first run: answered, not due any more" "false" "$(guide answered guide.first_run)"
+expect "first run: names and the answer stored in the settings" "Anna Muster|Muster GmbH|true" \
+  "$(jq -r '"\(.user_name)|\(.company_name)|\(.first_run_done)"' "$WORK/home13/config/settings.json")"
+expect "guide: shown with the demo drawing open" '["open_demo"]' "$(guide 'demo open' guide.done)"
+expect "guide: all six steps done" "true" "$(guide 'guide complete' guide.complete)"
+expect "guide: closed at the end and stored so" "false false" \
+  "$(guide final guide.shown) $(jq -r '.guide_open' "$WORK/home13/config/settings.json")"
+if [[ -s "$WORK/out13/demo-drawing_inspection-report.pdf" ]]; then
+  pass "guide: the report of the last step is written"
+else
+  fail "missing or empty: $WORK/out13/demo-drawing_inspection-report.pdf"
+fi
+
 step "dev server"
 check_no_reload
 

@@ -26,6 +26,12 @@ describe("every command is reachable (T3.15 acceptance)", () => {
     mounted.push(mount(TitleBar, { target: host }), mount(TabBar, { target: host }));
     mounted.push(mount(FilePage, { target: host }));
     const found = new Set<string>();
+    // The demo drawing and the sample project are on the Open pane of the File page (R.7).
+    view.openFile("open");
+    flushSync();
+    for (const el of host.querySelectorAll<HTMLElement>("button[data-command]")) {
+      found.add(el.dataset.command ?? "");
+    }
     for (const tab of TABS) {
       view.setTab(tab);
       flushSync();

@@ -24,6 +24,11 @@ recent_projects
 remove_recent_project
 open_recent_project
 
+# demo
+open_demo_drawing
+open_sample_project
+guide_progress
+
 # project
 execute
 undo

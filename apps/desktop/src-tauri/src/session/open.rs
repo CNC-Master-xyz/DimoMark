@@ -30,6 +30,29 @@ pub(super) struct OpenProject {
     pub(super) reported: Autosave,
 }
 
+/// The drawing of a project, opened in the tile service.
+#[derive(Debug)]
+pub(super) struct OpenedDrawing {
+    pub(super) drawing: DocumentInfo,
+    pub(super) source: Arc<dyn RasterSource>,
+    pub(super) tiles: Arc<TileService>,
+}
+
+impl OpenedDrawing {
+    /// The open project of `project` with this drawing.
+    pub(super) fn into_open(self, project: ProjectSession) -> OpenProject {
+        OpenProject {
+            project,
+            drawing: self.drawing,
+            source: self.source,
+            tiles: self.tiles,
+            revision: 0,
+            journal_error: None,
+            reported: Autosave::Clean,
+        }
+    }
+}
+
 impl OpenProject {
     pub(super) fn autosave(&self) -> Autosave {
         if let Some((reason, message)) = &self.journal_error {

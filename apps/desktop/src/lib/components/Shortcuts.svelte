@@ -10,6 +10,8 @@
     type ShortcutAction,
   } from "$lib/shortcuts";
   import { documentStore } from "$lib/stores/document.svelte";
+  import { guideStore } from "$lib/stores/guide.svelte";
+  import { buttonClass } from "$lib/ui/fields";
   import { keyboard } from "$lib/stores/keyboard.svelte";
   import { view } from "$lib/stores/view.svelte";
   import { viewport } from "$lib/stores/viewport.svelte";
@@ -114,6 +116,21 @@
   testid="shortcuts-dialog"
   onkeydown={onSheetKey}
 >
+  <!-- Help also leads to the guided example (R.8). -->
+  <div class="flex items-center justify-between gap-3 rounded-lg bg-sunken px-3 py-2 text-sm">
+    <span class="text-text-muted">{m.help_guide_text()}</span>
+    <button
+      type="button"
+      class="{buttonClass.secondary} shrink-0"
+      data-action="guided_example"
+      onclick={() => {
+        view.shortcutsOpen = false;
+        void guideStore.open();
+      }}
+    >
+      {m.cmd_guide()}
+    </button>
+  </div>
   <table class="w-full text-sm">
     <thead class="sr-only">
       <tr>

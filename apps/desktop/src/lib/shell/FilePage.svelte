@@ -107,6 +107,7 @@
     {@render railCommand("print")}
     {@render railCommand("close_project")}
     <span class="flex-1"></span>
+    {@render railCommand("guided_example")}
     {@render railCommand("about")}
     {@render railCommand("options")}
     {#if appInfo.current}
@@ -128,6 +129,8 @@
         <div class="flex flex-wrap gap-2">
           <CommandButton id="open_project" size="large" />
           <CommandButton id="new_project" size="large" />
+          <CommandButton id="open_demo" size="large" />
+          <CommandButton id="open_sample" size="large" />
         </div>
         <div class="rounded-xl border border-border bg-surface p-4 shadow-sm">
           <RecentProjects heading={m.recent_title()} />

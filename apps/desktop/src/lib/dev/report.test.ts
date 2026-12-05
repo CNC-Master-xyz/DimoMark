@@ -20,6 +20,7 @@ function empty(): SmokeReport {
       { format: "xlsx", state: "none" },
     ],
     project: { locked: null, undo: false, restored: false },
+    guide: { first_run: false, shown: false, done: [], complete: false },
     balloons: [],
     selection: { count: 0, numbers: [], rows: [] },
     focus: null,
@@ -60,7 +61,7 @@ describe("smoke report (MF D.9)", () => {
       },
     };
     expect(formatReport("proposed with general", report)).toBe(
-      'proposed with general: samples 0 results 0 verdicts [] overall - commits -, card ["50" 50.3/49.7 general; "30°" -/- none leg 25] region 212.0,304.0 22.0x20.0, view drawing, theme light, lang en, exports [ballooned_pdf -, csv -, xlsx -], locked no, 1 balloons [#1 default at 433.4,139.2 "Ø8"], selected 1 [1], table rows [1], rotation 0, sheet 1584.0x1224.0, undo true, restored false, focus input# at 276,307, editor false -, visible, numbering sheet_zone ghosts [] zones none views 0, tool place on [], limits [#1 -/- no_tolerance_defined], ribbon 2 groups more no tall [] width 1280 [tools:188 balloon:153]',
+      'proposed with general: samples 0 results 0 verdicts [] overall - commits -, card ["50" 50.3/49.7 general; "30°" -/- none leg 25] region 212.0,304.0 22.0x20.0, view drawing, theme light, lang en, exports [ballooned_pdf -, csv -, xlsx -], locked no, 1 balloons [#1 default at 433.4,139.2 "Ø8"], selected 1 [1], table rows [1], rotation 0, sheet 1584.0x1224.0, undo true, restored false, focus input# at 276,307, editor false -, visible, numbering sheet_zone ghosts [] zones none views 0, tool place on [], limits [#1 -/- no_tolerance_defined], ribbon 2 groups more no tall [] width 1280 [tools:188 balloon:153], first run done, guide hidden []',
     );
   });
 

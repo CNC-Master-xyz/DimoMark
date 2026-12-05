@@ -80,9 +80,11 @@ import { devTools } from "./dev-tools.svelte";
 import { measurementStore } from "$lib/stores/measurement.svelte";
 import { documentStore } from "$lib/stores/document.svelte";
 import { EXPORT_FORMATS, REPORT_FORMATS, exportStore } from "$lib/stores/export.svelte";
+import { guideStore } from "$lib/stores/guide.svelte";
 import { numberingStore } from "$lib/stores/numbering.svelte";
 import { projectStore } from "$lib/stores/project.svelte";
 import { selection } from "$lib/stores/selection.svelte";
+import { settingsStore } from "$lib/stores/settings.svelte";
 import { FILE_PANES, isView, view } from "$lib/stores/view.svelte";
 import { viewport } from "$lib/stores/viewport.svelte";
 import { ACTUAL_SIZE_SCALE, centerOn, sheetToScreen, type Point } from "$lib/viewport/view-math";
@@ -371,6 +373,12 @@ function gather(): SmokeReport {
       locked: project?.numbering.lock?.reason ?? null,
       undo: projectStore.canUndo,
       restored: projectStore.notice?.restored_unsaved ?? false,
+    },
+    guide: {
+      first_run: settingsStore.firstRunPending,
+      shown: guideStore.visible,
+      done: (guideStore.progress?.steps ?? []).filter((s) => s.done).map((s) => s.step),
+      complete: guideStore.progress?.complete === true,
     },
     balloons: (project?.balloons ?? []).map((b) => {
       const c = projectStore.characteristicById.get(b.characteristic);

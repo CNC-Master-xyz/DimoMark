@@ -41,7 +41,8 @@ use dimo_core::{Command, Environment, ImageEdit, Patch, ProjectInfo, Sha256Hex};
 use dimo_io::autosave;
 use dimo_io::lock::LockOwner;
 use dimo_io::project::{
-    AutosaveTarget, Layout, NewProject, ProjectSession, create_from_drawing_file, open_drawing,
+    AutosaveTarget, CreatedProject, Layout, NewProject, ProjectFile, ProjectSession,
+    create_from_drawing, create_from_drawing_file, open_drawing, open_unsaved,
 };
 use dimo_pdf::RasterSource;
 use dimo_pdf::tiles::TileService;
@@ -49,7 +50,7 @@ use dimo_report::issue::IssueDefaults;
 
 use crate::env::DesktopEnvironment;
 use crate::ipc::{AutosaveReason, CommandError, DocumentInfo};
-use open::{OpenProject, same_file};
+use open::{OpenProject, OpenedDrawing, same_file};
 pub use payload::{
     Autosave, CloseRequested, ExportSnapshot, ExportStart, ImageEditOutcome, IssuePending,
     OpenNotice, ProjectLoaded, ProjectPatched, ProjectSnapshot, ProjectStatus,
@@ -193,7 +194,7 @@ impl AppSession {
         }
     }
 
-    fn ensure_can_replace(&self, discard: bool) -> Result<(), CommandError> {
+    pub(crate) fn ensure_can_replace(&self, discard: bool) -> Result<(), CommandError> {
         if self.has_unsaved_changes() && !discard {
             return Err(CommandError::UnsavedChanges);
         }
@@ -212,23 +213,58 @@ impl AppSession {
         discard: bool,
     ) -> Result<ProjectLoaded, CommandError> {
         self.ensure_can_replace(discard)?;
-        let autosave = self.autosave_dir.clone().map(|dir| AutosaveTarget {
-            dir,
-            owner: self.owner(),
-        });
-        let options = NewProject {
-            info: ProjectInfo::default(),
-            // M3 decision 15: part of the initial state, so no undo step and not modified.
-            report_info: dimo_report::issue::initial_report_info(&self.issue_defaults()),
-            autosave,
-        };
+        let options = self.new_project_options();
         let created = create_from_drawing_file(path, tiles.as_ref(), options, &mut self.env)?;
         let name = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
+        self.show_created(tiles, created, &name, discard)
+    }
+
+    /// [`AppSession::create_from_drawing`] for a drawing that is already in memory, stored
+    /// under `file_name`: the demo drawing shipped with the app (A.7).
+    pub fn create_from_drawing_bytes(
+        &mut self,
+        tiles: &Arc<TileService>,
+        bytes: Vec<u8>,
+        file_name: &str,
+        discard: bool,
+    ) -> Result<ProjectLoaded, CommandError> {
+        self.ensure_can_replace(discard)?;
+        let options = self.new_project_options();
+        let created =
+            create_from_drawing(bytes, file_name, tiles.as_ref(), options, &mut self.env)?;
+        self.show_created(tiles, created, file_name, discard)
+    }
+
+    /// How a new project starts: empty part data, the report info of the settings and the
+    /// autosave folder.
+    fn new_project_options(&mut self) -> NewProject {
+        NewProject {
+            info: ProjectInfo::default(),
+            // M3 decision 15: part of the initial state, so no undo step and not modified.
+            report_info: dimo_report::issue::initial_report_info(&self.issue_defaults()),
+            autosave: self.autosave_target(),
+        }
+    }
+
+    fn autosave_target(&mut self) -> Option<AutosaveTarget> {
+        self.autosave_dir.clone().map(|dir| AutosaveTarget {
+            dir,
+            owner: self.owner(),
+        })
+    }
+
+    fn show_created(
+        &mut self,
+        tiles: &Arc<TileService>,
+        created: CreatedProject,
+        name: &str,
+        discard: bool,
+    ) -> Result<ProjectLoaded, CommandError> {
         let open = OpenProject {
-            drawing: DocumentInfo::of(created.source.as_ref(), &name)?,
+            drawing: DocumentInfo::of(created.source.as_ref(), name)?,
             source: created.source,
             tiles: Arc::clone(tiles),
             project: created.session,
@@ -238,6 +274,32 @@ impl AppSession {
                 .map(|e| (AutosaveReason::of(&e), e.to_string())),
             reported: Autosave::Clean,
         };
+        Ok(self.replace(open, discard, None))
+    }
+
+    /// Opens project content that has no file as an unsaved project and replaces the open
+    /// project (the sample project, A.7): not modified, no undo history, autosaved like a new
+    /// project, and "save" asks for a place.
+    pub fn open_unsaved_file(
+        &mut self,
+        tiles: &Arc<TileService>,
+        file: ProjectFile,
+        discard: bool,
+    ) -> Result<ProjectLoaded, CommandError> {
+        self.ensure_can_replace(discard)?;
+        let autosave = self.autosave_target();
+        let (mut project, autosave_error) = open_unsaved(file, autosave, &mut self.env);
+        let mut open = match Self::with_drawing(tiles, &project) {
+            Ok(drawing) => drawing.into_open(project),
+            Err(error) => {
+                // No autosave file may stay behind: it would be restored at the next start.
+                if let Err(e) = project.discard_journal() {
+                    tracing::warn!("cannot delete the autosave file: {e}");
+                }
+                return Err(error);
+            }
+        };
+        open.journal_error = autosave_error.map(|e| (AutosaveReason::of(&e), e.to_string()));
         Ok(self.replace(open, discard, None))
     }
 
@@ -261,7 +323,7 @@ impl AppSession {
         }
         let owner = self.owner();
         let (project, report) = ProjectSession::open(path, &owner)?;
-        let open = Self::with_drawing(tiles, project)?;
+        let open = Self::with_drawing(tiles, &project)?.into_open(project);
         let notice = OpenNotice::from_report(&report, false);
         Ok(self.replace(open, discard, notice))
     }
@@ -280,7 +342,7 @@ impl AppSession {
         let Some(recovered) = autosave::recover_unsaved(&dir, &owner)? else {
             return Ok(false);
         };
-        let open = Self::with_drawing(tiles, recovered.session)?;
+        let open = Self::with_drawing(tiles, &recovered.session)?.into_open(recovered.session);
         let notice = OpenNotice::from_report(&recovered.report, true);
         let loaded = self.replace(open, false, notice);
         self.pending_notice = loaded.notice;
@@ -291,22 +353,18 @@ impl AppSession {
     /// revision names ([`dimo_io::project::open_drawing`]).
     fn with_drawing(
         tiles: &Arc<TileService>,
-        project: ProjectSession,
-    ) -> Result<OpenProject, CommandError> {
-        let opened = open_drawing(&project, tiles.as_ref())?;
+        project: &ProjectSession,
+    ) -> Result<OpenedDrawing, CommandError> {
+        let opened = open_drawing(project, tiles.as_ref())?;
         let name = project
             .project()
             .current_revision()
             .map(|r| r.file_name.clone())
             .unwrap_or_default();
-        Ok(OpenProject {
+        Ok(OpenedDrawing {
             drawing: DocumentInfo::of(opened.source.as_ref(), &name)?,
             source: opened.source,
             tiles: Arc::clone(tiles),
-            project,
-            revision: 0,
-            journal_error: None,
-            reported: Autosave::Clean,
         })
     }
 

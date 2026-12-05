@@ -29,6 +29,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     inspection_report_format: "pdf",
     open_after_export: false,
   },
+  first_run_done: false,
+  guide_open: false,
 };
 
 /** Fewest blank result columns of a check sheet (M3 decision 12); the most come from Rust. */
@@ -62,6 +64,11 @@ export class SettingsStore {
   current = $state.raw<AppSettings>(DEFAULT_SETTINGS);
   /** The operating system user name, used for the audit while `user_name` is empty. */
   osUserName = $state("");
+  /**
+   * Whether the first run dialog is due (R.8). Rust decides it from the stored settings; it
+   * stays `false` outside Tauri.
+   */
+  firstRunPending = $state(false);
   /** The last failed change, shown in File > Options. */
   error = $state.raw<CommandError | null>(null);
   readonly #api: SettingsApi;
@@ -118,6 +125,7 @@ export class SettingsStore {
   #show(view: SettingsView): void {
     this.current = view.settings;
     this.osUserName = view.os_user_name;
+    this.firstRunPending = view.first_run_pending;
   }
 }
 

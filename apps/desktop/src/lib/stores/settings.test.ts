@@ -4,7 +4,7 @@ import { MAX_BLANK_COLUMNS, type AppSettings, type SettingsView } from "$lib/ipc
 import { DEFAULT_SETTINGS, SettingsStore, blankColumns, type SettingsApi } from "./settings.svelte";
 
 function view(settings: AppSettings): SettingsView {
-  return { settings, os_user_name: "anna" };
+  return { settings, os_user_name: "anna", first_run_pending: !settings.first_run_done };
 }
 
 describe("settings store (T1.9)", () => {

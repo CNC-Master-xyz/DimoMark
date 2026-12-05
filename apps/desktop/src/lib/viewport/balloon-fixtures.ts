@@ -39,6 +39,8 @@ export class FakeCommands implements ProjectCommands {
   confirmClose = () => ok(null);
   closeProject = () => ok(null);
   openRecentProject = () => ok(true);
+  openDemoDrawing = () => ok(null);
+  openSampleProject = () => ok(null);
   undo = () => ok(this.#patched());
   redo = () => ok(this.#patched());
   /** Results Rust reports for any deletion (`delete_check`). */
