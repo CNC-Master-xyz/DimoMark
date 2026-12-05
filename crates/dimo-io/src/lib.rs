@@ -12,4 +12,5 @@ pub mod export;
 pub mod journal;
 pub mod lock;
 pub mod profile;
+pub mod profile_library;
 pub mod project;
