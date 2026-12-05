@@ -135,6 +135,14 @@ drawing gestures ignore the real mouse, and the script prints how many real poin
 
 The last check makes sure the dev server never reloaded the page during the run.
 
+The review queue (A.10) has its own script, not yet part of the smoke test: `review.json` with
+`DIMO_DEV_OPEN=corpus/drawings/test_drawing_1.pdf` and `DIMO_DEV_SCRIPT=scripts/e2e/review-fill.json`.
+The `fill_review` step of `dev.rs` reads the ground truth regions of the demo drawing with box
+select and adds the results as pending proposals with varied confidences (24 here; any count,
+for example 500 to check a long queue). The script accepts with Enter, edits a field and accepts
+with A, rejects, ignores a proposal, verifies a characteristic, turns coverage on, ignores an
+uncovered text and undoes that once, waiting on the `review` section of the report each time.
+
 The first run after a build used to fail now and then while later runs passed (MF F8). Two
 causes, both fixed: Vite reused a dependency cache from older code, found new imports only when
 the app loaded them and reloaded the page (`optimized dependencies changed. reloading` in
@@ -156,7 +164,7 @@ A `report` step reads the app once and writes two lines to the log (MF D.9):
 
 - `ui: report-json <label> {...}`: one JSON object with a section per area (`measure`, `card`,
   `view`, `exports`, `project`, `balloons`, `selection`, `focus`, `editor`, `numbering`,
-  `tools`, `limits`, `ribbon`, `guide`; the type is `SmokeReport` in `apps/desktop/src/lib/dev/report.ts`).
+  `tools`, `limits`, `ribbon`, `guide`, `review`; the type is `SmokeReport` in `apps/desktop/src/lib/dev/report.ts`).
   Read it with `node scripts/e2e/report.mjs <log> <label> [path]`, for example
   `node scripts/e2e/report.mjs "$WORK/main.log" final project.locked` or `balloons.length`.
   Write new checks against this line, and put new facts into a section of `SmokeReport`.
