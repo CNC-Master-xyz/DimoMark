@@ -1767,6 +1767,8 @@ export type ExportFormat =
 "csv" | 
 /**  The characteristic list as an Excel workbook. */
 "xlsx" | 
+/**  The characteristic list as JSON for other systems (FR-AUT-02). */
+"characteristics_json" | 
 /**  The check sheet as PDF (FR-EXP-04). */
 "check_sheet_pdf" | 
 /**  The check sheet as an Excel workbook. */

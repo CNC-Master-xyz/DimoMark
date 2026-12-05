@@ -51,6 +51,7 @@ pub const fn filter(format: ExportFormat) -> Filter {
     let extensions: &'static [&'static str] = match format.extension().as_bytes() {
         b"pdf" => &["pdf"],
         b"csv" => &["csv"],
+        b"json" => &["json"],
         _ => &["xlsx"],
     };
     Filter {
