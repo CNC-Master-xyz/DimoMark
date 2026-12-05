@@ -13,7 +13,7 @@
 use std::path::PathBuf;
 
 use dimo_cli::auto_evaluation::{
-    AUTO_SEEDS, SET_CORPUS, SET_SYNTHETIC, SET_SYNTHETIC_LAYOUT, run,
+    AUTO_SEEDS, SET_CORPUS, SET_SYNTHETIC, SET_SYNTHETIC_CLUTTER, SET_SYNTHETIC_LAYOUT, run,
 };
 use dimo_detect::evaluation::Tally;
 use dimo_detect::pipeline::confidence::HIGH_CONFIDENCE;
@@ -76,14 +76,57 @@ fn auto_detect_does_not_regress() {
         assert!(reaches(m.all_fields, 995), "{set}\n{report}");
     }
 
-    // Calibration: the high band holds most proposals and they are correct. Measured: 100
-    // percent correct in the high band on every set.
-    let high = evaluation.calibration(|_| true)[0];
-    assert_eq!(high.from, HIGH_CONFIDENCE);
-    assert!(high.correct.count >= 1000, "{report}");
-    assert!(reaches(high.correct, 995), "{report}");
+    // Synthetic clutter: the layout sheets with neighbouring dimensions, hole callouts in three
+    // runs and 360 distractors. Measured: 880 of 880 found, all compared fields 100, precision
+    // 78.6 (880 of 1120 proposals). The false positives are the 120 free numbers and the 63
+    // roughness values after `Ra` (all below the high band) and the 57 bare roughness values
+    // at their symbol (in the high band: a known weakness, surface texture symbols are not
+    // recognized yet). No view label is proposed.
+    let clutter = evaluation.set(SET_SYNTHETIC_CLUTTER);
+    assert_eq!(clutter.recall.count, 880, "{report}");
+    assert!(reaches(clutter.recall, 995), "{report}");
+    assert!(reaches(clutter.all_fields, 995), "{report}");
+    assert!(reaches(clutter.precision, 770), "{report}");
+    let distractor = |label: &str| {
+        result
+            .distractors
+            .iter()
+            .find(|d| d.kind == label)
+            .unwrap_or_else(|| {
+                panic!(
+                    "no distractor {label}
+{report}"
+                )
+            })
+    };
+    assert_eq!(distractor("view label").proposed, 0, "{report}");
+    assert_eq!(
+        distractor("free number, no line near it").proposed_high,
+        0,
+        "{report}"
+    );
+    assert_eq!(
+        distractor("roughness value after Ra").proposed_high,
+        0,
+        "{report}"
+    );
 
-    // Timings: the corpus sheet, the first synthetic sheet and the stress sheet. Detection of
+    // Calibration. Without clutter every proposal of the high band is correct (measured 100
+    // percent of 1137). With clutter the bare roughness values pull the high band down to
+    // 91.5 percent of 668; over all sets 96.8 percent of 1805. Below the high band the
+    // clutter set is mostly false positives (measured: 226 of 226 correct from 750 to 899,
+    // 43 of 226 from 500 to 749), which is what the bands are for.
+    let tidy = evaluation.calibration(|s| s.set != SET_SYNTHETIC_CLUTTER)[0];
+    assert_eq!(tidy.from, HIGH_CONFIDENCE);
+    assert!(tidy.correct.count >= 1100, "{report}");
+    assert!(reaches(tidy.correct, 995), "{report}");
+    let all = evaluation.calibration(|_| true);
+    assert!(reaches(all[0].correct, 960), "{report}");
+    let cluttered = evaluation.calibration(|s| s.set == SET_SYNTHETIC_CLUTTER);
+    assert!(reaches(cluttered[0].correct, 900), "{report}");
+    assert!(!reaches(cluttered[2].correct, 500), "{report}");
+
+    // Timings: the corpus sheet, the first cluttered sheet and the stress sheet. Detection of
     // the stress sheet (some thousand text runs) stays interactive also in a debug build.
     assert_eq!(result.timings.len(), 3, "{report}");
     let stress = result.timings.last().unwrap();

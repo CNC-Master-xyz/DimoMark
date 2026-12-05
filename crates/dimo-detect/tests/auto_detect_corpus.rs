@@ -94,19 +94,22 @@ fn proposals_carry_what_the_review_queue_needs() {
     let result = &detection.result;
     assert_eq!(result.runs, 72);
     assert_eq!(result.proposals.len(), 23);
-    assert!(result.links.is_empty());
+    assert_eq!(result.links.len(), 0);
     for p in &result.proposals {
         let p = &p.proposal;
         assert_eq!(p.origin, Origin::AutoDetect, "{}", p.requirement_text);
         assert_eq!(p.job_id, Some(12));
         assert_eq!(p.source.sheet, sheet);
-        assert_eq!(p.source.raw_text.as_deref(), Some(p.requirement_text.as_str()));
+        assert_eq!(
+            p.source.raw_text.as_deref(),
+            Some(p.requirement_text.as_str())
+        );
         assert_eq!(p.engines.len(), 3);
         assert!(p.parse_error.is_none());
         assert!(p.validate().is_ok(), "{}", p.requirement_text);
         let confidence = p.confidence.as_ref().unwrap();
         assert!(confidence.is_valid());
-        assert!(!confidence.fields.is_empty());
+        assert_ne!(confidence.fields.len(), 0);
     }
     // Stacked deviations are part of their callout (corpus note 4).
     let texts: Vec<&str> = result
@@ -159,7 +162,7 @@ fn proposals_carry_what_the_review_queue_needs() {
         &DetectScope::Sheet,
     )
     .unwrap();
-    assert!(again.result.proposals.is_empty());
+    assert_eq!(again.result.proposals.len(), 0);
     assert_eq!(again.result.skipped_existing, 23);
 
     // One view of the layout as scope: only callouts inside it, fewer than on the sheet.

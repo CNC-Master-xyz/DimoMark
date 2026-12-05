@@ -284,6 +284,10 @@ fn covered(bounds: &OrientedBox, regions: &[&OrientedBox]) -> bool {
 
 /// The pure part of auto detect: proposals and uncovered text from the runs, line work and
 /// layout of a sheet. See the module docs for the steps.
+#[allow(
+    clippy::too_many_lines,
+    reason = "the steps of the module docs in order"
+)]
 pub fn detect_tokens(
     input: &SheetInput<'_>,
     context: &DetectContext<'_>,
@@ -378,7 +382,7 @@ pub fn detect_tokens(
         .map(|i| !(excluded[i] || ignored[i] || claimed[i]))
         .collect();
     let grouping = group_tokens(runs, &active);
-    let lines = LineIndex::new(&input.paths.segments, input.size);
+    let line_work = LineIndex::new(&input.paths.segments, input.size);
     let measures = Measures::default().with_thickness(context.thickness);
 
     for group in &grouping.groups {
@@ -394,7 +398,7 @@ pub fn detect_tokens(
             continue;
         }
         // Steps 5 to 7.
-        if let Some(proposed) = propose(group, input, context, &lines, &measures) {
+        if let Some(proposed) = propose(group, input, context, &line_work, &measures) {
             for &i in &group.members {
                 handled[i] = true;
             }
@@ -642,7 +646,7 @@ mod tests {
         let context = DetectContext::new(sheet, &CalloutOnly, Unit::Mm, 7);
         let result = fixture.detect(&context, &DetectScope::Sheet);
         assert_eq!(texts(&result), ["Ø30 H7 +0.1 -0.2", "50", "(42)"]);
-        assert!(result.links.is_empty());
+        assert_eq!(result.links.len(), 0);
         assert_eq!(result.runs, 6);
         assert_eq!(result.skipped_existing, 0);
 
@@ -673,7 +677,12 @@ mod tests {
 
         // The 50 has a line near it, the confidence of every proposal is valid.
         for p in &result.proposals {
-            assert!(p.proposal.confidence.as_ref().is_some_and(|c| c.is_valid()));
+            assert!(
+                p.proposal
+                    .confidence
+                    .as_ref()
+                    .is_some_and(dimo_core::Confidence::is_valid)
+            );
         }
         let kind_of = |i: usize| {
             result.proposals[i]
@@ -703,7 +712,7 @@ mod tests {
         let view = DetectScope::View(Rect::new(0.0, 0.0, 300.0, 200.0));
         let result = fixture.detect(&context, &view);
         assert_eq!(texts(&result), ["Ø30 H7 +0.1 -0.2"]);
-        assert!(result.uncovered.is_empty());
+        assert_eq!(result.uncovered.len(), 0);
         let region = DetectScope::Region(OrientedBox {
             center: Point { x: 300.0, y: 300.0 },
             size: Size {
@@ -741,12 +750,12 @@ mod tests {
             },
             &DetectScope::Sheet,
         );
-        assert!(second.proposals.is_empty());
+        assert_eq!(second.proposals.len(), 0);
         assert_eq!(second.skipped_existing, 3);
         assert_eq!(second.uncovered.len(), 1);
 
         // A characteristic placed by hand around the main text only still covers the callout.
-        existing.truncate(0);
+        existing.clear();
         existing.push(SourceRegion {
             sheet,
             region: fixture.runs[0].frame,
@@ -886,7 +895,7 @@ mod tests {
                 kind: LinkKind::Parent
             }]
         );
-        assert!(result.uncovered.is_empty());
+        assert_eq!(result.uncovered.len(), 0);
         // Without its neighbour the 12 is a callout of one run with nothing left over.
         let twelve = result.proposals[2].proposal.confidence.as_ref().unwrap();
         assert_eq!(
@@ -900,6 +909,6 @@ mod tests {
         let scope = DetectScope::View(Rect::new(300.0, 0.0, 542.0, 595.0));
         let result = fixture.detect(&context, &scope);
         assert_eq!(texts(&result), ["TUMBLE", "50"]);
-        assert!(result.links.is_empty());
+        assert_eq!(result.links.len(), 0);
     }
 }

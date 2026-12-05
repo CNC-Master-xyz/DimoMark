@@ -21,6 +21,11 @@ struct Cli {
     /// `synth_layout_<seed>`.
     #[arg(long, conflicts_with = "stress")]
     layout: bool,
+    /// Also draw what auto detect has to cope with: neighbouring dimensions, a hole callout
+    /// in three text objects and text that is no dimension (A.2). The files are then named
+    /// `synth_clutter_<seed>` or `synth_layout_clutter_<seed>`.
+    #[arg(long, conflicts_with = "stress")]
+    clutter: bool,
     /// Write a stress document for the performance harness (T0.9) instead of a dimensioned
     /// drawing: `--sheets` A0 sheets of dense line work and text in `<out>/stress_<seed>_<sheets>.pdf`.
     /// No truth file. `--count` is ignored.
@@ -45,7 +50,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{}", pdf.display());
         return Ok(());
     }
-    let drawing = generate_with(cli.seed, cli.count, Options { layout: cli.layout })?;
+    let options = Options {
+        layout: cli.layout,
+        clutter: cli.clutter,
+    };
+    let drawing = generate_with(cli.seed, cli.count, options)?;
     std::fs::create_dir_all(&cli.out)?;
     let pdf = cli.out.join(format!("{}.pdf", drawing.name));
     let truth = cli.out.join(format!("{}.truth.json", drawing.name));

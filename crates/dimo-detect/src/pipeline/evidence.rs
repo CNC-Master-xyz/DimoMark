@@ -32,8 +32,12 @@ impl<'a> LineIndex<'a> {
     pub fn new(segments: &'a [LineSegment], size: Size) -> Self {
         let count = |extent: f64| -> usize {
             if extent.is_finite() && extent > 0.0 {
-                // Bounded by MAX_CELLS, so the cast is exact.
-                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                // Bounded by MAX_CELLS, so the casts are exact.
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    clippy::cast_precision_loss
+                )]
                 let n = (extent / CELL).ceil().min(MAX_CELLS as f64) as usize;
                 n.max(1)
             } else {

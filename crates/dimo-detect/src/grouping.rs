@@ -326,6 +326,10 @@ pub struct TokenCluster {
 
 /// How a callout was put together, for the confidence of its region (spec 08 stage 8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent facts, each read by one confidence rule"
+)]
 pub struct GroupQuality {
     /// Number of runs.
     pub runs: usize,
@@ -398,6 +402,15 @@ fn neighbours(a: &Piece<'_>, b: &Piece<'_>) -> bool {
         && small >= JOIN_SIZE_RATIO * large
 }
 
+/// Root of `i` in the union find forest `parent`, with path halving.
+fn find(parent: &mut [usize], mut i: usize) -> usize {
+    while parent[i] != i {
+        parent[i] = parent[parent[i]];
+        i = parent[i];
+    }
+    i
+}
+
 /// The clusters of the pieces of one direction (rule 2), each sorted along the reading
 /// direction, in the order of their first piece across it.
 fn clusters<'a>(mut pieces: Vec<Piece<'a>>) -> Vec<Vec<Piece<'a>>> {
@@ -410,13 +423,6 @@ fn clusters<'a>(mut pieces: Vec<Piece<'a>>) -> Vec<Vec<Piece<'a>>> {
     // Union find over the sorted pieces. A piece can only overlap, across the reading
     // direction, pieces that start before it ends, so the inner loop stops early.
     let mut parent: Vec<usize> = (0..pieces.len()).collect();
-    fn find(parent: &mut [usize], mut i: usize) -> usize {
-        while parent[i] != i {
-            parent[i] = parent[parent[i]];
-            i = parent[i];
-        }
-        i
-    }
     for i in 0..pieces.len() {
         for j in i + 1..pieces.len() {
             if pieces[j].across.0 >= pieces[i].across.1 {
@@ -521,19 +527,16 @@ fn segment(angle: f64, cluster: &[Piece<'_>]) -> (Vec<Line>, Vec<usize>) {
     let mut left = Vec::new();
     let mut to = n;
     while to > 0 {
-        match best[to].2 {
-            Some(from) => {
-                let pieces: Vec<Piece<'_>> = stacks[from..to]
-                    .iter()
-                    .flat_map(|s| s.pieces.iter().map(|p| (*p).clone()))
-                    .collect();
-                lines.push(line(angle, pieces));
-                to = from;
-            }
-            None => {
-                left.extend(stacks[to - 1].pieces.iter().map(|p| p.index));
-                to -= 1;
-            }
+        if let Some(from) = best[to].2 {
+            let pieces: Vec<Piece<'_>> = stacks[from..to]
+                .iter()
+                .flat_map(|s| s.pieces.iter().map(|p| (*p).clone()))
+                .collect();
+            lines.push(line(angle, pieces));
+            to = from;
+        } else {
+            left.extend(stacks[to - 1].pieces.iter().map(|p| p.index));
+            to -= 1;
         }
     }
     lines.reverse();
@@ -688,7 +691,7 @@ mod tests {
         let q = g.groups[0].quality;
         assert!(q.stacked && !q.split && !q.leftover && !q.limit_pair);
         assert_eq!(q.runs, 3);
-        assert!(g.ungrouped.is_empty());
+        assert_eq!(g.ungrouped.len(), 0);
     }
 
     // FR-REC-09: quantity prefix and suffix as separate runs.
@@ -791,7 +794,7 @@ mod tests {
         let runs = [at("Ø30", 100.0, 100.0, 10.0), at("H7", 120.0, 100.0, 10.0)];
         let g = group_tokens(&runs, &[true, false]);
         assert_eq!(texts(&g), ["Ø30"]);
-        assert!(g.ungrouped.is_empty());
+        assert_eq!(g.ungrouped.len(), 0);
         let clusters = cluster_tokens(&runs, &[]);
         assert_eq!(clusters.len(), 1);
         assert_eq!(clusters[0].text, "Ø30 H7");

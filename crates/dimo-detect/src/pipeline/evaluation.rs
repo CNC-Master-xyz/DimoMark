@@ -52,6 +52,10 @@ pub const REQUIRED_RECALL_PERCENT: u32 = 98;
 
 /// The proposal that was found for a truth characteristic.
 #[derive(Debug, Clone, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one flag per compared field of the report"
+)]
 pub struct Found {
     /// Text of the proposal.
     pub text: String,
@@ -166,6 +170,10 @@ fn overall(p: &Proposed) -> u16 {
 
 /// Auto detect on every sheet of `truth` in `doc`, interpreted by `interpreter`, compared with
 /// the truth. `drawing` names the drawing and `set` its report row.
+#[allow(
+    clippy::too_many_lines,
+    reason = "detect, match and compare one sheet in order"
+)]
 pub fn evaluate_drawing(
     doc: &Document,
     truth: &TruthFile,
@@ -386,6 +394,7 @@ impl AutoEvaluation {
 
     /// The report as plain text. Misses, false positives and wrong fields are listed for
     /// every drawing whose set `details` accepts.
+    #[allow(clippy::too_many_lines, reason = "one linear report")]
     pub fn report(&self, details: impl Fn(&str) -> bool) -> String {
         let mut out = String::new();
         let _ = writeln!(

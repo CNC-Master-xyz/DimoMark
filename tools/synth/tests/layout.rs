@@ -20,7 +20,10 @@ fn without_the_option_the_output_is_unchanged() {
 
 #[test]
 fn layout_drawings_are_deterministic_and_carry_their_truth() {
-    let options = Options { layout: true };
+    let options = Options {
+        layout: true,
+        ..Options::default()
+    };
     let a = generate_with(7, 12, options).unwrap();
     let b = generate_with(7, 12, options).unwrap();
     assert_eq!(a.pdf, b.pdf);
@@ -60,7 +63,15 @@ fn the_fixed_seeds_vary_frame_grid_and_empty_fields() {
     let mut columns = std::collections::BTreeSet::new();
     let mut with_revision = 0;
     for seed in 1..=40 {
-        let drawing = generate_with(seed, 12, Options { layout: true }).unwrap();
+        let drawing = generate_with(
+            seed,
+            12,
+            Options {
+                layout: true,
+                ..Options::default()
+            },
+        )
+        .unwrap();
         let truth = drawing.layout.unwrap();
         columns.insert(truth.column_labels.len());
         if truth.fields.iter().any(|(k, _)| k == "revision") {
