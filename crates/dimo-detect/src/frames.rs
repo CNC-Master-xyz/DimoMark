@@ -81,8 +81,8 @@ pub struct DetectedFrame {
     /// The cell texts, one row per segment, after the symbol sets were applied. A symbol cell
     /// without text is `?`.
     pub cells: Vec<Vec<String>>,
-    /// The frame in canonical text form if it was read, else the cells joined with `|` and
-    /// the rows with ` ; `.
+    /// The frame in canonical text form if it was read, else the cells joined as the parser
+    /// saw them (`|a|b| ; |c|`), so the position of the error points into this text.
     pub text: String,
     /// The frame, or why it could not be read. A frame with a drawn symbol is an error at
     /// position 0 that expects a symbol.
@@ -574,21 +574,16 @@ fn read_group(
         .collect();
     runs.sort_unstable();
 
-    let join = |rows: &[Vec<String>]| {
-        rows.iter()
-            .map(|row| row.join("|"))
-            .collect::<Vec<_>>()
-            .join(" ; ")
-    };
     let mut push = |cells: Vec<Vec<String>>,
                     frame: Result<GeometricFrame, ParseError>,
                     symbol_unread: bool,
                     span: Span| {
         found.frames.push(DetectedFrame {
             region: span.oriented(turn),
-            text: frame
-                .as_ref()
-                .map_or_else(|_| join(&cells), frame_to_canonical),
+            text: frame.as_ref().map_or_else(
+                |_| dimo_notation::join_frame_cells(&cells),
+                frame_to_canonical,
+            ),
             cells,
             frame,
             symbol_unread,
@@ -880,7 +875,7 @@ mod tests {
         assert_eq!(found.frames.len(), 1, "{found:?}");
         let frame = &found.frames[0];
         assert!(frame.symbol_unread);
-        assert_eq!(frame.text, "?|0.05|A");
+        assert_eq!(frame.text, "|?|0.05|A|");
         assert_eq!(frame.frame.as_ref().unwrap_err().position, 0);
         assert_eq!(frame.region.size.width, 76.0);
         // Without the strokes the cells are no frame: nothing is reported.

@@ -112,6 +112,20 @@ pub fn read_frame(text: &str, drawing_unit: Unit, symbols: &SymbolSets) -> Optio
     })
 }
 
+/// True if `text` names its symbol with a word and carries other text in a tolerance cell:
+/// `SYM 2 PLACES` or `ANG 45 TYP` read as a frame by the grammar, but are notes. A frame
+/// written with a symbol character or with cell bars is taken as written.
+fn loose_words(text: &str, reading: &Reading) -> bool {
+    let marked = text.chars().any(|c| {
+        c == dimo_notation::frame::CELL_SEPARATOR || dimo_notation::symbol_of_char(c).is_some()
+    });
+    !marked
+        && reading
+            .geometric
+            .as_ref()
+            .is_some_and(|frame| frame.segments.iter().any(|s| !s.extra.is_empty()))
+}
+
 /// Parses and interprets one callout text (FR-REC-02, ADR 0006: a reading changes nothing in
 /// the project). `basic_frame` is true when the PDF draws a basic dimension frame around the
 /// text (M2 decision 6). `drawing_unit` is the unit of the sheet (D-20). `measures` holds what
@@ -131,7 +145,9 @@ pub fn read_callout(
     let mut callout = match parse_callout(text) {
         Ok(callout) => callout,
         Err(error) => {
-            if let Some(mut frame) = read_frame(text, drawing_unit, shipped_symbols()) {
+            if let Some(mut frame) = read_frame(text, drawing_unit, shipped_symbols())
+                && !loose_words(text, &frame)
+            {
                 frame.shorter_leg = measures.shorter_leg;
                 return frame;
             }
@@ -373,6 +389,10 @@ mod tests {
         );
         // No frame: a note stays a note, a broken callout stays unparsed.
         assert_eq!(read("FLAT WITHIN 0.05").geometric, None);
+        // A symbol word with loose text behind the value is a note, not a frame.
+        assert_eq!(read("SYM 2 PLACES").geometric, None);
+        assert_eq!(read("ANG 45 TYP").geometric, None);
+        assert!(read("⌖ 0.1 Ⓟ 10 A").geometric.is_some());
         assert_eq!(read("BREAK ALL SHARP EDGES").kind, CharacteristicKind::Note);
         assert_eq!(read("Ø30 +").geometric, None);
         // An unread tolerance gives the frame without limits.

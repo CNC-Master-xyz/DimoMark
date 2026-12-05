@@ -51,8 +51,8 @@ letters, punctuation).
 ## Rules
 
 - `means` must be text the frame grammar reads. A test checks this for the shipped file.
-- A font map that was written from published descriptions and not checked against a real
-  drawing is marked `status: unverified` in a comment. Frames read through it should be
+- A font map that was written from general knowledge of how drawings code the symbols and not
+  checked against a real drawing is marked `status: unverified` in a comment. Frames read through it should be
   checked in the review.
 - Do not copy symbol tables from products or standards documents. Name the symbols by what
   they mean.

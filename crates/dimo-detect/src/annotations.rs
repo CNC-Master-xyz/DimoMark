@@ -45,20 +45,23 @@ use dimo_core::characteristic::{
     CharacteristicKind, DimensionRole, Length, Origin, SourceRegion, TextSource, Unit,
 };
 use dimo_core::confidence::{Confidence, ConfidenceField, FieldConfidence, Permille};
+use dimo_core::derivation::{DerivationRule, ToleranceDerivation};
 use dimo_core::geometry::{OrientedBox, Point, Rect};
 use dimo_core::id::SheetId;
 use dimo_core::proposal::{
     BalloonPlacement, EngineVersion, LinkKind, ParseIssue, Proposal, ProposalLink,
 };
+use dimo_notation::parse_callout;
 use dimo_pdf::{TextRun, VectorPaths};
 use dimo_tolerance::Measures;
+use rust_decimal::Decimal;
 
-use crate::flags::{FlagShape, detect_flags_with};
+use crate::flags::{FlagMark, FlagShape, detect_flags_with};
 use crate::frames::{BoxedText, DetectedFrame, detect_frames_with};
 use crate::interpret::Interpreter;
 use crate::layout::{SheetLayout, TitleFieldKind};
 use crate::notes::{NoteItem, NoteWords, Statement, StatementSource, detect_notes};
-use crate::read::{PARSER_ENGINE, read_callout, read_frame};
+use crate::read::{PARSER_ENGINE, read_callout};
 use crate::spatial::SegmentGrid;
 use crate::symbols::SymbolSets;
 use crate::tables::{TableContent, VariableLookup, find_variable_table, read_tables};
@@ -137,6 +140,18 @@ pub struct FlagUse {
     /// Index of the dimension text run the flag stands next to, if there is one. Then the
     /// characteristic of that text carries the flag.
     pub attached_run: Option<usize>,
+}
+
+impl FlagUse {
+    fn of(flag: &FlagMark) -> Self {
+        Self {
+            number: flag.number,
+            shape: flag.shape,
+            run: flag.run,
+            region: flag.region,
+            attached_run: None,
+        }
+    }
 }
 
 /// What [`detect_annotations`] found on one sheet.
@@ -254,29 +269,27 @@ fn frame_proposal(
     proposal
         .engines
         .push(EngineVersion::new(PARSER_ENGINE, env!("CARGO_PKG_VERSION")));
-    let reading = match &frame.frame {
-        Ok(_) => read_frame(&frame.text, context.drawing_unit, context.symbols),
+    let read = match &frame.frame {
+        Ok(read) => read,
         Err(error) => {
             proposal.parse_error = Some(ParseIssue {
                 position: u32::try_from(error.position).unwrap_or(u32::MAX),
                 expected: error.expected.clone(),
             });
-            None
+            let geometric = if frame.symbol_unread { 250 } else { 200 };
+            proposal.confidence = Some(confidence(
+                300,
+                &[
+                    (ConfidenceField::Geometric, geometric),
+                    (ConfidenceField::Region, 900),
+                ],
+            ));
+            return proposal;
         }
     };
-    let Some(reading) = reading else {
-        let geometric = if frame.symbol_unread { 250 } else { 200 };
-        proposal.confidence = Some(confidence(
-            300,
-            &[
-                (ConfidenceField::Geometric, geometric),
-                (ConfidenceField::Region, 900),
-            ],
-        ));
-        return proposal;
-    };
     // A frame whose tolerance value was not read (`?`) has no limits.
-    let fields: &[(ConfidenceField, u16)] = if reading.upper_limit.is_some() {
+    let tolerance = read.segments.first().and_then(|s| s.tolerance);
+    let fields: &[(ConfidenceField, u16)] = if tolerance.is_some() {
         &[
             (ConfidenceField::Geometric, 900),
             (ConfidenceField::Tolerance, 900),
@@ -289,11 +302,11 @@ fn frame_proposal(
         ]
     };
     proposal.confidence = Some(confidence(fields[0].1, fields));
-    proposal.unit = reading.unit;
-    proposal.upper_limit = reading.upper_limit;
-    proposal.lower_limit = reading.lower_limit;
-    proposal.derivation = reading.derivation;
-    proposal.geometric = reading.geometric;
+    proposal.unit = Some(context.drawing_unit);
+    proposal.upper_limit = tolerance;
+    proposal.lower_limit = tolerance.map(|_| Decimal::ZERO);
+    proposal.derivation = tolerance.map(|_| ToleranceDerivation::new(DerivationRule::Explicit));
+    proposal.geometric = Some(read.clone());
     proposal
 }
 
@@ -481,13 +494,7 @@ pub fn detect_annotations(
                 && !claimed.contains(&flag.run)
                 && !excluded.iter().any(|r| inside(r, flag.region.center()))
         })
-        .map(|flag| FlagUse {
-            number: flag.number,
-            shape: flag.shape,
-            run: flag.run,
-            region: flag.region,
-            attached_run: None,
-        })
+        .map(FlagUse::of)
         .collect();
     claimed.extend(flag_uses.iter().map(|f| f.run));
     claimed.sort_unstable();
@@ -498,12 +505,13 @@ pub fn detect_annotations(
 
     // The layout analysis lists a feature control frame as a small ruled table. It is none.
     let mut tables = read_tables(runs, paths, layout);
-    tables.retain(|table| {
-        !frames
+    let is_frame = |t: &TableContent| {
+        frames
             .frames
             .iter()
-            .any(|frame| inside(&table.region, frame.region.center))
-    });
+            .any(|f| inside(&t.region, f.region.center))
+    };
+    tables.retain(|table| !is_frame(table));
     let variables = find_variable_table(&tables, runs, layout, &claimed);
 
     SheetAnnotations {
@@ -520,8 +528,8 @@ pub fn detect_annotations(
     }
 }
 
-/// The dimension text a flag stands next to: the nearest upright run with a digit on the line
-/// of the flag, not claimed and outside the title block and tables.
+/// The dimension text a flag stands next to: the nearest upright run on the line of the flag
+/// that reads as a callout, not claimed and outside the title block and tables.
 fn neighbour(
     runs: &[TextRun],
     flag: &Rect,
@@ -536,7 +544,7 @@ fn neighbour(
         if index == flag_run
             || claimed.binary_search(&index).is_ok()
             || run.rotation.abs() > 1.0
-            || !run.text.chars().any(|c| c.is_ascii_digit())
+            || parse_callout(run.text.trim()).is_err()
             || excluded.iter().any(|r| inside(r, run.bbox.center()))
         {
             continue;
@@ -667,7 +675,14 @@ impl DocumentAnnotations {
 /// A flag with number `n` means the note `n` of its own sheet. If its sheet has no such note,
 /// it means the note `n` of the document, if exactly one sheet has one. If several notes fit,
 /// the one whose number is drawn in a flag wins; if that does not decide it, the flag stays
-/// unmatched. A note that a flag points at gets the kind `flag_note`.
+/// unmatched. A note that a flag points at gets the kind `flag_note`. A number in a circle
+/// counts only for a note whose number is drawn in a flag in the note list, because item
+/// balloons look the same.
+///
+/// A flag next to a dimension text ([`FlagUse::attached_run`]) makes no proposal of its own.
+/// If the caller makes no proposal for that text, [`DocumentAnnotations::links`] leaves the
+/// link out and the flag is not shown anywhere; the caller can find such flags in
+/// [`DocumentAnnotations::flag_attachments`].
 pub fn link_annotations(sheets: &[SheetAnnotations]) -> DocumentAnnotations {
     let mut out = DocumentAnnotations::default();
     // (sheet, number, position, flagged)
@@ -703,6 +718,11 @@ pub fn link_annotations(sheets: &[SheetAnnotations]) -> DocumentAnnotations {
             let mut candidates = of_number(true);
             if candidates.is_empty() {
                 candidates = of_number(false);
+            }
+            // A number in a circle is also an item balloon. It is a flag only where the note
+            // list draws the number of the note in a flag as well.
+            if flag.shape == FlagShape::Circle {
+                candidates.retain(|c| c.1);
             }
             let note = match candidates.as_slice() {
                 [(only, _)] => Some(*only),

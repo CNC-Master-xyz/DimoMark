@@ -19,8 +19,10 @@ format_version = 1
 # A symbol font that codes the symbols as lower case letters; digits, capital letters and
 # punctuation keep their meaning. Matched by the font name of the text run.
 #
-# status: unverified. Written from the commonly published letter coding of this font family,
-# not checked against a corpus drawing. Check a frame read through this map in the review.
+# status: unverified. Letter coding as it shows in the text of PDF drawings that use a symbol
+# font of this name: general engineering knowledge, not taken from a font file or from product
+# documentation. Not checked against a corpus drawing. Fonts with this name part may code the
+# symbols differently. Check a frame read through this map in the review.
 [[font]]
 name_contains = ["GDT"]
 map = [

@@ -215,8 +215,15 @@ fn variable_table(
     if rows.is_empty() {
         return None;
     }
-    // The first header cell may head the variant names; every other must be a variable.
-    let label_column = !is_variable_name(first);
+    // The first header cell may head the variant names; every other must be a variable. A
+    // header such as `NO` or `ID` looks like a variable name: it heads the variant names if
+    // no dimension text uses it and its column holds something that is no dimension.
+    let unused_label = !uses.iter().any(|(used, _)| *used == first)
+        && rows.iter().any(|row| {
+            let cell = row[0].trim();
+            !cell.is_empty() && parse_callout(cell).is_err()
+        });
+    let label_column = !is_variable_name(first) || unused_label;
     let names: Vec<&str> = header[usize::from(label_column)..]
         .iter()
         .map(|h| h.trim())
