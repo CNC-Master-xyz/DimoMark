@@ -31,6 +31,37 @@ pub use run::{
 /// The bundled report template set (M3 decision 10).
 pub const REPORT_TEMPLATE: &str = "dimo-default";
 
+/// The documents of the bundled template set by the name a profile lists them under
+/// (`[export] templates`, FR-SET-01), in menu order. The names are the `name` entries of
+/// `data/templates/dimo-default/template.toml`.
+pub const REPORT_DOCUMENTS: [(&str, ReportKind); 2] = [
+    ("check-sheet", ReportKind::CheckSheet),
+    ("inspection-report", ReportKind::InspectionReport),
+];
+
+/// The report a template name of a profile stands for; `None` for a name this build does not
+/// know (a template of another installation).
+pub fn report_of_template(name: &str) -> Option<ReportKind> {
+    REPORT_DOCUMENTS
+        .iter()
+        .find(|(known, _)| *known == name)
+        .map(|(_, kind)| *kind)
+}
+
+/// The template name of a report in a profile.
+pub fn template_of_report(kind: ReportKind) -> &'static str {
+    REPORT_DOCUMENTS
+        .iter()
+        .find(|(_, known)| *known == kind)
+        .map_or("", |(name, _)| name)
+}
+
+/// The report the Report tab starts with for a profile that lists `templates`: the first one
+/// this build knows (FR-SET-01).
+pub fn preselected_report(templates: &[String]) -> Option<ReportKind> {
+    templates.iter().find_map(|name| report_of_template(name))
+}
+
 /// What to export.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -354,6 +385,21 @@ mod tests {
         assert_eq!(ExportFormat::Csv.filter_name(), "CSV");
         assert!(ExportFormat::BalloonedPdf.needs_drawing());
         assert!(!ExportFormat::CheckSheetPdf.needs_drawing());
+    }
+
+    #[test]
+    fn profile_template_names_map_to_reports() {
+        for (name, kind) in REPORT_DOCUMENTS {
+            assert_eq!(report_of_template(name), Some(kind));
+            assert_eq!(template_of_report(kind), name);
+        }
+        let list = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+        assert_eq!(preselected_report(&[]), None);
+        assert_eq!(
+            preselected_report(&list(&["acme/special", "check-sheet", "inspection-report"])),
+            Some(ReportKind::CheckSheet)
+        );
+        assert_eq!(preselected_report(&list(&["acme/special"])), None);
     }
 
     #[test]

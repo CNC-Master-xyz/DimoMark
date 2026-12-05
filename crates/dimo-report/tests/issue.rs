@@ -68,6 +68,32 @@ fn issuing_locks_stores_and_records_in_one_undo_step() {
     assert_eq!(commands.len(), 1);
 }
 
+/// FR-SET-01: a profile with `lock_on_issue = false` records the report and leaves the numbering
+/// unlocked.
+#[test]
+fn a_profile_can_keep_the_numbering_unlocked_when_issuing() {
+    let mut project = fixture::project();
+    project.report_info = ReportInfo::default();
+    let mut profile = dimo_core::Profile::named("No lock");
+    profile.numbering.lock_on_issue = false;
+    project.profile = Some(profile);
+    let printed = issued_info(&project.report_info, &defaults());
+    let command = issue_command(&project, &printed, file());
+    let Command::Batch { commands } = &command else {
+        panic!("not a batch: {command:?}");
+    };
+    assert!(
+        !commands
+            .iter()
+            .any(|c| matches!(c, Command::LockNumbering { .. }))
+    );
+    let mut document = dimo_core::Document::new(project);
+    let mut env = FixedEnvironment::new();
+    document.execute(command, &mut env).unwrap();
+    assert!(!document.project().is_numbering_locked());
+    assert_eq!(document.project().issued_reports.len(), 1);
+}
+
 /// A numbering lock as an issued export leaves it.
 fn document_lock() -> Option<dimo_core::NumberingLock> {
     let mut document = dimo_core::Document::new(fixture::project());
