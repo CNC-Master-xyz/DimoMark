@@ -4,7 +4,7 @@
 //! [`read_callout`], so a typed `Ø30 H7 +0.0203 -0` gives the same values as a box around the
 //! printed one.
 
-use dimo_core::characteristic::{CharacteristicKind, FieldValue, Length, Unit};
+use dimo_core::characteristic::{CharacteristicKind, Classification, FieldValue, Length, Unit};
 use dimo_core::derivation::ToleranceDerivation;
 use dimo_core::proposal::{EngineVersion, ParseHint, ParseIssue};
 use dimo_notation::{Callout, parse_callout};
@@ -58,6 +58,9 @@ pub struct Reading {
     /// with a written tolerance), so a leg the user entered is never dropped by retyping the
     /// text; whether it was used shows in the derivation's range and the explanation.
     pub shorter_leg: Option<Length>,
+    /// `critical` if the text carried one of the critical markers of the profile (D-26), else
+    /// `none`. The marker itself is not part of `requirement_text`.
+    pub classification: Classification,
 }
 
 /// Parses and interprets one callout text (FR-REC-02, ADR 0006: a reading changes nothing in
@@ -71,7 +74,28 @@ pub fn read_callout(
     interpreter: &dyn Interpreter,
     measures: &Measures,
 ) -> Reading {
-    let text = text.trim();
+    read_callout_marked(text, basic_frame, drawing_unit, interpreter, measures, &[])
+}
+
+/// [`read_callout`] with the critical markers of the project profile (FR-SET-01, D-26,
+/// `Profile::classification.critical_markers`). A marker in the text, such as `CC` or `▼`,
+/// gives the reading the classification `critical` and is taken out of the text before it is
+/// parsed (see [`strip_markers`]), so `Ø30 H7 CC` reads like `Ø30 H7`.
+pub fn read_callout_marked(
+    text: &str,
+    basic_frame: bool,
+    drawing_unit: Unit,
+    interpreter: &dyn Interpreter,
+    measures: &Measures,
+    critical_markers: &[String],
+) -> Reading {
+    let (text, marked) = strip_markers(text.trim(), critical_markers);
+    let text = text.as_str();
+    let classification = if marked {
+        Classification::Critical
+    } else {
+        Classification::None
+    };
     let mut engines = vec![EngineVersion::new(PARSER_ENGINE, env!("CARGO_PKG_VERSION"))];
     let mut callout = match parse_callout(text) {
         Ok(callout) => callout,
@@ -101,6 +125,7 @@ pub fn read_callout(
                 engines,
                 notes: Vec::new(),
                 shorter_leg: measures.shorter_leg,
+                classification,
             };
         }
     };
@@ -125,6 +150,63 @@ pub fn read_callout(
         engines,
         notes: interpretation.notes,
         shorter_leg: measures.shorter_leg,
+        classification,
+    }
+}
+
+/// Takes the critical `markers` out of `text` and says whether one was there.
+///
+/// A marker made of letters or digits (`CC`) counts only as a word of its own: the characters
+/// next to it are no letters or digits, so `CC` matches in `Ø30 CC` and `<CC>` but not in
+/// `ACC`. Other markers (`▼`) match wherever they stand. Blanks left by the removal collapse
+/// to one. A text that is nothing but markers is returned unchanged and unmarked: there is no
+/// callout to classify. Empty `markers` return the text as it is.
+pub fn strip_markers(text: &str, markers: &[String]) -> (String, bool) {
+    let mut markers: Vec<&str> = markers
+        .iter()
+        .map(String::as_str)
+        .filter(|m| !m.is_empty())
+        .collect();
+    if markers.is_empty() {
+        return (text.to_owned(), false);
+    }
+    // Longest first, so `CC` wins over `C`.
+    markers.sort_by_key(|m| std::cmp::Reverse(m.len()));
+    let chars: Vec<(usize, char)> = text.char_indices().collect();
+    let mut kept = String::new();
+    let mut found = false;
+    let mut i = 0;
+    while i < chars.len() {
+        let (at, c) = chars[i];
+        let hit = markers.iter().find(|m| {
+            let rest = &text[at..];
+            if !rest.starts_with(**m) {
+                return false;
+            }
+            let before = text[..at].chars().next_back();
+            let after = rest[m.len()..].chars().next();
+            let first = m.chars().next().is_some_and(char::is_alphanumeric);
+            let last = m.chars().next_back().is_some_and(char::is_alphanumeric);
+            let touches_before = first && before.is_some_and(char::is_alphanumeric);
+            let touches_after = last && after.is_some_and(char::is_alphanumeric);
+            !touches_before && !touches_after
+        });
+        if let Some(marker) = hit {
+            found = true;
+            let end = at + marker.len();
+            while i < chars.len() && chars[i].0 < end {
+                i += 1;
+            }
+        } else {
+            kept.push(c);
+            i += 1;
+        }
+    }
+    let cleaned = kept.split_whitespace().collect::<Vec<_>>().join(" ");
+    if found && !cleaned.is_empty() {
+        (cleaned, true)
+    } else {
+        (text.to_owned(), false)
     }
 }
 
@@ -151,6 +233,10 @@ impl Reading {
             FieldValue::Derivation(self.derivation.clone()),
             FieldValue::ShorterLeg(self.shorter_leg),
         ]);
+        // Never resets: text without a marker leaves the classification as it is.
+        if self.classification != Classification::None {
+            values.push(FieldValue::Classification(self.classification));
+        }
         values
     }
 }
@@ -242,6 +328,70 @@ mod tests {
         assert_eq!(read("12,5±0,1").parse_hints, [ParseHint::DecimalComma]);
         assert_eq!(read("Ø.250").parse_hints, [ParseHint::InchFromNotation]);
         assert_eq!(read("Ø.250\"").parse_hints, Vec::<ParseHint>::new());
+    }
+
+    fn marked(text: &str, markers: &[&str]) -> Reading {
+        let markers: Vec<String> = markers.iter().map(|m| (*m).to_owned()).collect();
+        read_callout_marked(
+            text,
+            false,
+            Unit::Mm,
+            &CalloutOnly,
+            &Measures::default(),
+            &markers,
+        )
+    }
+
+    // FR-SET-01, D-26: a critical marker of the profile classifies the callout and is not
+    // part of the text that is read.
+    #[test]
+    fn a_critical_marker_classifies_the_callout() {
+        let plain = read("Ø30 H7 +0.0203 -0");
+        assert_eq!(plain.classification, Classification::None);
+        for text in ["Ø30 H7 +0.0203 -0 CC", "CC Ø30 H7 +0.0203 -0"] {
+            let r = marked(text, &["CC"]);
+            assert_eq!(r.classification, Classification::Critical, "{text}");
+            assert_eq!(r.requirement_text, "Ø30 H7 +0.0203 -0", "{text}");
+            assert_eq!(r.nominal, plain.nominal);
+            assert_eq!(r.upper_limit, plain.upper_limit);
+            assert!(
+                r.field_values()
+                    .contains(&FieldValue::Classification(Classification::Critical))
+            );
+        }
+        let r = marked("▼ 12.5 ±0.1", &["CC", "▼"]);
+        assert_eq!(r.classification, Classification::Critical);
+        assert_eq!(r.requirement_text, "12.5 ±0.1");
+        assert_eq!(marked("▼12.5±0.1", &["▼"]).requirement_text, "12.5±0.1");
+    }
+
+    #[test]
+    fn markers_are_not_found_inside_words_or_without_a_profile() {
+        let r = marked("ACC 12", &["CC"]);
+        assert_eq!(r.classification, Classification::None);
+        assert_eq!(r.requirement_text, "ACC 12");
+        assert_eq!(marked("12 CC", &[]).classification, Classification::None);
+        assert_eq!(read("12 CC").classification, Classification::None);
+        // Only the marker: nothing to classify.
+        let r = marked("CC", &["CC"]);
+        assert_eq!(
+            (r.classification, r.requirement_text.as_str()),
+            (Classification::None, "CC")
+        );
+        // A reading without a marker adds no classification field.
+        assert!(
+            !read("12")
+                .field_values()
+                .iter()
+                .any(|v| matches!(v, FieldValue::Classification(_)))
+        );
+        // The longest marker wins.
+        let r = marked("5 CC", &["C", "CC"]);
+        assert_eq!(r.requirement_text, "5");
+        // A marker next to text that does not parse still classifies.
+        let r = marked("BREAK EDGES CC", &["CC"]);
+        assert_eq!(r.classification, Classification::Critical);
+        assert_eq!(r.requirement_text, "BREAK EDGES");
     }
 
     // M2 decision 5: typed text sets the same fields in one command.

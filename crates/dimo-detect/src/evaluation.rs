@@ -300,6 +300,7 @@ pub fn evaluate_drawing(
                         },
                         job_id: None,
                         thickness,
+                        critical_markers: &[],
                     };
                     let proposed = box_select_with_notes(sheet, &region, &text, &context);
                     let proposals: Vec<Proposal> = proposed

@@ -30,7 +30,7 @@ pub use interpret::{
 pub use layout::{
     LayoutInput, LayoutOptions, LayoutWords, SheetLayout, analyze_layout, detect_layout,
 };
-pub use read::{PARSER_ENGINE, Reading, read_callout};
+pub use read::{PARSER_ENGINE, Reading, read_callout, read_callout_marked, strip_markers};
 pub use reinterpret::{
     LegChange, LegOutcome, Reinterpretation, general_tolerance_update, reinterpret,
     set_shorter_leg, sheet_of, sheet_unit,

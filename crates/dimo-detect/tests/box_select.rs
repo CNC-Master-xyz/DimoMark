@@ -74,6 +74,7 @@ fn select_with(
         },
         job_id: Some(1),
         thickness: None,
+        critical_markers: &[],
     };
     box_select(sheet, region, &text, &context)
 }
