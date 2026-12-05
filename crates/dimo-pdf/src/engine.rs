@@ -20,6 +20,7 @@ use crate::raster::RgbaImage;
 use crate::region::{RegionText, region_text};
 use crate::sheet_kind::{SheetAnalysis, analyze_sheet};
 use crate::text::{TextRun, load_page, text_error, text_runs};
+use crate::vector::{VectorPaths, vector_paths};
 use crate::writer::write_ballooned;
 use dimo_core::Sha256Hex;
 
@@ -92,6 +93,11 @@ enum Request {
         doc: u64,
         sheet: usize,
         reply: Reply<SheetAnalysis>,
+    },
+    VectorPaths {
+        doc: u64,
+        sheet: usize,
+        reply: Reply<VectorPaths>,
     },
     RegionText {
         doc: u64,
@@ -328,6 +334,18 @@ impl Document {
             reply,
         })
     }
+
+    /// The line segments, rectangles and curve bounds of a sheet in sheet space (stages 3 and
+    /// 4: frame, title block, tables, feature control frames). See [`VectorPaths`] for what is
+    /// returned and the limits.
+    pub fn vector_paths(&self, sheet: usize) -> Result<VectorPaths, PdfError> {
+        self.sheet_size(sheet)?;
+        self.engine.call(|reply| Request::VectorPaths {
+            doc: self.id,
+            sheet,
+            reply,
+        })
+    }
 }
 
 #[cfg(test)]
@@ -514,6 +532,9 @@ fn serve(pdfium: &Pdfium, rx: &mpsc::Receiver<Request>) {
                 let _ = reply.send(with_page(&mut docs, doc, sheet, |page| {
                     analyze_sheet(page, sheet)
                 }));
+            }
+            Request::VectorPaths { doc, sheet, reply } => {
+                let _ = reply.send(with_page(&mut docs, doc, sheet, vector_paths));
             }
             Request::WriteBallooned {
                 original,

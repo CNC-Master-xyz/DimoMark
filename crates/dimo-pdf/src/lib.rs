@@ -23,6 +23,10 @@
 //! T2.6: [`Document::region_text`] returns the characters, runs and basic dimension frames
 //! inside a region drawn by the user, also for rotated text (see [`region`]).
 //!
+//! A.1: [`Document::vector_paths`] returns the line segments, rectangles and curve bounds of a
+//! sheet for layout analysis and frame detection (see [`vector`]), and sheet classification
+//! counts outlined glyph contours (see [`sheet_kind`]).
+//!
 //! # Coordinates
 //!
 //! All geometry is in sheet space (AGENTS.md rule 4): PDF user units, origin at the top left of
@@ -70,6 +74,7 @@ pub mod sheet_kind;
 pub mod source;
 pub mod text;
 pub mod tiles;
+pub mod vector;
 
 mod engine;
 mod error;
@@ -92,3 +97,4 @@ pub use region::{RegionRun, RegionText, TextChar};
 pub use sheet_kind::{FontInfo, MIN_TEXT_CHARS, RASTER_COVERAGE, SheetAnalysis};
 pub use source::{Opened, RasterOpener, RasterSource, SourceKind};
 pub use text::TextRun;
+pub use vector::{LineSegment, PathRectangle, VectorPaths};
