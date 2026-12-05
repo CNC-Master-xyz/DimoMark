@@ -87,6 +87,32 @@ On a drawing with PDF text, DimoMark reads the text for you.
 - The box is stored with the characteristic as its source region, so you can find later where
   the value came from. A plain click stores no region.
 
+## Feature control frames
+
+A geometric tolerance is written in a feature control frame: a symbol, a tolerance value and
+datum letters in a row of cells. DimoMark reads such a frame as text, typed into the value field
+or from a box around a frame of one row whose symbol is PDF text.
+
+- Type the cells in order, divided by spaces or by `|`: `⌖ Ø0.1 Ⓜ A B` or `|⌖|Ø0.1 Ⓜ|A|B|`.
+- Without the special characters: `POSITION DIA 0.1 (M) A B`. Names such as `POSITION`,
+  `FLATNESS`, `PERPENDICULARITY`, `PARALLELISM`, `TOTAL RUNOUT` and short forms such as `POS`,
+  `FLAT`, `PERP` stand for the symbol, also the German names (`EBENHEIT`, `RECHTWINKLIGKEIT`).
+  `DIA` stands for `Ø`, and `(M)`, `(L)`, `(P)` for the circled letters.
+- A frame of several rows: divide the rows with `;`. A later row with its own symbol makes a
+  multi-segment frame (`⌖ 0.2 A ; ⟂ 0.05 A`), a later row without a symbol shares the symbol of
+  the first row and makes a composite frame (`⌖ Ø0.5 A B ; Ø0.1 A`).
+- Use `|` when a word in the tolerance cell looks like a datum letter.
+
+The characteristic gets the kind **Geometric tolerance**, the frame with its symbol, zone,
+modifiers and datums, the tolerance of the first row as upper limit and `0` as lower limit, with
+the rule **Explicit**. Its unit is the unit of the sheet.
+
+Limits of this version:
+
+- A box around a frame of several rows is read as one text and not as a frame. Type it with `;`.
+- A symbol that the drawing draws as lines, not as text, is not read. Type the frame.
+- Text that is neither a dimension nor a complete frame stays a note, as before.
+
 ## Balloon numbers
 
 While numbering is not locked, the balloons are numbered 1, 2, 3 and so on in the order of the

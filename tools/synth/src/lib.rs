@@ -58,11 +58,13 @@ pub const SHEET_HEIGHT: f64 = 595.0;
 
 const MAIN_SIZE: f64 = 10.0;
 const DEV_SIZE: f64 = 7.0;
+pub mod annotated;
 mod callout;
 pub mod clutter;
 pub mod sheet_layout;
 mod stress;
 
+pub use annotated::{ANNOTATED_PREFIX, AnnotatedDrawing, generate_annotated};
 use callout::{Callout, DEGREE, MINUS, OSLASH, PLUS_MINUS, Slot, make_callout};
 pub use callout::{FITS, Form, GENERAL_CLASS, GENERAL_TABLE, GENERAL_TABLE_VERSION};
 pub use clutter::{Distractor, DistractorKind};

@@ -10,6 +10,7 @@ pub mod env;
 pub mod error;
 pub mod evaluation;
 pub mod export;
+pub mod frames_evaluation;
 pub mod layout_evaluation;
 pub mod list;
 pub mod outputs;

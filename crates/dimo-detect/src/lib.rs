@@ -21,16 +21,39 @@
 //! [`pipeline::evaluation`] measures recall, precision, field accuracy and calibration against
 //! truth files. [`pipeline::special`] is the extension point for callouts that are not plain
 //! dimensions (task A.3).
+//!
+//! A.3 adds what is not a plain dimension (FR-REC-06, FR-REC-12, FR-CHR-03 to FR-CHR-08), all
+//! from PDF text and line work, as pure functions:
+//!
+//! - [`annotations`]: the entry points for a detection job. [`detect_annotations`] per sheet
+//!   and [`link_annotations`] per document give proposals for feature control frames, basic
+//!   dimensions, notes, title block statements and flag notes, the links between them and the
+//!   text runs they are made of.
+//! - [`frames`], [`flags`], [`notes`], [`tables`]: the detectors behind it, usable alone.
+//! - [`symbols`]: user symbol sets and token dictionaries from `data/symbols`.
+//! - [`read_frame`]: a typed or box selected frame text; [`read_callout`] falls back to it.
 
+pub mod annotations;
 pub mod box_select;
 pub mod evaluation;
+pub mod flags;
+pub mod frames;
 pub mod grouping;
 pub mod interpret;
 pub mod layout;
+pub mod notes;
 pub mod pipeline;
 pub mod read;
 pub mod reinterpret;
+mod spatial;
+pub mod symbols;
+pub mod tables;
 
+pub use annotations::{
+    ANNOTATION_ENGINE, AnnotationContext, DimensionLink, DocumentAnnotations, FlagUse,
+    NumberedNote, RunAttachment, SheetAnnotations, SheetInput as AnnotationInput, SheetRun,
+    UnmatchedFlag, detect_annotations, link_annotations,
+};
 pub use box_select::{BoxSelectContext, Proposed, box_select, box_select_with_notes};
 pub use grouping::{
     GroupQuality, Grouping, TokenCluster, TokenGroup, cluster_tokens, group_tokens,
@@ -42,12 +65,15 @@ pub use interpret::{
 pub use layout::{
     LayoutInput, LayoutOptions, LayoutWords, SheetLayout, analyze_layout, detect_layout,
 };
+pub use notes::NoteWords;
 pub use pipeline::{
     DETECT_ENGINE, DetectContext, DetectScope, DetectionResult, SheetDetection, SheetInput,
     UncoveredReason, UncoveredText, detect_sheet, detect_sheet_with, detect_tokens,
 };
-pub use read::{PARSER_ENGINE, Reading, read_callout};
+pub use read::{PARSER_ENGINE, Reading, read_callout, read_frame};
 pub use reinterpret::{
     LegChange, LegOutcome, Reinterpretation, general_tolerance_update, reinterpret,
     set_shorter_leg, sheet_of, sheet_unit,
 };
+pub use symbols::SymbolSets;
+pub use tables::{TableContent, VariableLookup, VariableTable, find_variable_table, read_tables};
