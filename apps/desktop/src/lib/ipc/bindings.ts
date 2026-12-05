@@ -239,8 +239,8 @@ export const commands = {
 	 */
 	updateCheckAllowed: () => typedError<boolean, CommandError>(__TAURI_INVOKE("update_check_allowed")),
 	/**
-	 *  Asks GitHub for the latest published release, once, and compares it with the running
-	 *  version. Runs on the blocking pool. The only caller of the network code (rule 9).
+	 *  Asks GitHub for the published releases, once, and compares the newest one that counts with
+	 *  the running version. Runs on the blocking pool. The only caller of the network code (rule 9).
 	 */
 	checkForUpdate: () => typedError<UpdateCheck, CommandError>(__TAURI_INVOKE("check_for_update")),
 	/**
@@ -3175,11 +3175,11 @@ export type UpdateCheck =
 version: string; 
 /**  Its release page, always below [`RELEASES_URL`]. */
 url: string } | 
-/**  The running version is the latest published one, or newer. */
+/**  The running version is the newest published one, or newer. */
 { kind: "latest"; 
 /**  The running version. */
 version: string } | 
-/**  No release has been published yet. */
+/**  No release that counts for the running version has been published yet. */
 { kind: "no_release" } | 
 /**  GitHub could not be reached: no network, name lookup, connection, TLS or timeout. */
 { kind: "offline" } | 

@@ -139,6 +139,9 @@ GitHub einmal nach der neuesten veröffentlichten Version, nur wenn du darauf kl
 geht an `api.github.com` und enthält nur, was die Anfrage selbst braucht: die Version von DimoMark
 als Programmname (`DimoMark/0.1.0`). Nichts wird heruntergeladen oder installiert.
 
+Eine veröffentlichte Version sucht nur nach veröffentlichten Versionen. Eine Testversion (Alpha
+oder Beta, zum Beispiel `0.2.0-alpha.1`) findet auch neuere Testversionen.
+
 - Eine neuere Version: DimoMark zeigt ihre Nummer, und **Release-Seite öffnen** öffnet die Seite in
   deinem Browser. Lade sie herunter und installiere sie selbst, wie beim ersten Mal.
 - Dieselbe Version: „Du hast die neueste Version“.

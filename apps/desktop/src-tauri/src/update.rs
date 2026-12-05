@@ -1,10 +1,12 @@
-//! "Check for update" in File > About (R.9, ADR 0008, D-05, NFR-SEC-03).
+//! "Check for update" in File > About (R.9, A.8, ADR 0008, ADR 0011, D-05, NFR-SEC-03).
 //!
 //! Only when the user clicks the button, DimoMark sends one HTTPS GET to the GitHub Releases API
-//! ([`LATEST_RELEASE_API`]) and compares the version of the latest published release with its
-//! own. The request carries a User-Agent with the app version and an Accept header, nothing
-//! else; no cookies, no body. Nothing is downloaded or installed: a newer version is shown with
-//! a link to its release page, which the browser opens ([`crate::opener::open_url`]).
+//! ([`RELEASES_API`]) and compares the newest published release with its own version. A full
+//! release looks at full releases only; a pre-release such as `0.2.0-alpha.1` also looks at
+//! pre-releases (ADR 0011). The request carries a User-Agent with the app version and an Accept
+//! header, nothing else; no cookies, no body. Nothing is downloaded or installed: a newer
+//! version is shown with a link to its release page, which the browser opens
+//! ([`crate::opener::open_url`]).
 //!
 //! This module is the only place with network code (rule 9). `tests/network_guard.rs` checks
 //! that `ureq` is used nowhere else and that the real source [`GitHub`] is only built inside
@@ -23,15 +25,17 @@ use specta::Type;
 use crate::ipc::{CommandError, ExportReason, blocking};
 use crate::opener::{RELEASES_URL, is_release_page, open_url};
 
-/// The one address the update check asks. GitHub answers with the latest published release;
-/// drafts and pre-releases are never returned, 404 means there is none yet.
-pub const LATEST_RELEASE_API: &str = "https://api.github.com/repos/NC-PB/Dimo/releases/latest";
+/// The one address the update check asks. GitHub answers with a list of the newest releases,
+/// pre-releases included (`releases/latest` would leave them out). A request without a login
+/// gets no drafts; [`check`] skips them anyway.
+pub const RELEASES_API: &str = "https://api.github.com/repos/NC-PB/Dimo/releases?per_page=30";
 
 /// Time limit for the whole request, connect to last byte.
 const TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Largest response body that is read. A release description is a few kilobytes.
-const BODY_LIMIT: u64 = 1024 * 1024;
+/// Largest response body that is read. One release with its notes and files is some ten
+/// kilobytes, and the list has at most 30 of them.
+const BODY_LIMIT: u64 = 4 * 1024 * 1024;
 
 /// Result of a click on "Check for update". Every case has its own message in the frontend, so
 /// the command never fails with an error dump.
@@ -45,12 +49,12 @@ pub enum UpdateCheck {
         /// Its release page, always below [`RELEASES_URL`].
         url: String,
     },
-    /// The running version is the latest published one, or newer.
+    /// The running version is the newest published one, or newer.
     Latest {
         /// The running version.
         version: String,
     },
-    /// No release has been published yet.
+    /// No release that counts for the running version has been published yet.
     NoRelease,
     /// GitHub could not be reached: no network, name lookup, connection, TLS or timeout.
     Offline,
@@ -81,14 +85,14 @@ pub enum FetchError {
     Other(String),
 }
 
-/// Where the latest release comes from. The app uses [`GitHub`]; tests pass fakes, so they never
-/// touch the network.
+/// Where the list of releases comes from. The app uses [`GitHub`]; tests pass fakes, so they
+/// never touch the network.
 pub trait ReleaseSource {
-    /// Asks for the latest published release.
-    fn latest(&self) -> Result<Answer, FetchError>;
+    /// Asks for the newest releases, one request.
+    fn releases(&self) -> Result<Answer, FetchError>;
 }
 
-/// The GitHub Releases API, one GET to [`LATEST_RELEASE_API`].
+/// The GitHub Releases API, one GET to [`RELEASES_API`].
 pub struct GitHub {
     /// Sent as User-Agent, which the GitHub API requires: `DimoMark/<version>`.
     user_agent: String,
@@ -104,7 +108,7 @@ impl GitHub {
 }
 
 impl ReleaseSource for GitHub {
-    fn latest(&self) -> Result<Answer, FetchError> {
+    fn releases(&self) -> Result<Answer, FetchError> {
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .timeout_global(Some(TIMEOUT))
             .https_only(true)
@@ -116,7 +120,7 @@ impl ReleaseSource for GitHub {
             .build()
             .into();
         let mut response = agent
-            .get(LATEST_RELEASE_API)
+            .get(RELEASES_API)
             .call()
             .map_err(|e| fetch_error(&e))?;
         let status = response.status().as_u16();
@@ -146,16 +150,30 @@ fn fetch_error(error: &ureq::Error) -> FetchError {
     }
 }
 
-/// The fields of the API answer that are used.
+/// The fields of one release in the API answer that are used.
 #[derive(Deserialize)]
 struct Release {
     tag_name: String,
     html_url: Option<String>,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    prerelease: bool,
 }
 
-/// Asks `source` for the latest release and compares it with `current`.
+/// Whether a release with version `version` counts for the running version `current`
+/// (ADR 0011): a full release looks at full releases only, a pre-release at everything.
+/// `marked` is the pre-release mark of the release on GitHub; a version with a pre-release part
+/// is a pre-release without the mark too.
+fn counts_for(current: &Version, version: &Version, marked: bool) -> bool {
+    !current.pre.is_empty() || (version.pre.is_empty() && !marked)
+}
+
+/// Asks `source` for the releases and compares the newest one that counts with `current`.
+/// Drafts are skipped. Versions order by the semver rules: `0.2.0-alpha.2` is older than
+/// `0.2.0-alpha.10`, every alpha is older than `0.2.0-beta.1`, and that is older than `0.2.0`.
 pub fn check(current: &Version, source: &dyn ReleaseSource) -> UpdateCheck {
-    let answer = match source.latest() {
+    let answer = match source.releases() {
         Ok(answer) => answer,
         Err(FetchError::Offline(detail)) => {
             tracing::info!("update check: GitHub not reachable: {detail}");
@@ -174,15 +192,30 @@ pub fn check(current: &Version, source: &dyn ReleaseSource) -> UpdateCheck {
         }
         status => return failed(format!("GitHub answered with HTTP status {status}")),
     }
-    let release: Release = match serde_json::from_str(&answer.body) {
-        Ok(release) => release,
+    let releases: Vec<Release> = match serde_json::from_str(&answer.body) {
+        Ok(releases) => releases,
         Err(e) => return failed(format!("unexpected answer from GitHub: {e}")),
     };
-    let Some(latest) = parse_tag(&release.tag_name) else {
-        return failed(format!(
-            "the release tag {:?} is not a version",
-            release.tag_name
-        ));
+    let mut newest: Option<(Version, Release)> = None;
+    let mut not_a_version = None;
+    for release in releases.into_iter().filter(|release| !release.draft) {
+        let Some(version) = parse_tag(&release.tag_name) else {
+            not_a_version.get_or_insert(release.tag_name);
+            continue;
+        };
+        if counts_for(current, &version, release.prerelease)
+            && newest.as_ref().is_none_or(|(best, _)| version > *best)
+        {
+            newest = Some((version, release));
+        }
+    }
+    let Some((latest, release)) = newest else {
+        // A tag that is not a version is skipped next to usable ones. Alone it is reported,
+        // because then nothing can be compared.
+        return match not_a_version {
+            Some(tag) => failed(format!("the release tag {tag:?} is not a version")),
+            None => UpdateCheck::NoRelease,
+        };
     };
     if latest <= *current {
         return UpdateCheck::Latest {
@@ -205,7 +238,7 @@ fn failed(detail: String) -> UpdateCheck {
     UpdateCheck::Failed { detail }
 }
 
-/// The version of a release tag, `v0.2.0` or `0.2.0`. Pre-release tags such as `v0.2.0-rc.1`
+/// The version of a release tag, `v0.2.0` or `0.2.0`. Pre-release tags such as `v0.2.0-alpha.1`
 /// are versions too and order before the release (semver rules).
 pub fn parse_tag(tag: &str) -> Option<Version> {
     let tag = tag.trim();
@@ -282,8 +315,8 @@ pub async fn update_check_allowed() -> Result<bool, CommandError> {
     blocking(|| Ok(policy_allows(policy_path()))).await
 }
 
-/// Asks GitHub for the latest published release, once, and compares it with the running
-/// version. Runs on the blocking pool. The only caller of the network code (rule 9).
+/// Asks GitHub for the published releases, once, and compares the newest one that counts with
+/// the running version. Runs on the blocking pool. The only caller of the network code (rule 9).
 #[tauri::command]
 #[specta::specta]
 pub async fn check_for_update() -> Result<UpdateCheck, CommandError> {
@@ -330,7 +363,7 @@ mod tests {
     struct Fake(Result<Answer, FetchError>);
 
     impl ReleaseSource for Fake {
-        fn latest(&self) -> Result<Answer, FetchError> {
+        fn releases(&self) -> Result<Answer, FetchError> {
             self.0.clone()
         }
     }
@@ -342,10 +375,38 @@ mod tests {
         }))
     }
 
+    /// One release of the list as GitHub writes it. A tag with a pre-release part is marked
+    /// as pre-release, as the release workflow does.
+    fn entry(tag: &str) -> String {
+        let prerelease = tag.contains('-');
+        format!(
+            r#"{{"tag_name":"{tag}","html_url":"https://github.com/NC-PB/Dimo/releases/tag/{tag}","name":"x","draft":false,"prerelease":{prerelease},"assets":[]}}"#
+        )
+    }
+
+    /// A list with these releases, in this order.
+    fn releases(tags: &[&str]) -> Fake {
+        let entries: Vec<String> = tags.iter().map(|tag| entry(tag)).collect();
+        ok(&format!("[{}]", entries.join(",")))
+    }
+
     fn release(tag: &str) -> Fake {
-        ok(&format!(
-            r#"{{"tag_name":"{tag}","html_url":"https://github.com/NC-PB/Dimo/releases/tag/{tag}","name":"x","assets":[]}}"#
-        ))
+        releases(&[tag])
+    }
+
+    /// The version that `current` is offered from a list with `tags`, if any.
+    fn offered(current: &str, tags: &[&str]) -> Option<String> {
+        match check(&v(current), &releases(tags)) {
+            UpdateCheck::Available { version, url } => {
+                assert_eq!(url, format!("{RELEASES_URL}/tag/v{version}"));
+                Some(version)
+            }
+            UpdateCheck::Latest { version } => {
+                assert_eq!(version, current);
+                None
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     fn v(text: &str) -> Version {
@@ -365,7 +426,7 @@ mod tests {
 
     #[test]
     fn the_same_or_an_older_release_is_latest() {
-        for tag in ["v0.1.0", "0.1.0", "v0.0.9", "v0.1.0-rc.2"] {
+        for tag in ["v0.1.0", "0.1.0", "v0.0.9"] {
             assert_eq!(
                 check(&v("0.1.0"), &release(tag)),
                 UpdateCheck::Latest {
@@ -376,14 +437,145 @@ mod tests {
         }
     }
 
+    /// ADR 0011: a full release looks at full releases only.
+    #[test]
+    fn a_full_release_does_not_see_pre_releases() {
+        assert_eq!(offered("0.1.0", &["v0.2.0-alpha.2", "v0.1.0"]), None);
+        assert_eq!(
+            offered("0.1.0", &["v0.3.0-alpha.1", "v0.2.0", "v0.2.0-beta.1"]),
+            Some("0.2.0".to_owned())
+        );
+        // Only pre-releases published: for a full release that is "no release yet", as before.
+        assert_eq!(
+            check(
+                &v("0.1.0"),
+                &releases(&["v0.2.0-alpha.2", "v0.2.0-alpha.1"])
+            ),
+            UpdateCheck::NoRelease
+        );
+        // The mark on GitHub counts without a pre-release part in the tag, and the other way
+        // round.
+        let marked = ok(r#"[{"tag_name":"v0.2.0","prerelease":true}]"#);
+        assert_eq!(check(&v("0.1.0"), &marked), UpdateCheck::NoRelease);
+        let unmarked = ok(r#"[{"tag_name":"v0.2.0-alpha.1","prerelease":false}]"#);
+        assert_eq!(check(&v("0.1.0"), &unmarked), UpdateCheck::NoRelease);
+    }
+
+    /// ADR 0011: a pre-release also finds newer pre-releases, and full releases as before.
+    #[test]
+    fn a_pre_release_sees_newer_pre_releases() {
+        assert_eq!(
+            check(&v("0.2.0-alpha.1"), &release("v0.2.0-alpha.2")),
+            UpdateCheck::Available {
+                version: "0.2.0-alpha.2".to_owned(),
+                url: "https://github.com/NC-PB/Dimo/releases/tag/v0.2.0-alpha.2".to_owned(),
+            }
+        );
+        let cases: [(&str, &[&str], Option<&str>); 10] = [
+            // The same and older pre-releases.
+            ("0.2.0-alpha.1", &["v0.2.0-alpha.1"], None),
+            ("0.2.0-alpha.2", &["v0.2.0-alpha.1"], None),
+            ("0.2.0-alpha.1", &["v0.1.0"], None),
+            // Numbers compare as numbers: alpha.10 is newer than alpha.9.
+            (
+                "0.2.0-alpha.9",
+                &["v0.2.0-alpha.10"],
+                Some("0.2.0-alpha.10"),
+            ),
+            ("0.2.0-alpha.10", &["v0.2.0-alpha.9"], None),
+            // A beta is newer than any alpha, the release newer than any pre-release.
+            ("0.2.0-alpha.10", &["v0.2.0-beta.1"], Some("0.2.0-beta.1")),
+            ("0.2.0-beta.1", &["v0.2.0-alpha.10"], None),
+            ("0.2.0-beta.3", &["v0.2.0"], Some("0.2.0")),
+            ("0.2.0-alpha.1", &["v0.2.0"], Some("0.2.0")),
+            (
+                "0.2.0-alpha.1",
+                &["v0.3.0-alpha.1", "v0.2.0"],
+                Some("0.3.0-alpha.1"),
+            ),
+        ];
+        for (current, tags, expected) in cases {
+            assert_eq!(
+                offered(current, tags),
+                expected.map(str::to_owned),
+                "{current} {tags:?}"
+            );
+        }
+    }
+
+    /// The newest version wins, wherever it stands in the list.
+    #[test]
+    fn the_newest_release_of_the_list_is_compared() {
+        let tags = [
+            "v0.2.0-alpha.9",
+            "v0.2.0-beta.1",
+            "v0.2.0-alpha.10",
+            "v0.1.0",
+            "v0.2.0-alpha.2",
+        ];
+        assert_eq!(
+            offered("0.2.0-alpha.1", &tags),
+            Some("0.2.0-beta.1".to_owned())
+        );
+        assert_eq!(offered("0.2.0-beta.1", &tags), None);
+        assert_eq!(offered("0.0.9", &tags), Some("0.1.0".to_owned()));
+        assert_eq!(
+            offered(
+                "0.2.0-alpha.1",
+                &["v0.2.0-beta.2", "v0.2.0", "v0.2.0-alpha.3"]
+            ),
+            Some("0.2.0".to_owned())
+        );
+    }
+
+    #[test]
+    fn drafts_are_ignored() {
+        let draft = r#"{"tag_name":"v0.9.0","draft":true,"prerelease":false}"#;
+        let draft_pre = r#"{"tag_name":"v0.9.0-alpha.1","draft":true,"prerelease":true}"#;
+        let only_drafts = ok(&format!("[{draft},{draft_pre}]"));
+        for current in ["0.1.0", "0.2.0-alpha.1"] {
+            assert_eq!(check(&v(current), &only_drafts), UpdateCheck::NoRelease);
+        }
+        let with_release = ok(&format!(
+            "[{draft},{draft_pre},{}]",
+            entry("v0.2.0-alpha.2")
+        ));
+        assert!(matches!(
+            check(&v("0.2.0-alpha.1"), &with_release),
+            UpdateCheck::Available { version, .. } if version == "0.2.0-alpha.2"
+        ));
+    }
+
+    #[test]
+    fn a_tag_that_is_not_a_version_is_skipped_next_to_usable_ones() {
+        assert_eq!(
+            offered("0.1.0", &["nightly", "v0.2.0"]),
+            Some("0.2.0".to_owned())
+        );
+        assert_eq!(offered("0.2.0", &["nightly", "v0.2.0"]), None);
+    }
+
     #[test]
     fn a_release_is_newer_than_its_pre_releases() {
         assert!(matches!(
             check(&v("0.2.0-rc.1"), &release("v0.2.0")),
             UpdateCheck::Available { version, .. } if version == "0.2.0"
         ));
-        assert!(parse_tag("v0.2.0-rc.1") < parse_tag("v0.2.0-rc.2"));
-        assert!(parse_tag("v0.2.0-rc.2") < parse_tag("v0.2.0"));
+        let ascending = [
+            "v0.1.9",
+            "v0.2.0-alpha.1",
+            "v0.2.0-alpha.2",
+            "v0.2.0-alpha.9",
+            "v0.2.0-alpha.10",
+            "v0.2.0-beta.1",
+            "v0.2.0-rc.1",
+            "v0.2.0-rc.2",
+            "v0.2.0",
+            "v0.2.1-alpha.1",
+        ];
+        for pair in ascending.windows(2) {
+            assert!(parse_tag(pair[0]) < parse_tag(pair[1]), "{pair:?}");
+        }
         assert!(parse_tag("v0.9.0") < parse_tag("v0.10.0"));
         assert_eq!(parse_tag(" V1.2.3 "), Some(v("1.2.3")));
         for bad in ["", "v", "latest", "v1.2", "release-1"] {
@@ -400,6 +592,11 @@ mod tests {
             body: r#"{"message":"Not Found"}"#.to_owned(),
         }));
         assert_eq!(check(&v("0.1.0"), &none), UpdateCheck::NoRelease);
+        assert_eq!(check(&v("0.1.0"), &ok("[]")), UpdateCheck::NoRelease);
+        assert_eq!(
+            check(&v("0.2.0-alpha.1"), &ok("[]")),
+            UpdateCheck::NoRelease
+        );
     }
 
     #[test]
@@ -418,7 +615,9 @@ mod tests {
                 "redirect (HTTP status 301), not followed",
             ),
             (ok("<html>"), "unexpected answer"),
-            (ok(r#"{"html_url":"x"}"#), "unexpected answer"),
+            (ok(r#"[{"html_url":"x"}]"#), "unexpected answer"),
+            // One release as an object is the answer of another address, not the list.
+            (ok(r#"{"tag_name":"v0.2.0"}"#), "unexpected answer"),
             (release("nightly"), "not a version"),
             (
                 Fake(Err(FetchError::Other("body too large".to_owned()))),
@@ -436,7 +635,7 @@ mod tests {
 
     #[test]
     fn a_foreign_release_page_is_replaced_by_the_own_one() {
-        let source = ok(r#"{"tag_name":"v0.3.0","html_url":"https://evil.example/x"}"#);
+        let source = ok(r#"[{"tag_name":"v0.3.0","html_url":"https://evil.example/x"}]"#);
         assert_eq!(
             check(&v("0.1.0"), &source),
             UpdateCheck::Available {
@@ -444,7 +643,7 @@ mod tests {
                 url: format!("{RELEASES_URL}/tag/v0.3.0"),
             }
         );
-        let no_url = ok(r#"{"tag_name":"v0.3.0"}"#);
+        let no_url = ok(r#"[{"tag_name":"v0.3.0"}]"#);
         assert!(matches!(
             check(&v("0.1.0"), &no_url),
             UpdateCheck::Available { url, .. } if url == format!("{RELEASES_URL}/tag/v0.3.0")
@@ -501,8 +700,8 @@ mod tests {
             .and_then(|r| r.strip_suffix("/releases"))
             .unwrap();
         assert_eq!(
-            LATEST_RELEASE_API,
-            format!("https://api.github.com/repos/{repo}/releases/latest")
+            RELEASES_API,
+            format!("https://api.github.com/repos/{repo}/releases?per_page=30")
         );
     }
 
