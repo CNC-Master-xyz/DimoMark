@@ -218,6 +218,7 @@ fn accept_callouts(
             .ok_or_else(|| SampleError::Data(format!("{}: no sheet {}", c.id, c.sheet)))?;
         let measures = Measures {
             shorter_leg: c.shorter_leg,
+            thickness: None,
         };
         let reading = read_callout(&c.requirement_text, false, sheet.unit, &engine, &measures);
         proposals.push(Proposal {
