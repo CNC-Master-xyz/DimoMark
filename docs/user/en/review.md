@@ -91,8 +91,9 @@ The group **Several at once** of the ribbon:
 
 Choose **Coverage** in the ribbon. On the shown sheet, every piece of drawing text that is not
 covered is highlighted in the warning color, and the card lists it under **Uncovered text**. Text counts as
-covered when at least half of it lies inside the source of a characteristic, of a proposal
-(also a rejected one) or of an ignored text. The letters and numbers of the zone grid never
+covered when at least half of it lies inside the source of a characteristic, of an open
+proposal or of an ignored text. The text of a rejected proposal shows again: rejecting says it is
+not this characteristic, ignoring says it needs none. The letters and numbers of the zone grid never
 count.
 
 For each uncovered text:

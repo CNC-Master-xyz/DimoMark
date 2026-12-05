@@ -146,6 +146,12 @@ fn coverage_counts_what_nothing_covers() {
         filled.uncovered
     );
 
+    // A rejected proposal does not cover its text: rejected is not "needs no characteristic".
+    run_batch(&mut session, ReviewBatch::RejectSheet { sheet }).unwrap();
+    let rejected = coverage(&tiles, &cache, session.project().unwrap(), &key, sheet, 0).unwrap();
+    assert_eq!(rejected.uncovered, empty.uncovered);
+    session.undo().unwrap();
+
     // Ignoring an uncovered run takes it out; undo brings it back.
     let first_left = filled.uncovered[0].clone();
     session

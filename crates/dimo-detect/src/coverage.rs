@@ -6,8 +6,10 @@
 //! - The text is the PDF text layer of the sheet, one entry per [`TextRun`] (stage 2). A sheet
 //!   without a text layer (photo, scan, outlined text) has no coverage until OCR reads it.
 //! - A run is **covered** when at least half of it lies inside a region that is handled: the
-//!   source region of a characteristic, the source region of a pending proposal (rejected ones
-//!   included: the user decided about that text), or an ignored region of the sheet. "Half" is
+//!   source region of a characteristic, the source region of an open pending proposal (it waits
+//!   in the review queue, so the text is not forgotten), or an ignored region of the sheet. A
+//!   rejected proposal does not cover its text: rejected means "not this characteristic", not
+//!   "needs none", so the text shows until it is ignored (spec 08 stage 10). "Half" is
 //!   measured on a grid of [`SAMPLES_X`] by [`SAMPLES_Y`] points over the run's box, so rotated
 //!   regions and rotated text need no polygon clipping.
 //! - Layout analysis (stage 3) takes out the zone labels on the drawing frame: they are never
@@ -150,7 +152,7 @@ pub fn is_covered(bbox: &Rect, regions: &[OrientedBox]) -> bool {
 }
 
 /// The regions of `sheet` that count as handled: source regions of characteristics and of
-/// pending proposals (rejected ones included), and the ignored regions of the sheet.
+/// open pending proposals (not rejected ones), and the ignored regions of the sheet.
 pub fn handled_regions(project: &Project, sheet: SheetId) -> Vec<OrientedBox> {
     let sources = project
         .characteristics
@@ -161,6 +163,7 @@ pub fn handled_regions(project: &Project, sheet: SheetId) -> Vec<OrientedBox> {
     let proposals = project
         .proposals
         .iter()
+        .filter(|p| !p.rejected)
         .map(|p| &p.proposal.source)
         .filter(|s| s.sheet == sheet)
         .map(|s| s.region);

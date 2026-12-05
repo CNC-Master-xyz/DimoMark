@@ -95,7 +95,9 @@ Die Gruppe **Mehrere auf einmal** im Menüband:
 Wähle **Abdeckung** im Menüband. Auf dem angezeigten Blatt ist jeder Zeichnungstext, der nicht
 abgedeckt ist, in der Warnfarbe hervorgehoben, und die Karte listet ihn unter **Nicht erfasster
 Text**. Ein Text gilt als abgedeckt, wenn mindestens die Hälfte davon in der Quelle eines
-Merkmals, eines Vorschlags (auch eines abgelehnten) oder eines ignorierten Texts liegt. Die
+Merkmals, eines offenen Vorschlags oder eines ignorierten Texts liegt. Der Text eines abgelehnten
+Vorschlags erscheint wieder: Ablehnen sagt, dass es nicht dieses Merkmal ist, Ignorieren sagt, dass
+er keins braucht. Die
 Buchstaben und Zahlen des Zonenrasters zählen nie.
 
 Für jeden nicht erfassten Text:
