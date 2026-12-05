@@ -60,3 +60,4 @@ pub use reinterpret::{
     set_shorter_leg, sheet_of, sheet_unit,
 };
 pub use symbols::SymbolSets;
+pub use tables::{TableContent, VariableLookup, VariableTable, find_variable_table, read_tables};

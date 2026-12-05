@@ -496,7 +496,14 @@ pub fn detect_annotations(
         flag.attached_run = neighbour(runs, &flag.region, flag.run, &claimed, &excluded);
     }
 
-    let tables = read_tables(runs, paths, layout);
+    // The layout analysis lists a feature control frame as a small ruled table. It is none.
+    let mut tables = read_tables(runs, paths, layout);
+    tables.retain(|table| {
+        !frames
+            .frames
+            .iter()
+            .any(|frame| inside(&table.region, frame.region.center))
+    });
     let variables = find_variable_table(&tables, runs, layout, &claimed);
 
     SheetAnnotations {

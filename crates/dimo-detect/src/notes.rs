@@ -22,7 +22,8 @@
 //! # Statements
 //!
 //! Outside note blocks, a text that holds a requirement phrase of the words file (such as
-//! `BREAK ALL SHARP EDGES`) is a note. The title block fields material, surface finish and
+//! `BREAK ALL SHARP EDGES`) is a note. Two such texts directly below each other are one note
+//! printed on two lines. The title block fields material, surface finish and
 //! general tolerance found by the layout analysis are statements too (FR-CHR-07): material as
 //! a material or process requirement, surface finish as a surface texture requirement, both
 //! to be inspected; the general tolerance as a note that is not inspected by default, because
@@ -455,6 +456,7 @@ pub fn detect_notes(runs: &[TextRun], layout: &SheetLayout, words: &NoteWords) -
             });
         }
     }
+    merge_stacked(&mut found.statements, runs);
     for field in layout.fields() {
         let (kind, inspect) = match field.kind {
             TitleFieldKind::Material => (CharacteristicKind::MaterialProcess, true),
@@ -481,6 +483,47 @@ pub fn detect_notes(runs: &[TextRun], layout: &SheetLayout, words: &NoteWords) -
         });
     }
     found
+}
+
+/// Joins phrase statements of one kind that stand directly below each other into one: a
+/// requirement printed on two lines (`BREAK ALL SHARP EDGES AND` above `REMOVE BURRS`) is one
+/// note. Only lines that are statements themselves are joined, so no other text is swallowed.
+fn merge_stacked(statements: &mut Vec<Statement>, runs: &[TextRun]) {
+    let upright = |s: &Statement| s.runs.iter().all(|&i| runs[i].rotation.abs() <= 1.0);
+    statements.sort_by(|a, b| {
+        (a.region.origin.y, a.region.origin.x)
+            .partial_cmp(&(b.region.origin.y, b.region.origin.x))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut merged: Vec<Statement> = Vec::with_capacity(statements.len());
+    for next in statements.drain(..) {
+        let joins = merged.iter().position(|above| {
+            let (a, b) = (&above.region, &next.region);
+            let gap = b.origin.y - (a.origin.y + a.size.height);
+            let line = a.size.height.min(b.size.height);
+            above.kind == next.kind
+                && upright(above)
+                && upright(&next)
+                && gap > -0.3 * line
+                && gap <= 0.8 * line
+                && b.origin.x < a.origin.x + a.size.width
+                && a.origin.x < b.origin.x + b.size.width
+        });
+        let Some(at) = joins else {
+            merged.push(next);
+            continue;
+        };
+        let above = &mut merged[at];
+        let (a, b) = (above.region, next.region);
+        let left = a.origin.x.min(b.origin.x);
+        let right = (a.origin.x + a.size.width).max(b.origin.x + b.size.width);
+        let bottom = b.origin.y + b.size.height;
+        above.region = Rect::new(left, a.origin.y, right - left, bottom - a.origin.y);
+        above.text = format!("{} {}", above.text, next.text);
+        above.runs.extend(next.runs);
+        above.runs.sort_unstable();
+    }
+    *statements = merged;
 }
 
 /// The lines below a heading, top to bottom. Marks their runs as used.
@@ -878,5 +921,37 @@ mod tests {
         let found = detect(&runs);
         assert_eq!(found.blocks.len(), 1);
         assert_eq!(texts(&found.blocks[0]), [(Some(1), "FIRST")]);
+    }
+
+    // Corpus truth c24: one requirement printed on two lines is one note.
+    #[test]
+    fn stacked_statement_lines_are_one_note() {
+        let runs = [
+            run("BREAK ALL SHARP EDGES AND", 100.0, 100.0),
+            run("REMOVE BURRS", 124.0, 110.0),
+            // Far below: a note of its own.
+            run("DEBURR", 100.0, 160.0),
+            // Beside, not below.
+            run("REMOVE ALL BURRS", 400.0, 100.0),
+            run("12.5", 100.0, 120.0),
+        ];
+        let found = detect(&runs);
+        let texts: Vec<(&str, &[usize])> = found
+            .statements
+            .iter()
+            .map(|s| (s.text.as_str(), s.runs.as_slice()))
+            .collect();
+        assert_eq!(
+            texts,
+            [
+                ("BREAK ALL SHARP EDGES AND REMOVE BURRS", &[0, 1][..]),
+                ("REMOVE ALL BURRS", &[3][..]),
+                ("DEBURR", &[2][..]),
+            ]
+        );
+        assert_eq!(
+            found.statements[0].region,
+            Rect::new(100.0, 100.0, 100.0, 18.0)
+        );
     }
 }

@@ -22,8 +22,10 @@
 //! 6. A frame directly below or right of a dimension text is attached to it
 //!    ([`DetectedFrame::attached_run`], FR-CHR-03).
 //!
-//! Text in the title block and in ruled tables is left alone. Rows of cells that do not parse
-//! as a frame give nothing: when unsure, nothing is reported.
+//! Text in the title block, in revision tables and in larger ruled tables is left alone. The
+//! layout analysis lists small ruled grids as tables too, a frame included; those are read
+//! here. Rows of cells that do not parse as a frame give nothing: when unsure, nothing is
+//! reported.
 //!
 //! # Limits
 //!
@@ -41,7 +43,7 @@ use dimo_core::geometry::{OrientedBox, Rect};
 use dimo_notation::{ParseError, frame_to_canonical, parse_callout, parse_datum_label};
 use dimo_pdf::{TextRun, VectorPaths};
 
-use crate::layout::SheetLayout;
+use crate::layout::{SheetLayout, TableKind};
 use crate::spatial::{AxisLines, Line, SegmentGrid, Span, Turn};
 use crate::symbols::SymbolSets;
 
@@ -66,6 +68,8 @@ const MAX_CELL_WIDTH_EM: f64 = 30.0;
 /// A dimension text this many font sizes above or left of a frame carries it.
 const ATTACH_ABOVE_EM: f64 = 1.5;
 const ATTACH_LEFT_EM: f64 = 2.0;
+/// A ruled grid with more rows and more columns than this is a table, never a frame.
+const MAX_FRAME_ROWS: u32 = 4;
 /// Most cells looked at per reading direction (the grouping is quadratic in it).
 const MAX_CELLS: usize = 4000;
 
@@ -157,11 +161,23 @@ pub(crate) fn detect_frames_with(
     symbols: &SymbolSets,
     grid: &SegmentGrid,
 ) -> FrameDetection {
+    // The layout analysis reports every ruled grid as a table, a feature control frame
+    // included (one to a few rows). Only what cannot be a frame is skipped here: revision
+    // tables and grids with more rows and columns than a frame has segments.
     let excluded: Vec<Rect> = layout
         .title_block
         .iter()
         .map(|block| block.region)
-        .chain(layout.tables.iter().map(|table| table.region))
+        .chain(
+            layout
+                .tables
+                .iter()
+                .filter(|table| {
+                    table.kind == TableKind::Revision
+                        || table.rows.min(table.columns) > MAX_FRAME_ROWS
+                })
+                .map(|table| table.region),
+        )
         .collect();
     let mut curves: Vec<(f64, f64)> = paths
         .curves
@@ -968,5 +984,40 @@ mod tests {
         });
         let found = detect_frames(&runs, &paths, &with_block, &SymbolSets::shipped());
         assert_eq!(found, FrameDetection::default());
+    }
+
+    // The layout analysis lists a frame as a small ruled table. It is read all the same;
+    // text in a revision table or a larger table is not.
+    #[test]
+    fn a_frame_listed_as_a_small_table_is_read() {
+        use crate::layout::{TableKind, TableRegion};
+        let mut segments = Vec::new();
+        row(&mut segments, &[100.0, 116.0, 160.0, 176.0], 50.0);
+        let runs = [
+            run("\u{2316}", 105.0, 52.0),
+            run("Ø0.1", 120.0, 52.0),
+            run("A", 165.0, 52.0),
+        ];
+        let paths = VectorPaths {
+            segments,
+            ..VectorPaths::default()
+        };
+        let with_table = |kind, rows, columns| {
+            let mut layout = layout();
+            layout.tables.push(TableRegion {
+                region: Rect::new(100.0, 50.0, 76.0, 14.0),
+                kind,
+                rows,
+                columns,
+                confidence: 0.7,
+            });
+            detect_frames(&runs, &paths, &layout, &SymbolSets::shipped())
+                .frames
+                .len()
+        };
+        assert_eq!(with_table(TableKind::Other, 1, 3), 1);
+        assert_eq!(with_table(TableKind::Other, 3, 1), 1);
+        assert_eq!(with_table(TableKind::Other, 6, 5), 0);
+        assert_eq!(with_table(TableKind::Revision, 1, 3), 0);
     }
 }
