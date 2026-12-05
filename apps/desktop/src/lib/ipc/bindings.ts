@@ -221,6 +221,57 @@ export const commands = {
 	 */
 	importToleranceTable: () => typedError<TableImport, CommandError>(__TAURI_INVOKE("import_tolerance_table")),
 	/**
+	 *  Asks for the file of a new drawing revision (PDF, JPEG, PNG or TIFF) and starts comparing it
+	 *  with the current revision as a background job (FR-RVC-01). Returns `null` if the dialog was
+	 *  cancelled, else the job ID; progress follows as `job-progress`, the plan as
+	 *  `revision-import-finished`. Changes nothing; an import still waiting is dropped.
+	 */
+	startRevisionImport: () => typedError<number | null, CommandError>(__TAURI_INVOKE("start_revision_import")),
+	/**
+	 *  Plans the waiting import `job` again with corrected sheet pairs: entry `i` is the sheet
+	 *  index of the current revision that new sheet `i` is compared with, `null` for none.
+	 */
+	pairRevisionSheets: (job: JobId, pairing: (number | null)[]) => typedError<RevisionImportView, CommandError>(__TAURI_INVOKE("pair_revision_sheets", { job, pairing })),
+	/**
+	 *  Imports the waiting revision `job` with `label` as one undo step (FR-RVC-01, FR-RVC-03) and
+	 *  saves the project right after, asking for a file if it has none. Returns whether it was
+	 *  saved; the import stays either way. Refused with `invalid_revision` if the project changed
+	 *  since the comparison.
+	 */
+	applyRevisionImport: (job: JobId, label: string) => typedError<boolean, CommandError>(__TAURI_INVOKE("apply_revision_import", { job, label })),
+	/**  Drops the waiting import `job`; nothing changes. Unknown jobs are ignored. */
+	discardRevisionImport: (job: JobId) => typedError<null, CommandError>(__TAURI_INVOKE("discard_revision_import", { job })),
+	/**
+	 *  Opens the comparison of the current revision with the one before it (FR-RVC-02): the old
+	 *  drawing in the tile service, the sheet pairs, alignments and changed regions. `null` if the
+	 *  project has one revision only.
+	 */
+	revisionComparison: () => typedError<{
+	/**  The revision compared with. */
+	old_revision: RevisionId,
+	/**  The current revision. */
+	new_revision: RevisionId,
+	/**
+	 *  The drawing of the old revision, registered in the tile service until the comparison
+	 *  is closed.
+	 */
+	old_drawing: DocumentInfo,
+	/**
+	 *  One entry per sheet of the current revision: its old sheet, alignment and changed
+	 *  regions.
+	 */
+	pairs: SheetPairing[],
+} | null, CommandError>(__TAURI_INVOKE("revision_comparison")),
+	/**  Closes the comparison and gives its old drawing back to the tile service. */
+	closeRevisionComparison: () => typedError<null, CommandError>(__TAURI_INVOKE("close_revision_comparison")),
+	/**
+	 *  Settles a characteristic the import marked as changed (FR-RVC-03): `accept` reads its source
+	 *  region on the current revision again and takes the new values (text, nominal, limits, fit,
+	 *  derivation and so on); otherwise the old values stay. Either way its revision state becomes
+	 *  `unchanged`. One undo step, also sent as `project-patched`.
+	 */
+	resolveRevisionChange: (id: CharId, accept: boolean) => typedError<ProjectPatched, CommandError>(__TAURI_INVOKE("resolve_revision_change", { id, accept })),
+	/**
 	 *  Verdicts per cell and summaries per characteristic, per sample and for the report of the
 	 *  open project (FR-MEA-03, M3 decisions 3 and 5): measured characteristics in number order,
 	 *  samples in column order.
@@ -289,6 +340,7 @@ export const events = {
 	projectLoaded: makeEvent<ProjectLoaded>("project-loaded"),
 	projectPatched: makeEvent<ProjectPatched>("project-patched"),
 	projectStatusChanged: makeEvent<ProjectStatusChanged>("project-status-changed"),
+	revisionImportFinished: makeEvent<RevisionImportFinished>("revision-import-finished"),
 };
 
 /* Constants */
@@ -303,6 +355,31 @@ export const MIN_TILE_ZOOM = -4 as const;
 export const TILE_SIZE = 512 as const;
 
 /* Types */
+/**  How points of the old sheet map onto the new one: `new = scale * old + (dx, dy)`. */
+export type Alignment = {
+	/**  Uniform scale. */
+	scale: number | null,
+	/**  Shift along x in sheet units. */
+	dx: number | null,
+	/**  Shift along y in sheet units. */
+	dy: number | null,
+	/**  How it was found. */
+	method: AlignmentMethod,
+	/**  Matched texts the fit used. */
+	matched: number,
+	/**  Root mean square distance of the used texts from the fit, in sheet units. */
+	residual: number | null,
+};
+
+/**  How the alignment of a sheet pair was found. */
+export type AlignmentMethod = 
+/**  No shift and no scale: the default, and the fit came out as the identity. */
+"identity" | 
+/**  Fitted to texts found once on both sheets. */
+"text_runs" | 
+/**  Scaled from the sheet sizes (no usable text). */
+"sheet_size";
+
 /**  Static facts about the running app, shown in the UI and in bug reports. */
 export type AppInfo = {
 	/**  App version from the workspace manifest, for example `0.1.0`. */
@@ -511,6 +588,37 @@ export type BuildProfile =
 "debug" | 
 /**  Optimized release build. */
 "release";
+
+/**  A characteristic carried over to the new revision. */
+export type CarriedItem = {
+	/**  The characteristic. */
+	id: CharId,
+	/**  Its number, unchanged. */
+	number: string,
+	/**  What the comparison found. */
+	outcome: CarryOutcome,
+	/**  Text of the old source region, `null` without one. */
+	old_text: string | null,
+	/**  Text found on the new revision: the same as the old one, or the changed text. */
+	new_text: string | null,
+	/**  The new sheet it is on. */
+	sheet: SheetId,
+	/**  Balloons moved to the new sheets. */
+	balloons: BalloonTransfer[],
+	/**  Source regions on the new sheets. */
+	sources: SourceRegion[],
+};
+
+/**  What the comparison found for a characteristic that stays on the drawing. */
+export type CarryOutcome = 
+/**  Same text at the aligned place. */
+"unchanged" | 
+/**  Same text elsewhere on the sheet; the balloon moved with it. To be checked. */
+"moved" | 
+/**  No source text to compare; moved with the alignment. To be checked. */
+"position_only" | 
+/**  Other text at the aligned place; to be reviewed. */
+"changed";
 
 /**  One primitive change of a project. */
 export type Change = 
@@ -2782,6 +2890,26 @@ export type PendingProposal = {
 /**  A share in permille, `0` to `1000`. Serialized as a JSON integer. */
 export type Permille = number;
 
+/**  How many items of each kind a plan has. */
+export type PlanCounts = {
+	/**  Same text at the aligned place. */
+	unchanged: number,
+	/**  Same text elsewhere. */
+	moved: number,
+	/**  Carried by position only. */
+	position_only: number,
+	/**  Other text at the same place. */
+	changed: number,
+	/**  Not found. */
+	removed: number,
+	/**  New dimensions proposed. */
+	new: number,
+	/**  New text that is no dimension. */
+	uncovered: number,
+	/**  Pending proposals on the old sheets that the import discards. */
+	discarded_proposals: number,
+};
+
 /**  A point in sheet space. */
 export type Point = {
 	/**  Distance from the left sheet edge in PDF user units. */
@@ -3318,6 +3446,16 @@ export type RejectReason =
 /**  Internal inconsistency; a bug. */
 "internal";
 
+/**  A characteristic that was not found on the new revision. */
+export type RemovedItem = {
+	/**  The characteristic. */
+	id: CharId,
+	/**  Its number, kept. */
+	number: string,
+	/**  Text of the old source region, `null` without one. */
+	old_text: string | null,
+};
+
 /**
  *  What to look at before report `kind` is issued (T3.19, M3 decisions 15 to 17). Nothing here
  *  blocks issuing.
@@ -3506,12 +3644,85 @@ value: string } |
 /**  OK or not OK. */
 value: AttributeValue };
 
+/**  The revision before the current one, laid over it (FR-RVC-02). */
+export type RevisionComparison = {
+	/**  The revision compared with. */
+	old_revision: RevisionId,
+	/**  The current revision. */
+	new_revision: RevisionId,
+	/**
+	 *  The drawing of the old revision, registered in the tile service until the comparison
+	 *  is closed.
+	 */
+	old_drawing: DocumentInfo,
+	/**
+	 *  One entry per sheet of the current revision: its old sheet, alignment and changed
+	 *  regions.
+	 */
+	pairs: SheetPairing[],
+};
+
 /**
  *  ID of a [`DrawingRevision`](crate::sheet::DrawingRevision).
  * 
  *  Serialized as a hyphenated lowercase UUID string.
  */
 export type RevisionId = string;
+
+/**  A revision comparison job ended. Event `revision-import-finished`, once per job. */
+export type RevisionImportFinished = {
+	/**  The job. */
+	id: JobId,
+	/**  Result. */
+	outcome: RevisionJobOutcome,
+};
+
+/**  What the import dialog shows: the plan of a finished comparison job. */
+export type RevisionImportView = {
+	/**  The job that built the plan; names the import in the other commands. */
+	job: JobId,
+	/**  File name of the new revision. */
+	file_name: string,
+	/**  Number of sheets of the current revision, for the pairing choices. */
+	old_sheet_count: number,
+	/**  What the import would do. */
+	plan: RevisionPlan,
+};
+
+/**  How a revision comparison job ended. */
+export type RevisionJobOutcome = 
+/**  The plan is ready; nothing changed yet. */
+{ state: "ready"; 
+/**  The plan. */
+import: RevisionImportView } | 
+/**  The file could not be read or compared; nothing changed. */
+{ state: "failed"; 
+/**  Why. */
+error: CommandError } | 
+/**  Cancelled with `cancel_job`; nothing changed. */
+{ state: "cancelled" };
+
+/**  What importing a new revision would do (FR-RVC-03). See the module docs. */
+export type RevisionPlan = {
+	/**  The current revision before the import. */
+	old_revision: RevisionId,
+	/**  The new revision. */
+	new_revision: RevisionId,
+	/**  One entry per new sheet, in order. */
+	pairs: SheetPairing[],
+	/**  Characteristics that stay, in placement order. */
+	carried: CarriedItem[],
+	/**  Characteristics not found, in placement order. */
+	removed: RemovedItem[],
+	/**  Proposals for new dimensions, added as pending proposals. */
+	new: Proposal[],
+	/**  New text that is no dimension. */
+	uncovered: UncoveredText[],
+	/**  Pending proposals on the sheets of the old revision, discarded by the import. */
+	discarded_proposals: ProposalId[],
+	/**  Counts for the summary. */
+	counts: PlanCounts,
+};
 
 /**
  *  What a new drawing revision did to a characteristic (FR-RVC-03).
@@ -3771,6 +3982,26 @@ export type SheetMap = {
 	raster_dpi: number | null,
 	/**  From the old sheet to the new sheet. */
 	map: Homography,
+};
+
+/**  One sheet of the new revision and the old sheet it is compared with. */
+export type SheetPairing = {
+	/**  The new sheet. */
+	new_sheet: SheetId,
+	/**  Its index in the new revision. */
+	new_index: number,
+	/**  The old sheet, `null` if the new sheet has no counterpart. */
+	old_sheet: SheetId | null,
+	/**  Its index in the old revision. */
+	old_index: number | null,
+	/**  Both sheets have the same size, within 1 %. */
+	size_match: boolean,
+	/**  Share of equal texts in permille (0 to 1000). */
+	text_similarity: number,
+	/**  How the old sheet maps onto the new one. */
+	alignment: Alignment,
+	/**  Regions of the new sheet that differ from the old one, sorted top to bottom (FR-RVC-02). */
+	changed_regions: Rect[],
 };
 
 /**  A point in sheet space (PDF user units, origin top left). */
@@ -4182,6 +4413,16 @@ export type TypedCallout = {
 	explanation: string | null,
 	/**  What the engine could not decide. */
 	notes: InterpreterNote[],
+};
+
+/**  New text that is not a parseable dimension, left for the user (coverage, FR-REV-05). */
+export type UncoveredText = {
+	/**  The new sheet. */
+	sheet: SheetId,
+	/**  Region around the text. */
+	region: OrientedBox,
+	/**  The text. */
+	text: string,
 };
 
 /**  Unit of a nominal value and its limits. */

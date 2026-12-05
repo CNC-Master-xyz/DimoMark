@@ -13,7 +13,7 @@ tauri-build.workspace = true
 
 [dependencies]
 dimo-core = { workspace = true, features = ["specta"] }
-dimo-detect.workspace = true
+dimo-detect = { workspace = true, features = ["specta"] }
 dimo-export = { workspace = true, features = ["specta"] }
 dimo-io.workspace = true
 dimo-pdf.workspace = true

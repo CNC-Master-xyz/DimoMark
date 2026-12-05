@@ -27,6 +27,8 @@ pub enum DevOverride {
     NewDrawing,
     /// `DIMO_DEV_IMPORT_TABLE`: the custom tolerance table to import.
     ImportTable,
+    /// `DIMO_DEV_NEW_REVISION`: the drawing of a new revision (A.20).
+    NewRevision,
     /// `DIMO_DEV_SAVE_AS`: the target of "save as".
     SaveAs,
     /// `DIMO_DEV_EXPORT_DIR`: the folder an export writes its suggested file name into.
@@ -40,6 +42,7 @@ impl DevOverride {
             Self::None => None,
             Self::NewDrawing => crate::dev::dev_new_drawing(),
             Self::ImportTable => crate::dev::dev_import_table(),
+            Self::NewRevision => crate::dev::dev_new_revision(),
             Self::SaveAs => crate::dev::dev_save_as(),
             Self::ExportDir => crate::dev::dev_export_dir().map(|dir| {
                 let _ = std::fs::create_dir_all(&dir);

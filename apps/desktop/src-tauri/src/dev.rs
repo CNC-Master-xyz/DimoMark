@@ -32,6 +32,8 @@
 //!   drawing" (T3.17).
 //! - `DIMO_DEV_IMPORT_TABLE=<path>`: "import custom table" skips the open dialog and reads this
 //!   table file (T2.8).
+//! - `DIMO_DEV_NEW_REVISION=<path>`: "new revision" skips the open dialog and compares this
+//!   drawing with the current revision (A.20).
 //! - `DIMO_DEV_HOME=<dir>`: the cache, data, config and log folders of the app (tiles,
 //!   autosave, `settings.json`, `dimo.log`) are `cache`, `data`, `config` and `logs` below this
 //!   folder instead of the user's, so a scripted run neither reads nor changes the settings of
@@ -104,6 +106,16 @@ pub fn dev_save_as() -> Option<PathBuf> {
 pub fn dev_new_drawing() -> Option<PathBuf> {
     if cfg!(debug_assertions) {
         var("DIMO_DEV_NEW_DRAWING").map(PathBuf::from)
+    } else {
+        None
+    }
+}
+
+/// Debug builds started with `DIMO_DEV_NEW_REVISION`: "new revision" skips the open dialog and
+/// compares this drawing with the current revision (A.20). `None` in release builds.
+pub fn dev_new_revision() -> Option<PathBuf> {
+    if cfg!(debug_assertions) {
+        var("DIMO_DEV_NEW_REVISION").map(PathBuf::from)
     } else {
         None
     }

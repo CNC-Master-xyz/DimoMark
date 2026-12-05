@@ -8,8 +8,9 @@
 //! # The open drawing
 //!
 //! Opening or creating a project takes the tile service and registers the drawing there. The
-//! open project keeps that handle, and every change (command, undo, redo, image edit) leaves
-//! the registered drawing as the project says it is drawn (R.20): a [`ProjectPatched`] whose
+//! open project keeps that handle, and every change (command, undo, redo, image edit, a new or
+//! another current drawing revision) leaves the registered drawing as the project says it is
+//! drawn (R.20, A.20): a [`ProjectPatched`] whose
 //! `drawing` is set tells the frontend to show the new one. Callers never sync the drawing.
 //!
 //! # What the frontend receives
@@ -33,6 +34,7 @@
 mod open;
 mod payload;
 mod reads;
+mod revision;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -56,6 +58,7 @@ pub use payload::{
     OpenNotice, ProjectLoaded, ProjectPatched, ProjectSnapshot, ProjectStatus,
     ProjectStatusChanged, RecognitionTarget,
 };
+pub use revision::{ChangeStamp, RevisionBasis};
 
 /// The project state of the app window. See the module docs.
 #[derive(Debug)]
