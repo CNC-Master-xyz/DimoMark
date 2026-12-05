@@ -106,6 +106,14 @@ preview are still asked for by the views that show them, with their own counters
 New, open and window close ask about unsaved changes through `unsavedPrompt`
 (`UnsavedChangesDialog.svelte`); Rust refuses to drop changes unless the call says `discard`.
 
+The guided example (`lib/stores/guide.svelte.ts`, `GuidePane.svelte`, R.8) follows the project that way: Rust
+reads from the open project which steps are done (`guide_progress`, `dimo-core/src/guide.rs`) and
+the pane only shows the answer. Whether the pane is open (`guide_open`) and whether the first run
+dialog was answered (`first_run_done`) are settings of the user; Rust decides when the dialog is
+due (`SettingsView.first_run_pending`). The demo drawing and the sample project come from
+`apps/desktop/src-tauri/src/demo.rs`: the drawing is compiled into the app, and the sample
+project is built from code at every opening, never from a stored project file.
+
 ## Selection and the characteristic table
 
 `src/lib/stores/selection.svelte.ts` holds the selected characteristic IDs for the viewport and

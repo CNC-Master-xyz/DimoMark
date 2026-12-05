@@ -19,6 +19,7 @@ festgelegt" markiert; wähle eine im Feld **Allgemeintoleranz** des Reiters **St
 
 | Seite | Inhalt |
 |---|---|
+| [Erster Start, Beispielzeichnung und geführtes Beispiel](first-steps.md) | Dialog beim ersten Start, Beispielzeichnung, Beispielprojekt, die sechs Schritte des geführten Beispiels |
 | [Eine Zeichnung ansehen](drawing-view.md) | Zoomen, Verschieben, Blätter, Eigenschaftenbereich |
 | [Eine Zeichnung ballonieren](ballooning.md) | Ballons setzen, auswählen, verschieben, gestalten und löschen |
 | [Merkmalstabelle](characteristics.md) | Werte, Auswahl, Bearbeiten, Reihenfolge ändern |
@@ -45,7 +46,8 @@ und Alt statt ⌥.
 ### 1. Ein Projekt aus einer Zeichnung anlegen
 
 Starte DimoMark. Ohne offenes Projekt zeigt es den Startbildschirm: **Neues Projekt aus Zeichnung**,
-**Projekt öffnen**, die fünf zuletzt geöffneten Projekte und die drei Schritte der Arbeit. Klicke **Neues Projekt aus Zeichnung** (oder
+**Projekt öffnen**, die Beispielzeichnung und das Beispielprojekt, die DimoMark mitbringt
+([Erster Start, Beispielzeichnung und geführtes Beispiel](first-steps.md)), die fünf zuletzt geöffneten Projekte und die drei Schritte der Arbeit. Klicke **Neues Projekt aus Zeichnung** (oder
 drücke ⌘N) und wähle das PDF der Zeichnung. DimoMark kopiert die Zeichnung in das Projekt, das
 Projekt hängt danach also nicht mehr von der Originaldatei ab, und zeigt das erste Blatt
 eingepasst ins Fenster. Hat die Zeichnung mehrere Blätter (Seiten), zeigt

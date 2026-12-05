@@ -76,6 +76,9 @@ with "du"; short hints may use the infinitive ("Leer lassen"), never "Sie".
 | pane | Bereich | Any side pane; "Bereich ausblenden" |
 | status bar | Statusleiste | Sheet tabs, active tool, totals, general tolerance, zoom |
 | start screen | Startseite | Shown without an open project |
+| first run dialog | Dialog beim ersten Start | Shown once per user; buttons Weiter and Überspringen |
+| demo drawing, sample project | Beispielzeichnung, Beispielprojekt | Come with the app (R.7); never "Demo" in German |
+| guided example | Geführtes Beispiel | Pane with six steps; a done step is "Erledigt" |
 | setup pane, Set up drawing | Bereich "Zeichnung einrichten", Zeichnung einrichten | Opens after a new project |
 | Measure bar | Messleiste | Bar above the measurement grid: active cell, limits, value |
 | report preview | Berichtsvorschau | |

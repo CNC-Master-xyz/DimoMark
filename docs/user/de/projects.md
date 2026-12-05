@@ -25,7 +25,8 @@ Rückgängig ist unbegrenzt, solange das Projekt offen ist; nach erneutem Öffne
 neu.
 
 Ohne offenes Projekt zeigt DimoMark den Startbildschirm mit **Neues Projekt aus Zeichnung**,
-**Projekt öffnen** und den fünf zuletzt geöffneten Projekten; ein Klick auf eines öffnet es. Gleich nach dem Anlegen eines neuen Projekts fragt der Bereich **Zeichnung
+**Projekt öffnen**, **Beispielzeichnung öffnen**, **Beispielprojekt öffnen**
+([Erster Start, Beispielzeichnung und geführtes Beispiel](first-steps.md)) und den fünf zuletzt geöffneten Projekten; ein Klick auf eines öffnet es. Gleich nach dem Anlegen eines neuen Projekts fragt der Bereich **Zeichnung
 einrichten** nach Allgemeintoleranz, Einheit und Maßstab, Teilenummer und Kunde; **Überspringen**
 schließt ihn, und **Zeichnung einrichten** im Reiter **Zeichnung** öffnet ihn wieder. Geöffnete
 Projekte zeigen ihn nicht. Ansichten und Bereiche ohne Inhalt (keine Merkmale, keine Teile, keine

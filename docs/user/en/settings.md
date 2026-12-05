@@ -55,7 +55,8 @@ configuration folder. Nothing leaves your computer.
 Open **Options** at the bottom of the File page or with ⌘, (Ctrl+, on Windows and Linux).
 Changes apply at once and are kept for the next start. These settings belong to you, not to a
 project: they apply to every project and are stored in a small settings file in your user's DimoMark
-configuration folder.
+configuration folder. Language, user name and company name are the three things the dialog of
+the first start asks ([First start, demo drawing and guided example](first-steps.md)).
 
 ### Appearance
 
