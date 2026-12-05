@@ -467,6 +467,18 @@ export type BalloonStyleOverride = {
 	leader: boolean | null,
 };
 
+/**  A balloon moved to a sheet, used by [`Command::TransferBalloons`]. */
+export type BalloonTransfer = {
+	/**  The balloon. */
+	id: BalloonId,
+	/**  The sheet it moves to, in any revision. */
+	sheet: SheetId,
+	/**  New center on that sheet. */
+	position: Point,
+	/**  New leader anchor on that sheet. */
+	anchor: Point,
+};
+
 /**  Cargo profile the running binary was built with. */
 export type BuildProfile = 
 /**  Built without optimizations, with debug assertions (`tauri dev`). */
@@ -518,7 +530,10 @@ after: Balloon } |
 before: CharId[]; 
 /**  Characteristic IDs in the order after. */
 after: CharId[] } | 
-/**  Rotation, unit or scale of a sheet changed. */
+/**
+ *  Settings or analysis data of a sheet changed: rotation, unit, scale, kind, zone grid,
+ *  views, title block or ignored regions.
+ */
 { type: "sheet_changed"; 
 /**  State before. */
 before: Sheet; 
@@ -613,7 +628,55 @@ report: IssuedReport } |
 /**  Position before removal. */
 index: number; 
 /**  The record. */
-report: IssuedReport };
+report: IssuedReport } | 
+/**  A pending proposal was inserted at `index` of `Project::proposals` (schema 5). */
+{ type: "proposal_inserted"; 
+/**  Position in the proposal list. */
+index: number; 
+/**  The new proposal. */
+proposal: PendingProposal } | 
+/**
+ *  The pending proposal at `index` was removed: discarded, or accepted (then the same
+ *  patch inserts its characteristic).
+ */
+{ type: "proposal_removed"; 
+/**  Position before removal. */
+index: number; 
+/**  The removed proposal. */
+proposal: PendingProposal } | 
+/**  Fields, links or the rejected mark of a pending proposal changed. The ID stays the same. */
+{ type: "proposal_changed"; 
+/**  State before. */
+before: PendingProposal; 
+/**  State after. */
+after: PendingProposal } | 
+/**
+ *  A drawing revision with its sheets was inserted at `index` of `Project::revisions`
+ *  (FR-RVC-01).
+ */
+{ type: "revision_inserted"; 
+/**  Position in the revision list. */
+index: number; 
+/**  The new revision. */
+revision: DrawingRevision } | 
+/**  The drawing revision at `index` was removed. Nothing refers to its sheets any more. */
+{ type: "revision_removed"; 
+/**  Position before removal. */
+index: number; 
+/**  The removed revision. */
+revision: DrawingRevision } | 
+/**  Another revision became the current one (FR-RVC-01). */
+{ type: "current_revision_changed"; 
+/**  Current revision before. */
+before: RevisionId; 
+/**  Current revision after. */
+after: RevisionId } | 
+/**  The profile snapshot of the project changed (FR-SET-01). */
+{ type: "profile_changed"; 
+/**  Snapshot before; `null` if there was none. */
+before: Profile | null; 
+/**  Snapshot after; `null` if it was removed. */
+after: Profile | null };
 
 /**  What made a change (FR-CHR-10). */
 export type ChangeSource = 
@@ -699,6 +762,31 @@ export type Characteristic = {
 	 *  [`Command::SetResultType`](crate::command::Command::SetResultType).
 	 */
 	result_type: ResultType,
+	/**  Toleranced, basic or reference dimension (FR-CHR-08, D-25). */
+	role: DimensionRole,
+	/**
+	 *  The feature control frame of a geometric tolerance (FR-REC-06, FR-CHR-03); `null` for
+	 *  everything else.
+	 */
+	geometric: GeometricFrame | null,
+	/**
+	 *  The characteristic this one is a part of (FR-CHR-03), for example the dimension a
+	 *  feature control frame is attached to. One level only: a parent has no parent. Cleared
+	 *  when the parent is deleted.
+	 */
+	parent: CharId | null,
+	/**
+	 *  The flag note this characteristic carries the flag of (FR-CHR-06), normally a
+	 *  characteristic of kind `flag_note`, on any sheet. Cleared when the note is deleted.
+	 */
+	flag_note: CharId | null,
+	/**
+	 *  Confidence of recognition, overall and per field (FR-REC-10); `null` for
+	 *  characteristics made by hand.
+	 */
+	confidence: Confidence | null,
+	/**  What the current drawing revision did to the characteristic (FR-RVC-03). */
+	revision_state: RevisionState,
 };
 
 /**  A field of a characteristic, to list what changed. */
@@ -744,7 +832,19 @@ export type CharacteristicField =
 /**  Shorter leg of an angle. */
 "shorter_leg" | 
 /**  Result type (FR-MEA-06). */
-"result_type";
+"result_type" | 
+/**  Toleranced, basic or reference dimension (FR-CHR-08). */
+"role" | 
+/**  Feature control frame (FR-REC-06). */
+"geometric" | 
+/**  Parent of a composite characteristic (FR-CHR-03). */
+"parent" | 
+/**  Flag note link (FR-CHR-06). */
+"flag_note" | 
+/**  Confidence of recognition (FR-REC-10). */
+"confidence" | 
+/**  What the current drawing revision did to it (FR-RVC-03). */
+"revision_state";
 
 /**  What a characteristic describes (data model `Characteristic.kind`, FR-CHR-01). */
 export type CharacteristicKind = 
@@ -781,7 +881,7 @@ export type CharacteristicKind =
 /**  Anything else. Default for a characteristic placed by hand before its kind is known. */
 "other";
 
-/**  Review state of a characteristic (data model `status`). */
+/**  Review state of a characteristic (data model `status`, FR-REV-01). */
 export type CharacteristicStatus = 
 /**  Suggested by automation, not yet reviewed. */
 "proposed" | 
@@ -887,8 +987,9 @@ ids: CharId[];
 /**  Insert them before this characteristic; `null` moves them to the end. */
 before: CharId | null } | 
 /**
- *  Sets view settings of a sheet: rotation, unit, scale parts (FR-DOC-05). Only the given
- *  fields change, applied in order to the current sheet (MF F4).
+ *  Sets view settings of a sheet: rotation, unit, scale parts (FR-DOC-05), and its kind
+ *  from sheet classification (FR-DOC-03). Only the given fields change, applied in order to
+ *  the current sheet (MF F4).
  */
 { type: "update_sheet"; 
 /**  The sheet. */
@@ -1071,6 +1172,192 @@ template: TemplateRef;
 format: ReportFormat; 
 /**  SHA-256 of the written file. */
 output_sha256: Sha256Hex } | 
+/**
+ *  Sets the review state of characteristics (FR-REV-01): proposed, accepted, verified or
+ *  rejected. The same as [`Command::UpdateFields`] with one status value; a command of its
+ *  own so the review queue and the audit log name the step.
+ */
+{ type: "set_status"; 
+/**  Characteristics to change. */
+ids: CharId[]; 
+/**  New review state. */
+status: CharacteristicStatus } | 
+/**
+ *  Stores the proposals of a detection job in the project as pending proposals, at the
+ *  end of `Project::proposals`, in the given order (ADR 0006, data model
+ *  `PROJECT ||--o{ PROPOSAL`). Each gets a new ID and is not rejected. Job ID and engine
+ *  versions travel in each [`Proposal`]. Nothing else in the project changes (FR-REV-06).
+ * 
+ *  Refused as a whole if a proposal sits on an unknown sheet, breaks
+ *  [`Proposal::validate`], or has a link that names nothing in the project.
+ */
+{ type: "add_proposals"; 
+/**
+ *  The proposals. Their `parent` and `flag_note` may name characteristics or pending
+ *  proposals that exist already.
+ */
+proposals: Proposal[]; 
+/**
+ *  Links between proposals of this command, by position (FR-CHR-03, FR-CHR-06). A
+ *  link replaces what the proposal at `from` holds for that kind.
+ */
+links: ProposalLink[] } | 
+/**
+ *  Edits one pending proposal in the review queue (FR-REV-04). Only the given fields
+ *  change, with the rules of [`Command::UpdateFields`] ([`Proposal::set_values`]).
+ */
+{ type: "update_proposal"; 
+/**  The proposal. */
+id: ProposalId; 
+/**  Field values, applied in order. Fields a proposal does not have are refused. */
+values: FieldValue[]; 
+/**  New source region and text; `null` keeps the current one. */
+source: SourceRegion | null; 
+/**
+ *  New balloon placement; `null` keeps the current one (automatic balloon placement,
+ *  FR-BAL-08).
+ */
+placement: BalloonPlacement | null } | 
+/**
+ *  Turns pending proposals into accepted characteristics with one balloon each and removes
+ *  them from the pending list, as one undo step (ADR 0006, FR-REV-01, FR-REV-04). Works
+ *  like [`Command::AcceptProposals`]: same numbering, same splitting of multi-instance
+ *  callouts, and the characteristics get origin, confidence, frame, role, classification
+ *  and links of their proposal. Rejected proposals can be accepted too.
+ * 
+ *  Links: see [`LinkTarget`](crate::proposal::LinkTarget). Existing characteristics never
+ *  change, except for renumbering as after every insert (FR-REV-06).
+ */
+{ type: "accept_pending"; 
+/**  Proposals to accept, in this order. */
+ids: ProposalId[]; 
+/**  Anchor of the locked insert policies, as for [`Command::AddCharacteristic`]. */
+insert_after: CharId | null } | 
+/**
+ *  Marks pending proposals as rejected or takes the mark back (FR-REV-01, FR-REV-04).
+ *  Rejected proposals stay in the project.
+ */
+{ type: "set_proposals_rejected"; 
+/**  Proposals to change. */
+ids: ProposalId[]; 
+/**  True to reject, false to put them back into the queue. */
+rejected: boolean } | 
+/**
+ *  Removes pending proposals from the project, for example the leftovers of an older
+ *  detection run. Links of other pending proposals to them are cleared in the same step.
+ */
+{ type: "discard_proposals"; 
+/**  Proposals to remove. */
+ids: ProposalId[] } | 
+/**
+ *  Sets or removes the detected title block of a sheet: region and fields (FR-DOC-08).
+ *  Sent with the result of layout analysis; project settings do not change (FR-REV-06).
+ */
+{ type: "set_title_block"; 
+/**  The sheet. */
+sheet: SheetId; 
+/**  The title block; `null` removes it. */
+title_block: TitleBlock | null } | 
+/**
+ *  Sets single fields of the title block of a sheet, for corrections by the user
+ *  (FR-DOC-08, MF F4). A field with empty text is removed. A sheet without a title block
+ *  gets one without a region.
+ */
+{ type: "update_title_block"; 
+/**  The sheet. */
+sheet: SheetId; 
+/**  Fields to set, applied in order. */
+values: TitleBlockField[] } | 
+/**
+ *  Marks regions of drawing text as ignored for the coverage view (FR-REV-05). Regions
+ *  that are already ignored are skipped.
+ */
+{ type: "ignore_regions"; 
+/**  The sheet. */
+sheet: SheetId; 
+/**  Regions to add, in order. */
+regions: IgnoredRegion[] } | 
+/**
+ *  Takes ignored regions back: every entry of the sheet equal to one of `regions` is
+ *  removed (FR-REV-05).
+ */
+{ type: "unignore_regions"; 
+/**  The sheet. */
+sheet: SheetId; 
+/**  Regions to remove, as stored. */
+regions: IgnoredRegion[] } | 
+/**
+ *  Stores results read from a file, as one undo step (FR-MEA-04). New samples are added at
+ *  the end of the sample order; each value is parsed like typed text
+ *  ([`Command::SetResults`]) and stored with the source `import` (file name and row). A
+ *  value for a cell that has a result replaces it; the comment of the cell is kept.
+ *  Refused as a whole if one serial, date or value is invalid.
+ */
+{ type: "import_results"; 
+/**  File name without directories, 1 to 255 bytes. */
+file_name: string; 
+/**  Samples to create, in column order. */
+samples: ImportedSample[]; 
+/**  The values; a later entry for the same cell wins. */
+results: ImportedResult[] } | 
+/**
+ *  Adds a drawing revision with its sheets at the end of `Project::revisions` (FR-RVC-01).
+ *  IDs of the revision and its sheets must be new, the sheets numbered `0..n` in order.
+ *  With `make_current` it becomes the current revision in the same step. Characteristics
+ *  and balloons do not change: the revision import maps them in the same batch with
+ *  [`Command::TransferBalloons`] and [`Command::UpdateFields`] (`sources`,
+ *  `revision_state`, `origin`).
+ * 
+ *  The project session refuses the command while the drawing file of the revision is not
+ *  stored with the project (`ProjectSession::insert_drawing`).
+ */
+{ type: "add_revision"; 
+/**  The revision, as built by the drawing import. */
+revision: DrawingRevision; 
+/**  Whether it becomes the current revision. */
+make_current: boolean } | 
+/**  Makes another revision the current one (FR-RVC-01). Nothing else changes. */
+{ type: "set_current_revision"; 
+/**  The revision. */
+revision: RevisionId } | 
+/**
+ *  Removes a drawing revision that nothing refers to: not the current one, no balloon,
+ *  source region or pending proposal on its sheets, no issued report made from it.
+ */
+{ type: "remove_revision"; 
+/**  The revision. */
+revision: RevisionId } | 
+/**
+ *  Moves balloons to a sheet with a new position and anchor (FR-RVC-03): the revision
+ *  import puts the balloons of carried over characteristics on the sheets of the new
+ *  revision. [`Command::MoveBalloons`] moves on the same sheet only.
+ */
+{ type: "transfer_balloons"; 
+/**  One entry per balloon. */
+moves: BalloonTransfer[] } | 
+/**
+ *  Applies a customer profile to the project and keeps it as the project's profile
+ *  snapshot, as one undo step (FR-SET-01). Sets what
+ *  [`Profile::apply_to`] names; limits of existing characteristics do not change. While
+ *  unlocked, a change of multi-instance numbering renumbers as in
+ *  [`Command::SetNumberingSettings`].
+ * 
+ *  `dimo-core` does not know tolerance tables, so the caller resolves the profile's
+ *  `tolerance.default_general` text (such as `ISO 2768-mK`) with the tolerance engine and
+ *  passes the result.
+ */
+{ type: "apply_profile"; 
+/**  The profile. */
+profile: Profile; 
+/**
+ *  General tolerance for sizes and angles from the profile; `null` keeps the
+ *  project's setting.
+ */
+general: TableClass | null; 
+/**  General geometric tolerance from the profile; `null` keeps the project's setting. */
+general_geometric: TableClass | null } | 
+/**  Removes the profile snapshot of the project. Settings stay as they are. */
+{ type: "clear_profile" } | 
 /**  Several commands as one undo step. If one fails, none is applied. */
 { type: "batch"; 
 /**  Commands in order. */
@@ -1145,6 +1432,52 @@ reason: InternalReason;
 /**  What went wrong. */
 message: string };
 
+/**
+ *  Confidence of a characteristic or proposal from automation: overall and per field
+ *  (FR-REC-10). Characteristics and proposals made by hand have none (`null`).
+ * 
+ *  The values are what recognition said when it made the proposal. Later edits by the user do
+ *  not change them; a task that wants "edited by hand" to count as certain sets the confidence
+ *  to `null` with [`FieldValue::Confidence`](crate::characteristic::FieldValue::Confidence).
+ */
+export type Confidence = {
+	/**  Confidence of the whole characteristic. The review queue sorts by it (FR-REV-02). */
+	overall: Permille,
+	/**
+	 *  Confidence per field, sorted by field (the order of [`ConfidenceField`]), at most one
+	 *  entry per field. Fields without an entry have no value of their own.
+	 */
+	fields: FieldConfidence[],
+};
+
+/**
+ *  The part of a characteristic or proposal a confidence value is about (FR-REC-10 "per
+ *  field"). Several stored fields that are read together share one entry.
+ */
+export type ConfidenceField = 
+/**  The kind, such as diameter or thread. */
+"kind" | 
+/**  The text as read (`requirement_text`): token recognition. */
+"requirement_text" | 
+/**  The nominal value. */
+"nominal" | 
+/**  The unit. */
+"unit" | 
+/**  Deviations and limits, together. */
+"tolerance" | 
+/**  The fit designation. */
+"fit" | 
+/**  The quantity from `4X` or `2 PL`. */
+"quantity" | 
+/**  The feature control frame (`geometric`). */
+"geometric" | 
+/**  Basic or reference marking (`role`). */
+"role" | 
+/**  The classification from a marker symbol. */
+"classification" | 
+/**  The source region: which text belongs to the callout (token grouping). */
+"region";
+
 /**  Where the corner handles start (R01 decision 8). */
 export type CornerStart = {
 	/**  The sheet edges found in the photo, if they were easy to find. */
@@ -1162,6 +1495,28 @@ export type CustomTable = {
 	table: TableRef,
 	/**  SHA-256 of the stored file, checked when the project is opened. */
 	sha256: Sha256Hex,
+};
+
+/**  A modifier after a datum letter. */
+export type DatumModifier = 
+/**  Maximum material, circled `M`. */
+"maximum_material" | 
+/**  Least material, circled `L`. */
+"least_material" | 
+/**  Regardless of feature size, circled `S` (older drawings). */
+"regardless_of_feature_size" | 
+/**  Translation modifier (a triangle after the letter). */
+"translation";
+
+/**  One datum reference of a frame segment: the content of one datum cell. */
+export type DatumReference = {
+	/**
+	 *  The datum letters as printed, such as `A`, or `A-B` for a common datum. Trimmed, not
+	 *  empty, at most 16 bytes.
+	 */
+	label: string,
+	/**  Modifiers after the letters, in printed order. */
+	modifiers: DatumModifier[],
 };
 
 /**  Decimal place rule: a nominal written with `places` decimals gets `±tolerance` (FR-TOL-06). */
@@ -1276,6 +1631,27 @@ export type DevView = {
 	center: SheetPoint,
 };
 
+/**
+ *  Whether a dimension is toleranced, basic or for reference (FR-CHR-08, D-25).
+ * 
+ *  Independent of the kind: a diameter can be basic. Recognition sets it from the frame around
+ *  a basic dimension or the parentheses of a reference dimension, together with
+ *  `inspect = false`; the user may switch `inspect` back on.
+ */
+export type DimensionRole = 
+/**
+ *  An ordinary requirement with a tolerance of its own or a general one. Also the value
+ *  for notes and everything that is not a dimension.
+ */
+"normal" | 
+/**
+ *  Basic (theoretically exact) dimension: no tolerance of its own, the tolerance is in a
+ *  feature control frame.
+ */
+"basic" | 
+/**  Reference dimension: for information, no tolerance. */
+"reference";
+
 /**  The drawing of a project as the viewport needs it. */
 export type DocumentInfo = {
 	/**
@@ -1304,7 +1680,14 @@ export type DocumentReason =
 /**  The PDF component (PDFium) is not loaded, so no PDF can be opened. */
 "no_pdf_engine";
 
-/**  One imported drawing file (data model `DrawingRevision`, FR-DOC-07). */
+/**
+ *  One imported drawing file (data model `DrawingRevision`, FR-DOC-07, FR-RVC-01).
+ * 
+ *  A project keeps every revision it ever had, oldest first; one of them is the current
+ *  revision ([`Project::current_revision`](crate::project::Project::current_revision)). Sheets
+ *  belong to exactly one revision and sheet IDs are unique in the project, so a balloon or a
+ *  source region names its revision through its sheet.
+ */
 export type DrawingRevision = {
 	/**  Stable ID. */
 	id: RevisionId,
@@ -1433,6 +1816,14 @@ export type ExportRequest = {
 	open_after: boolean,
 };
 
+/**  Confidence of one field. */
+export type FieldConfidence = {
+	/**  Which field. */
+	field: ConfidenceField,
+	/**  Its confidence. */
+	value: Permille,
+};
+
 /**
  *  One field value of a characteristic, used by commands that create or edit characteristics.
  * 
@@ -1478,7 +1869,82 @@ export type FieldValue =
 /**  Which rule produced the limits (FR-TOL-08), set together with the limits it explains. */
 { field: "derivation"; value: ToleranceDerivation | null } | 
 /**  Shorter leg of an angle (T2.9a), set together with the limits it gives. */
-{ field: "shorter_leg"; value: Length | null };
+{ field: "shorter_leg"; value: Length | null } | 
+/**
+ *  Toleranced, basic or reference dimension (FR-CHR-08). Does not change `inspect`; set
+ *  both in one command.
+ */
+{ field: "role"; value: DimensionRole } | 
+/**
+ *  Feature control frame (FR-REC-06); `null` removes it. Checked with
+ *  [`GeometricFrame::validate`].
+ */
+{ field: "geometric"; value: GeometricFrame | null } | 
+/**
+ *  Parent of a composite characteristic (FR-CHR-03); `null` removes the link. The command
+ *  checks that the parent exists, is another characteristic and has no parent itself, and
+ *  that this characteristic is no parent of others.
+ */
+{ field: "parent"; value: CharId | null } | 
+/**
+ *  Flag note the characteristic carries the flag of (FR-CHR-06); `null` removes the link.
+ *  The command checks that it exists and is another characteristic.
+ */
+{ field: "flag_note"; value: CharId | null } | 
+/**  Confidence of recognition (FR-REC-10); `null` removes it. */
+{ field: "confidence"; value: Confidence | null } | 
+/**  What the current drawing revision did to the characteristic (FR-RVC-03). */
+{ field: "revision_state"; value: RevisionState } | 
+/**
+ *  How the characteristic came into the project. For the revision import, which marks
+ *  what it carried over as `carried_over` (FR-RVC-03).
+ */
+{ field: "origin"; value: Origin } | 
+/**
+ *  The regions the characteristic was read from, replaced as a whole (FR-CHR-09). For
+ *  the revision import, which moves a characteristic to the sheets of the new revision.
+ *  The command checks that every sheet exists and every region is valid.
+ */
+{ field: "sources"; value: SourceRegion[] };
+
+/**  How the segments of a frame belong together (FR-CHR-03). */
+export type FrameKind = 
+/**  One segment. */
+"single" | 
+/**  Two or more complete segments stacked below each other, each with its own symbol. */
+"multi_segment" | 
+/**  Two or more segments that share one symbol cell. */
+"composite";
+
+/**  One segment (row) of a feature control frame. */
+export type FrameSegment = {
+	/**
+	 *  The geometric characteristic symbol. The segments of a composite frame all carry the
+	 *  symbol of the shared cell.
+	 */
+	symbol: GeometricSymbol,
+	/**  Shape of the tolerance zone. */
+	zone_shape: ZoneShape,
+	/**
+	 *  The tolerance value in the unit of the characteristic, positive; `null` if it could not
+	 *  be read.
+	 */
+	tolerance: string | null,
+	/**  Modifiers after the tolerance value, in printed order. */
+	modifiers: ToleranceModifier[],
+	/**
+	 *  Anything else printed in the tolerance cell that has no modifier of its own, as text in
+	 *  printed order: the height of a projected zone, the value after an unequally disposed
+	 *  sign, `ACS`, `NC` and the like. Each entry trimmed and not empty.
+	 */
+	extra: string[],
+	/**  Primary datum reference. */
+	primary: DatumReference | null,
+	/**  Secondary datum reference; only with a primary one. */
+	secondary: DatumReference | null,
+	/**  Tertiary datum reference; only with a secondary one. */
+	tertiary: DatumReference | null,
+};
 
 /**  Frame times measured by the viewport during a scripted pan (NFR-PERF-02). */
 export type FrameTimeReport = {
@@ -1505,6 +1971,86 @@ export type GeneralOffer = {
 	/**  True if the general tolerance was removed, so the update removes limits. */
 	removing: boolean,
 };
+
+/**
+ *  The parameters of a general geometric tolerance (FR-TOL-03, FR-TOL-05, FR-TOL-08): what
+ *  was asked of the table, so the explanation can be rendered from the stored characteristic.
+ * 
+ *  The table, part, class and row are in the `lookup` of the rule (`general`, or `drawing_rule`
+ *  or `custom_table` for a custom table). A row range without bounds means the value holds
+ *  for any length.
+ */
+export type GeometricDerivation = {
+	/**  The geometric characteristic the tolerance was asked for. */
+	symbol: GeometricSymbol,
+	/**  Which length selected the row. */
+	length_of: GeometricLength,
+	/**  The length in mm the row was selected with; `null` if none was needed or known. */
+	length: string | null,
+	/**
+	 *  Width of the tolerance zone in mm, as the table gives it. The limits of the
+	 *  characteristic are `0` and this width, converted and rounded if `conversion` is set.
+	 */
+	zone: string,
+};
+
+/**
+ *  A feature control frame (data model `geometric`, FR-REC-06).
+ * 
+ *  A characteristic of kind `geometric` normally has `nominal` `null`, the tolerance of the
+ *  first segment as `upper_limit` and `0` as `lower_limit`, so a measured deviation is judged
+ *  like any other value. The model does not enforce this; the task that fills the frame sets
+ *  the limits in the same command.
+ */
+export type GeometricFrame = {
+	/**  How the segments belong together. */
+	kind: FrameKind,
+	/**
+	 *  The segments, top to bottom. Exactly one for `single`, two to
+	 *  [`GeometricFrame::MAX_SEGMENTS`] otherwise.
+	 */
+	segments: FrameSegment[],
+};
+
+/**  Which length selected the row of a general geometric tolerance (FR-TOL-03, FR-TOL-05). */
+export type GeometricLength = 
+/**  The length of the toleranced feature. */
+"feature" | 
+/**  The shorter of the two sides that form a right angle. */
+"shorter_side" | 
+/**  The longer side of a surface. */
+"longer_side";
+
+/**  The geometric characteristic symbol of a frame segment. */
+export type GeometricSymbol = 
+/**  Straightness. */
+"straightness" | 
+/**  Flatness. */
+"flatness" | 
+/**  Circularity (roundness). */
+"circularity" | 
+/**  Cylindricity. */
+"cylindricity" | 
+/**  Profile of a line. */
+"profile_line" | 
+/**  Profile of a surface. */
+"profile_surface" | 
+/**  Parallelism. */
+"parallelism" | 
+/**  Perpendicularity. */
+"perpendicularity" | 
+/**  Angularity. */
+"angularity" | 
+/**  Position. */
+"position" | 
+/**  Concentricity or coaxiality. */
+"concentricity" | 
+/**  Symmetry. */
+"symmetry" | 
+/**  Circular run-out. */
+"circular_runout" | 
+/**  Total run-out. */
+"total_runout";
 
 /**  Whether the entry is a command, an undo or a redo. */
 export type HistoryAction = 
@@ -1537,6 +2083,20 @@ export type HistoryEntry = {
 
 /**  A projective map of the plane, a 3 x 3 matrix in row order acting on `(x, y, 1)`. */
 export type Homography = [(number | null), (number | null), (number | null), (number | null), (number | null), (number | null), (number | null), (number | null), (number | null)];
+
+/**
+ *  A piece of drawing text the user marked as "not a requirement" in the coverage view
+ *  (FR-REV-05, spec 08 stage 10). The coverage view no longer highlights text inside the region.
+ */
+export type IgnoredRegion = {
+	/**  The region in sheet space. */
+	region: OrientedBox,
+	/**
+	 *  The text that was in the region when the user ignored it, for the audit log and for
+	 *  showing what was ignored. May be empty. At most 4096 bytes.
+	 */
+	text: string,
+};
 
 /**
  *  Non-destructive settings that turn a stored image into a sheet (R01 decisions 8 to 11).
@@ -1606,6 +2166,47 @@ export type ImagePreview = {
 	to_view: Homography,
 	/**  From the preview sheet back to pixels of the stored page. */
 	from_view: Homography,
+};
+
+/**  The sample an imported result belongs to. */
+export type ImportSample = 
+/**  A sample that is already in the project. */
+{ type: "existing"; 
+/**  The sample. */
+id: SampleId } | 
+/**  A sample the same command creates, by its zero based position in `samples`. */
+{ type: "new"; 
+/**  Position in the command's `samples`. */
+index: number };
+
+/**  One result of [`Command::ImportResults`](crate::command::Command::ImportResults). */
+export type ImportedResult = {
+	/**  The sample (column). */
+	sample: ImportSample,
+	/**  The characteristic (row). */
+	characteristic: CharId,
+	/**
+	 *  The value as text, parsed like typed text ([`parse_result`]). Must not be empty or
+	 *  blank: an import never clears a cell.
+	 */
+	text: string,
+	/**  One based row of the file the value came from. */
+	row: number,
+};
+
+/**
+ *  A sample created by [`Command::ImportResults`](crate::command::Command::ImportResults).
+ *  Empty text means not set.
+ */
+export type ImportedSample = {
+	/**  Serial number: trimmed, not empty, unique within the project. */
+	serial: string,
+	/**  Measuring date as `YYYY-MM-DD`, or empty. */
+	date: string,
+	/**  Who measured the part, as the file says; stored as given, also when empty. */
+	inspector: string,
+	/**  Gauges and instruments used. */
+	gauges: string,
 };
 
 /**
@@ -1813,6 +2414,32 @@ export type LimitPosition =
 /**  Above the upper limit: fails. */
 "above";
 
+/**  Which link of a proposal a [`ProposalLink`] sets. */
+export type LinkKind = 
+/**  `parent`: `from` is a part of `to` (FR-CHR-03). */
+"parent" | 
+/**  `flag_note`: `from` carries the flag of the note `to` (FR-CHR-06). */
+"flag_note";
+
+/**
+ *  What a link of a proposal points at (FR-CHR-03, FR-CHR-06): a characteristic of the
+ *  project, or another pending proposal that is not a characteristic yet.
+ * 
+ *  When proposals are accepted, a link to a proposal accepted in the same command becomes a
+ *  link to its new characteristic; a link to a proposal that stays pending is dropped. Pending
+ *  proposals that point at an accepted proposal are changed to point at its characteristic, so
+ *  accepting the parent first and the child later keeps the link.
+ */
+export type LinkTarget = 
+/**  A characteristic of the project. */
+{ type: "characteristic"; 
+/**  The characteristic. */
+id: CharId } | 
+/**  A pending proposal of the project. */
+{ type: "proposal"; 
+/**  The proposal. */
+id: ProposalId };
+
 /**  Why numbering was locked (FR-BAL-10). */
 export type LockReason = 
 /**  The user locked it. */
@@ -1999,7 +2626,7 @@ export type Origin =
 "box_select" | 
 /**  Accepted from automatic detection (M4). */
 "auto_detect" | 
-/**  Carried over from an earlier drawing revision (M6). */
+/**  Carried over from an earlier drawing revision by the revision import (M6, FR-RVC-03). */
 "carried_over";
 
 /**  Verdict of a group of cells: a sample, a characteristic or the whole report (decision 3). */
@@ -2076,6 +2703,26 @@ export type PdfBalloons =
 /**  One annotation per balloon, which PDF viewers can hide. */
 "annotations";
 
+/**
+ *  A proposal stored in the project until the user accepts or discards it (data model
+ *  `PROJECT ||--o{ PROPOSAL`, ADR 0006, FR-REV-01).
+ */
+export type PendingProposal = {
+	/**  Stable ID, given when the proposal is stored. */
+	id: ProposalId,
+	/**
+	 *  True if the user rejected the proposal (FR-REV-01, FR-REV-04). A rejected proposal
+	 *  stays in the project, out of the review queue, so a later detection run can skip what
+	 *  the user already refused, and the coverage view counts its text as handled (FR-REV-05).
+	 */
+	rejected: boolean,
+	/**  The proposed characteristic, with job ID and engine versions. */
+	proposal: Proposal,
+};
+
+/**  A share in permille, `0` to `1000`. Serialized as a JSON integer. */
+export type Permille = number;
+
 /**  A point in sheet space. */
 export type Point = {
 	/**  Distance from the left sheet edge in PDF user units. */
@@ -2094,6 +2741,109 @@ export type PreviewStage =
 "result";
 
 /**
+ *  A customer profile (data model "Profiles and data files", FR-SET-01).
+ * 
+ *  The fields are the tables of the TOML file, in file order.
+ */
+export type Profile = {
+	/**  `[profile]`. */
+	profile: ProfileHeader,
+	/**  `[numbering]`. */
+	numbering: ProfileNumbering,
+	/**  `[balloon]`. */
+	balloon: ProfileBalloon,
+	/**  `[tolerance]`. */
+	tolerance: ProfileTolerance,
+	/**  `[classification]`. */
+	classification: ProfileClassification,
+	/**  `[export]`. */
+	export: ProfileExport,
+};
+
+/**
+ *  Section `[balloon]` (D-24). The parts of the balloon style a profile sets; outline width,
+ *  fill and number color keep the project's values.
+ */
+export type ProfileBalloon = {
+	/**  Outline shape. */
+	shape: BalloonShape,
+	/**  Diameter of a circle, height of a flag or rectangle, in mm. Finite and positive. */
+	size_mm: number | null,
+	/**  Outline and leader color, `#RRGGBB`. */
+	color: Color,
+	/**  Whether a leader line is drawn. */
+	leader: boolean,
+};
+
+/**  Section `[classification]` (D-26). */
+export type ProfileClassification = {
+	/**
+	 *  Texts or symbols next to a callout that mark it as critical, such as `CC` or `▼`.
+	 *  Each trimmed, not empty, at most 32 bytes, no duplicates. Recognition proposes the
+	 *  classification `critical` where it finds one.
+	 */
+	critical_markers: string[],
+};
+
+/**
+ *  One decimal place rule of a profile: a nominal written with `places` decimals gets `±tol`
+ *  (FR-TOL-06). In TOML: `{ places = 2, tol = "0.05" }`.
+ */
+export type ProfileDecimalRule = {
+	/**  Decimal places of the nominal, 0 to 10. */
+	places: number,
+	/**  Symmetric tolerance, positive, as a decimal string. */
+	tol: string,
+};
+
+/**  Section `[export]` (FR-SET-01 "templates"). */
+export type ProfileExport = {
+	/**
+	 *  IDs of the report templates the customer wants, in menu order. Each trimmed, not empty,
+	 *  at most 128 bytes, no duplicates. Empty means no preference.
+	 */
+	templates: string[],
+};
+
+/**  Section `[profile]`: what the profile is. */
+export type ProfileHeader = {
+	/**
+	 *  Name shown in the app, such as `Customer A, aerospace`. Trimmed, not empty, at most 200
+	 *  bytes.
+	 */
+	name: string,
+};
+
+/**  Section `[numbering]` (FR-BAL-04, FR-BAL-07, FR-BAL-10, FR-BAL-11). */
+export type ProfileNumbering = {
+	/**  Numbering strategy (D-21). */
+	strategy: NumberingStrategy,
+	/**  Numbering of multi-instance callouts (D-22). */
+	multi_instance: MultiInstance,
+	/**
+	 *  Whether exporting a report as issued locks the numbering (D-23, data model
+	 *  `IssuedReport` "configurable"). Read with
+	 *  [`Project::lock_on_issue`](crate::project::Project::lock_on_issue).
+	 */
+	lock_on_issue: boolean,
+	/**  How characteristics added while numbering is locked are numbered (D-23). */
+	insert_when_locked: InsertPolicy,
+};
+
+/**  Section `[tolerance]` (FR-TOL-02, FR-TOL-06). */
+export type ProfileTolerance = {
+	/**
+	 *  General tolerance as written on drawings, such as `ISO 2768-mK`; empty for none. The
+	 *  tolerance engine resolves it to table and class when the profile is applied
+	 *  ([`Command::ApplyProfile`](crate::command::Command::ApplyProfile)); `dimo-core` does
+	 *  not know the tables.
+	 */
+	default_general: string,
+	/**  Decimal place rules, sorted by places, at most one per number of places. */
+	decimal_rules: ProfileDecimalRule[],
+};
+
+/**
  *  A DimoMark project (data model `Project`).
  * 
  *  Change it only through [`Document::execute`](crate::document::Document::execute), so every
@@ -2102,9 +2852,19 @@ export type PreviewStage =
 export type Project = {
 	/**  Part and order data. */
 	info: ProjectInfo,
-	/**  Imported drawing files, oldest first. Old revisions stay for traceability. */
+	/**
+	 *  Imported drawing files, oldest first. Old revisions stay for comparison and
+	 *  traceability (FR-RVC-01).
+	 */
 	revisions: DrawingRevision[],
-	/**  The revision that is ballooned. */
+	/**
+	 *  The revision that is ballooned, shown and exported (FR-RVC-01). Balloons and source
+	 *  regions name a sheet, and every sheet belongs to one revision: what is on a sheet of
+	 *  the current revision is on the current drawing ([`Project::is_current_sheet`]). After a
+	 *  revision import, the balloons of characteristics that were not found on the new
+	 *  revision stay on the sheets of the old one, and the characteristic is marked
+	 *  [`RevisionState::Removed`](crate::characteristic::RevisionState::Removed).
+	 */
 	current_revision: RevisionId,
 	/**  Characteristics in placement order (D-21). */
 	characteristics: Characteristic[],
@@ -2125,6 +2885,17 @@ export type Project = {
 	report_info: ReportInfo,
 	/**  Reports exported as issued, oldest first (D-23, M3 decision 17). */
 	issued_reports: IssuedReport[],
+	/**
+	 *  Proposals of detection jobs that the user has not accepted or discarded yet, in the
+	 *  order they were added (data model `PROJECT ||--o{ PROPOSAL`, ADR 0006). The review
+	 *  queue sorts them itself (FR-REV-02).
+	 */
+	proposals: PendingProposal[],
+	/**
+	 *  Snapshot of the customer profile last applied to the project (FR-SET-01); `null` if
+	 *  none was. Also written to the container as `profile.toml`.
+	 */
+	profile: Profile | null,
 };
 
 /**  Descriptive data of the inspected part. Empty text means not set. */
@@ -2253,7 +3024,8 @@ export type ProjectStatusChanged = {
 
 /**
  *  A suggested characteristic (data model `Proposal`, ADR 0006): characteristic fields plus
- *  source region, origin, balloon placement, parse hints, job ID and engine versions.
+ *  source region, origin, balloon placement, parse hints, confidence, job ID and engine
+ *  versions.
  * 
  *  The frontend may change the fields before accepting, like any typed value. Limits are stored
  *  as proposed, they are not derived again from nominal and deviations.
@@ -2310,6 +3082,47 @@ export type Proposal = {
 	 *  as `null`.
 	 */
 	shorter_leg?: Length | null,
+	/**  Toleranced, basic or reference dimension (FR-CHR-08). */
+	role: DimensionRole,
+	/**
+	 *  Importance class, proposed from a marker symbol of the profile (D-26); `none` if no
+	 *  marker was found.
+	 */
+	classification: Classification,
+	/**  The feature control frame of a geometric tolerance (FR-REC-06). */
+	geometric: GeometricFrame | null,
+	/**  The characteristic or proposal this one is a part of (FR-CHR-03). */
+	parent: LinkTarget | null,
+	/**  The flag note this one carries the flag of (FR-CHR-06). */
+	flag_note: LinkTarget | null,
+	/**
+	 *  Confidence of recognition, overall and per field (FR-REC-10, spec 08 stage 8); `null`
+	 *  if the engine gives none (box select before M4).
+	 */
+	confidence: Confidence | null,
+};
+
+/**
+ *  ID of a [`PendingProposal`](crate::proposal::PendingProposal), a proposal stored in the
+ *  project until the user accepts or discards it (ADR 0006, schema 5).
+ * 
+ *  Serialized as a hyphenated lowercase UUID string.
+ */
+export type ProposalId = string;
+
+/**
+ *  A link between two proposals of one
+ *  [`Command::AddProposals`](crate::command::Command::AddProposals), by their positions in the
+ *  command. Proposal IDs are given when the command runs, so a detection job cannot name them
+ *  before; it names positions and the command stores the link as a [`LinkTarget::Proposal`].
+ */
+export type ProposalLink = {
+	/**  Zero based position of the proposal that gets the link. */
+	from: number,
+	/**  Zero based position of the proposal it points at. Not `from`. */
+	to: number,
+	/**  Which link. */
+	kind: LinkKind,
 };
 
 /**  A proposal of box select with what the card shows besides it. */
@@ -2418,6 +3231,27 @@ export type RejectReason =
 "result_type_conflict" | 
 /**  A custom tolerance table of the settings is not stored in the project (M2 decision 4). */
 "missing_table" | 
+/**  A pending proposal of the command does not exist. */
+"unknown_proposal" | 
+/**  A proposal has no valid region, placement, quantity, frame or confidence. */
+"invalid_proposal" | 
+/**  A parent or flag note link is not allowed (FR-CHR-03, FR-CHR-06). */
+"invalid_link" | 
+/**
+ *  A field value is not valid for this item: a broken feature control frame or
+ *  confidence, or a field that proposals do not have.
+ */
+"invalid_field" | 
+/**  A drawing revision cannot be added as given. */
+"invalid_revision" | 
+/**  The drawing revision is the current one or still referred to. */
+"revision_in_use" | 
+/**  A profile breaks its rules (FR-SET-01). */
+"invalid_profile" | 
+/**  A result import has a bad file name, sample, row or value (FR-MEA-04). */
+"invalid_import" | 
+/**  The drawing file of a new revision is not stored in the project. */
+"missing_drawing" | 
 /**  Undo without history. */
 "nothing_to_undo" | 
 /**  Redo without history. */
@@ -2568,12 +3402,24 @@ export type ResultEntry = {
 };
 
 /**
- *  Where a result came from (data model "Result source"). Serialized as `{ "type": "manual" }`
- *  so the import source of M7 (file and row) can be added without a format change.
+ *  Where a result came from (data model "Result source", FR-MEA-04). Serialized as
+ *  `{ "type": "manual" }` or `{ "type": "import", "file_name": "cmm.csv", "row": 12 }`.
  */
 export type ResultSource = 
 /**  Typed or pasted by the user. */
-{ type: "manual" };
+{ type: "manual" } | 
+/**
+ *  Read from a result file with
+ *  [`Command::ImportResults`](crate::command::Command::ImportResults) (FR-MEA-04).
+ */
+{ type: "import"; 
+/**  File name at import, without directories. */
+file_name: string; 
+/**
+ *  One based row of the file the value was read from (for a spreadsheet the row
+ *  number the user sees).
+ */
+row: number };
 
 /**  How a characteristic is measured (FR-MEA-06, M3 decision 4). */
 export type ResultType = 
@@ -2607,6 +3453,26 @@ value: AttributeValue };
  *  Serialized as a hyphenated lowercase UUID string.
  */
 export type RevisionId = string;
+
+/**
+ *  What a new drawing revision did to a characteristic (FR-RVC-03).
+ * 
+ *  Set by the revision import when it maps the characteristics of the old revision onto the
+ *  new one, and cleared back to `unchanged` by the user after review. In a project with one
+ *  revision every characteristic is `unchanged`.
+ */
+export type RevisionState = 
+/**  Found unchanged on the current revision, or never compared. */
+"unchanged" | 
+/**  Found on the current revision with a different requirement; to be reviewed. */
+"changed" | 
+/**
+ *  Not found on the current revision. The characteristic is kept with its number and
+ *  results; its balloons stay on the sheets of the old revision.
+ */
+"removed" | 
+/**  First seen on the current revision. */
+"new";
 
 /**
  *  Clockwise rotation used to view a sheet, in 90 degree steps (FR-DOC-05).
@@ -2758,6 +3624,16 @@ export type Sheet = {
 	zone_grid: ZoneGrid | null,
 	/**  Views drawn by hand, in the order the user drew them (M2 decision 1). */
 	views: SheetView[],
+	/**
+	 *  The title block as detected, with the fields read from it (FR-DOC-08); `null` before
+	 *  layout analysis ran or if it found none.
+	 */
+	title_block: TitleBlock | null,
+	/**
+	 *  Drawing text the user marked as ignored in the coverage view (FR-REV-05), in the order
+	 *  it was ignored. No two entries are equal.
+	 */
+	ignored_regions: IgnoredRegion[],
 };
 
 /**
@@ -2795,7 +3671,9 @@ export type SheetField =
 /**  Length on the drawing of the scale, at least 1. */
 { field: "scale_drawing"; value: number } | 
 /**  Corresponding length on the part of the scale, at least 1. */
-{ field: "scale_actual"; value: number };
+{ field: "scale_actual"; value: number } | 
+/**  How the text is stored, as found by sheet classification (FR-DOC-03). */
+{ field: "kind"; value: SheetKind };
 
 /**
  *  ID of a [`Sheet`](crate::sheet::Sheet). Unique across all drawing revisions.
@@ -3038,6 +3916,60 @@ export type TileRange = {
 export type Timestamp = string;
 
 /**
+ *  The title block of a sheet as detected by layout analysis: its region and the fields read
+ *  from it (FR-DOC-08, spec 08 stage 3).
+ * 
+ *  This is what the drawing says, kept next to the sheet. It never changes project settings by
+ *  itself: the app offers the values (general tolerance, unit, part number, revision) and the
+ *  user applies them with the commands for those settings (FR-REV-06).
+ */
+export type TitleBlock = {
+	/**
+	 *  The region of the title block in sheet space; `null` if only fields are known. Dimension
+	 *  detection leaves this region out.
+	 */
+	region: Rect | null,
+	/**  The fields, sorted by key, at most one per key. */
+	fields: TitleBlockField[],
+};
+
+/**  One field read from the title block (FR-DOC-08). */
+export type TitleBlockField = {
+	/**  Which field. */
+	key: TitleBlockKey,
+	/**  The value as read, trimmed, not empty. */
+	text: string,
+	/**  Where on the sheet the value was read; `null` if typed by the user. */
+	region: Rect | null,
+	/**  Confidence of the reading (FR-REC-10); `null` if typed by the user. */
+	confidence: Permille | null,
+};
+
+/**  A field of the title block (FR-DOC-08, spec 08 stage 3). */
+export type TitleBlockKey = 
+/**  Part or drawing number. */
+"part_number" | 
+/**  Part name or title. */
+"part_name" | 
+/**  Revision label. */
+"revision" | 
+/**  Material. */
+"material" | 
+/**  General tolerance as printed, such as `ISO 2768-mK`. */
+"general_tolerance" | 
+/**  Units as printed, such as `mm`. */
+"units" | 
+/**
+ *  Projection method. From the projection symbol the text is `first_angle` or
+ *  `third_angle`; from printed words it is those words.
+ */
+"projection" | 
+/**  Drawing scale as printed, such as `1:2`. */
+"scale" | 
+/**  Default surface texture as printed. */
+"surface_texture";
+
+/**
  *  Which rule produced the limits of a characteristic and what the user should know about it
  *  (data model `ToleranceDerivation`, FR-TOL-08). No free text: explanations are rendered from
  *  this (M2 decision 3).
@@ -3051,6 +3983,12 @@ export type ToleranceDerivation = {
 	hints: DerivationHint[],
 	/**  Unit conversion applied, if any. */
 	conversion: UnitConversion | null,
+	/**
+	 *  Set if the limits are a general geometric tolerance (FR-TOL-03): the characteristic,
+	 *  length and zone width the table was asked for. `null` for every tolerance of a size or
+	 *  angle.
+	 */
+	geometric: GeometricDerivation | null,
 };
 
 /**
@@ -3070,7 +4008,38 @@ export type ToleranceField =
 /**  Decimal places of values converted to mm. */
 { field: "mm_places"; value: number } | 
 /**  Decimal places of values converted to inch. */
-{ field: "inch_places"; value: number };
+{ field: "inch_places"; value: number } | 
+/**  General geometric tolerance standard and class (FR-TOL-03); `null` removes it. */
+{ field: "general_geometric"; value: TableClass | null } | 
+/**  Thickness of the workpiece (FR-TOL-05); `null` if unknown. */
+{ field: "thickness"; value: Length | null };
+
+/**  A modifier after the tolerance value of a frame segment. */
+export type ToleranceModifier = 
+/**  Maximum material requirement, circled `M`. */
+"maximum_material" | 
+/**  Least material requirement, circled `L`. */
+"least_material" | 
+/**  Regardless of feature size, circled `S` (older drawings). */
+"regardless_of_feature_size" | 
+/**  Reciprocity requirement, circled `R`. */
+"reciprocity" | 
+/**  Projected tolerance zone, circled `P`. */
+"projected_zone" | 
+/**  Free state, circled `F`. */
+"free_state" | 
+/**  Tangent plane, circled `T`. */
+"tangent_plane" | 
+/**  Unequally disposed profile, circled `U`. */
+"unequally_disposed" | 
+/**  Statistical tolerance, `ST`. */
+"statistical" | 
+/**  Continuous feature, `CF`. */
+"continuous_feature" | 
+/**  Common zone, `CZ`. */
+"common_zone" | 
+/**  Separate zones, `SZ`. */
+"separate_zones";
 
 /**
  *  Tolerance settings of a project (M2 decision 2, FR-TOL-01, FR-TOL-06, FR-TOL-09).
@@ -3092,6 +4061,18 @@ export type ToleranceSettings = {
 	unit_rounding: UnitRounding,
 	/**  Custom tables stored in the project, sorted by id, ids unique (M2 decision 4). */
 	custom_tables: CustomTable[],
+	/**
+	 *  General geometric tolerance standard and class, such as ISO 2768-2 class `K`
+	 *  (FR-TOL-03); `null` if the drawing declares none. `general` holds the standard for
+	 *  sizes and angles, which may also be a welding or cutting standard (FR-TOL-05).
+	 */
+	general_geometric: TableClass | null,
+	/**
+	 *  Thickness of the workpiece, for general tolerances that depend on it (thermal cutting,
+	 *  ISO 9013, FR-TOL-05); `null` if unknown. A positive length in mm or inch. One value for
+	 *  the whole project.
+	 */
+	thickness: Length | null,
 };
 
 /**  A tolerance table the project settings can name (M2 decision 2). */
@@ -3268,6 +4249,15 @@ export type ZoneGridForm = {
 	/**  Scheme of the row labels, `null` for labels typed by hand. */
 	row_scheme: AxisScheme | null,
 };
+
+/**  Shape of the tolerance zone, from the sign before the tolerance value. */
+export type ZoneShape = 
+/**  No sign: the zone is a width between two lines or planes. */
+"width" | 
+/**  Diameter sign: a cylindrical or circular zone. */
+"diameter" | 
+/**  Spherical diameter sign: a spherical zone. */
+"spherical_diameter";
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

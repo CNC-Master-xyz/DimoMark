@@ -373,6 +373,18 @@ export function fieldLabel(field: CharacteristicField): string {
       return m.field_shorter_leg();
     case "result_type":
       return m.field_result_type();
+    case "role":
+      return m.field_role();
+    case "geometric":
+      return m.field_geometric();
+    case "parent":
+      return m.field_parent();
+    case "flag_note":
+      return m.field_flag_note();
+    case "confidence":
+      return m.field_confidence();
+    case "revision_state":
+      return m.field_revision_state();
   }
 }
 

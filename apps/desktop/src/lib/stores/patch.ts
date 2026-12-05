@@ -178,6 +178,30 @@ function applyChange(project: Project, change: Change): Project {
         issued_reports: reports.filter((_, i) => i !== change.index),
       };
     }
+    case "proposal_inserted":
+      return { ...project, proposals: insertAt(project.proposals, change.index, change.proposal) };
+    case "proposal_removed":
+      return {
+        ...project,
+        proposals: removeAt(project.proposals, change.index, change.proposal.id),
+      };
+    case "proposal_changed":
+      return { ...project, proposals: replaceById(project.proposals, change.after) };
+    case "revision_inserted":
+      return { ...project, revisions: insertAt(project.revisions, change.index, change.revision) };
+    case "revision_removed":
+      return {
+        ...project,
+        revisions: removeAt(project.revisions, change.index, change.revision.id),
+      };
+    case "current_revision_changed": {
+      if (!project.revisions.some((r) => r.id === change.after)) {
+        throw new PatchMismatch(`unknown revision ${change.after}`);
+      }
+      return { ...project, current_revision: change.after };
+    }
+    case "profile_changed":
+      return { ...project, profile: change.after };
   }
 }
 
