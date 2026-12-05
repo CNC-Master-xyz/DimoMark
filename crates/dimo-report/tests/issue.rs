@@ -105,3 +105,89 @@ fn checks_name_empty_header_fields_after_the_fill() {
         report_warnings(&project, ReportKind::CheckSheet, false).unwrap()
     );
 }
+
+#[test]
+fn unverified_characteristics_and_pending_proposals_warn() {
+    use dimo_core::{
+        BalloonPlacement, CharacteristicStatus, Document, OrientedBox, Origin, Point, Proposal,
+        Size, SourceRegion, TextSource,
+    };
+    // FR-REV-07: most of the fixture's characteristics are accepted, not verified.
+    let mut project = fixture::project();
+    let total = u32::try_from(
+        project
+            .characteristics
+            .iter()
+            .filter(|c| {
+                matches!(
+                    c.status,
+                    CharacteristicStatus::Proposed | CharacteristicStatus::Accepted
+                )
+            })
+            .count(),
+    )
+    .unwrap();
+    assert!(total > 0);
+    let checks = report_checks(&project, ReportKind::CheckSheet, &[], &defaults()).unwrap();
+    assert!(checks.warnings.unreviewed);
+    assert!(checks.warnings.any());
+    assert_eq!((checks.unverified, checks.pending_proposals), (total, 0));
+
+    // Verified and rejected characteristics are reviewed.
+    for (i, c) in project.characteristics.iter_mut().enumerate() {
+        c.status = if i == 0 {
+            CharacteristicStatus::Rejected
+        } else {
+            CharacteristicStatus::Verified
+        };
+    }
+    let checks = report_checks(&project, ReportKind::CheckSheet, &[], &defaults()).unwrap();
+    assert!(!checks.warnings.unreviewed);
+    assert_eq!((checks.unverified, checks.pending_proposals), (0, 0));
+
+    // A pending proposal warns again; a rejected one does not.
+    let source = SourceRegion {
+        sheet: project.revisions[0].sheets[0].id,
+        region: OrientedBox {
+            center: Point { x: 100.0, y: 100.0 },
+            size: Size {
+                width: 20.0,
+                height: 5.0,
+            },
+            angle: 0.0,
+        },
+        text_source: TextSource::PdfText,
+        raw_text: None,
+    };
+    let placement = BalloonPlacement {
+        position: Point { x: 80.0, y: 80.0 },
+        anchor: Point { x: 90.0, y: 100.0 },
+    };
+    let mut document = Document::new(project);
+    let mut env = FixedEnvironment::new();
+    document
+        .execute(
+            Command::AddProposals {
+                proposals: vec![Proposal::new(source, Origin::AutoDetect, placement)],
+                links: Vec::new(),
+            },
+            &mut env,
+        )
+        .unwrap();
+    let checks =
+        report_checks(document.project(), ReportKind::CheckSheet, &[], &defaults()).unwrap();
+    assert!(checks.warnings.unreviewed);
+    assert_eq!(checks.pending_proposals, 1);
+    let id = document.project().proposals[0].id;
+    document
+        .execute(
+            Command::SetProposalsRejected {
+                ids: vec![id],
+                rejected: true,
+            },
+            &mut env,
+        )
+        .unwrap();
+    let warnings = report_warnings(document.project(), ReportKind::CheckSheet, false).unwrap();
+    assert!(!warnings.unreviewed);
+}
