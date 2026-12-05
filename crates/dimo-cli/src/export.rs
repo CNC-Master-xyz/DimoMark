@@ -42,6 +42,7 @@ pub const fn format_name(format: ExportFormat) -> &'static str {
         ExportFormat::BalloonedPdf => "ballooned-pdf",
         ExportFormat::Csv => "csv",
         ExportFormat::Xlsx => "xlsx",
+        ExportFormat::CharacteristicsJson => "json",
         ExportFormat::CheckSheetPdf => "check-sheet-pdf",
         ExportFormat::CheckSheetXlsx => "check-sheet-xlsx",
         ExportFormat::InspectionReportPdf => "inspection-report-pdf",
@@ -79,12 +80,30 @@ pub fn export_project(
     today: Option<&str>,
     pdf: Option<&PdfEngine>,
 ) -> Result<Vec<u8>, CliExportError> {
-    if let Some(date) = today
-        && (date.is_empty() || !dimo_core::measurement::is_date_or_empty(date))
-    {
-        return Err(CliExportError::InvalidDate(date.to_owned()));
-    }
+    check_date(today)?;
     let file = ProjectFile::load(path)?.file;
+    export_file(&file, options, today, pdf)
+}
+
+/// Checks the `--date` value: a calendar date `YYYY-MM-DD`.
+pub fn check_date(today: Option<&str>) -> Result<(), CliExportError> {
+    match today {
+        Some(date) if date.is_empty() || !dimo_core::measurement::is_date_or_empty(date) => {
+            Err(CliExportError::InvalidDate(date.to_owned()))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// [`export_project`] for a project file that is loaded already, so several exports of one
+/// project read it once.
+pub fn export_file(
+    file: &ProjectFile,
+    options: RenderOptions,
+    today: Option<&str>,
+    pdf: Option<&PdfEngine>,
+) -> Result<Vec<u8>, CliExportError> {
+    check_date(today)?;
     let defaults = IssueDefaults {
         today: today.unwrap_or_default().to_owned(),
         ..IssueDefaults::default()
@@ -97,7 +116,7 @@ pub fn export_project(
         return Err(CliExportError::NoReportDate);
     }
     // The saved file as a not issued export of the app prints it; nothing is stored.
-    let snapshot = Snapshot::of_file(&file, options.format.needs_drawing())
+    let snapshot = Snapshot::of_file(file, options.format.needs_drawing())
         .map_err(|_| CliExportError::NoDrawing)?
         .printed(options.format, &defaults);
     Ok(dimo_export::render(&snapshot.source(), options, pdf)?)

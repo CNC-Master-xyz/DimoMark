@@ -1,0 +1,26 @@
+---
+source: crates/dimo-cli/tests/help.rs
+expression: "help(&[command])"
+---
+Makes a project and its exports for every drawing of a folder: new, detect, export. A file that fails does not stop the run
+
+Usage: dimo batch [OPTIONS] --out <OUT> <FOLDER>
+
+Arguments:
+  <FOLDER>  The folder with the drawing files (PDF, JPEG, PNG, TIFF)
+
+Options:
+      --out <OUT>                      The folder for projects and exports; created if missing
+      --export <EXPORT>                Exports to write per drawing, separated by commas: ballooned-pdf, csv, xlsx, json
+      --report <REPORT>                Reports to write per drawing, separated by commas: check-sheet, inspection-report. Needs `--date` for projects without a report date
+      --report-format <REPORT_FORMAT>  The file format of the reports: pdf or xlsx [default: pdf]
+      --general <GENERAL>              General tolerance as written on drawings, for example "ISO 2768-mK"
+      --unit <UNIT>                    Length unit of every sheet: mm or in
+      --profile <PROFILE>              A customer profile file (`profile.toml`)
+      --language <LANGUAGE>            Language of list headers and reports: en or de [default: en]
+      --blank-columns <BLANK_COLUMNS>  Blank result columns of a check sheet, 1 to 10 [default: 3]
+      --date <DATE>                    Report date `YYYY-MM-DD` for projects without one
+      --annotations                    Ballooned PDF: balloons as annotations instead of page content
+      --force                          Replace project files that exist
+      --json                           Print the JSON summary (format `dimo.batch`) instead of the table
+  -h, --help                           Print help

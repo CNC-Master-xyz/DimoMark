@@ -1,0 +1,15 @@
+---
+source: crates/dimo-cli/tests/help.rs
+expression: "help(&[command])"
+---
+Reads a drawing or a project and reports the layout (sheet kind, zone grid, title block fields), the proposals with their confidence and the count of uncovered text. Never changes the project
+
+Usage: dimo detect [OPTIONS] <INPUT>
+
+Arguments:
+  <INPUT>  A project file (`.dimo`) or a drawing file (PDF)
+
+Options:
+      --sheet <SHEET>  Only this sheet, counted from 1
+      --json           Print JSON (format `dimo.detect`) instead of text
+  -h, --help           Print help

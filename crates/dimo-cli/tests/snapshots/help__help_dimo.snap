@@ -1,0 +1,29 @@
+---
+source: crates/dimo-cli/tests/help.rs
+expression: "help(&[])"
+---
+Headless command line tool for DimoMark.
+
+Usage: dimo [COMMAND]
+
+Commands:
+  new     Makes a project from a drawing file (PDF, JPEG, PNG or TIFF), optionally with a customer profile, a general tolerance and a sheet unit
+  list    Prints the characteristic list of a saved project: a table, CSV or JSON
+  export  Exports a saved project through the same code as the desktop app (MF F2): ballooned PDF, characteristic list as CSV, XLSX or JSON, several files in one run. Never changes the project
+  report  Writes the check sheet or the inspection report of a saved project, not issued: nothing is recorded in the project
+  detect  Reads a drawing or a project and reports the layout (sheet kind, zone grid, title block fields), the proposals with their confidence and the count of uncovered text. Never changes the project
+  batch   Makes a project and its exports for every drawing of a folder: new, detect, export. A file that fails does not stop the run
+  eval    Evaluations of the recognition (spec 08 Evaluation)
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+
+Exit codes:
+  0  done
+  1  the work ran but a part of it failed (one of several outputs, one file of a batch)
+  2  usage error, or an input or output error (a file cannot be read or written)
+
+Errors go to standard error, results to standard output. Set SOURCE_DATE_EPOCH to fix the
+time written into new projects, so the same input gives the same files.

@@ -1,0 +1,16 @@
+---
+source: crates/dimo-cli/tests/help.rs
+expression: "help(&[command])"
+---
+Prints the characteristic list of a saved project: a table, CSV or JSON
+
+Usage: dimo list [OPTIONS] <PROJECT>
+
+Arguments:
+  <PROJECT>  The project file (`.dimo`) or folder
+
+Options:
+      --json                 The JSON list (`docs/schema/characteristics.schema.json`)
+      --csv                  The CSV list of the app
+      --language <LANGUAGE>  Language of the CSV headers: en or de [default: en]
+  -h, --help                 Print help

@@ -1,0 +1,23 @@
+---
+source: crates/dimo-cli/tests/help.rs
+expression: "help(&[command])"
+---
+Exports a saved project through the same code as the desktop app (MF F2): ballooned PDF, characteristic list as CSV, XLSX or JSON, several files in one run. Never changes the project
+
+Usage: dimo export [OPTIONS] <PROJECT>
+
+Arguments:
+  <PROJECT>  The project file (`.dimo`) or folder
+
+Options:
+      --ballooned-pdf <FILE>           Write the ballooned PDF to this file
+      --csv <FILE>                     Write the characteristic list as CSV to this file
+      --xlsx <FILE>                    Write the characteristic list as an Excel workbook to this file
+      --json <FILE>                    Write the characteristic list as JSON to this file
+      --format <FORMAT>                One file of any format, with `--out`: ballooned-pdf, csv, xlsx, json, check-sheet-pdf, check-sheet-xlsx, inspection-report-pdf or inspection-report-xlsx
+  -o, --out <OUT>                      The file of `--format`
+      --language <LANGUAGE>            Language of list headers and reports: en or de [default: en]
+      --blank-columns <BLANK_COLUMNS>  Blank result columns of a check sheet without samples, 1 to 10 [default: 3]
+      --date <DATE>                    Report date `YYYY-MM-DD` for a project without one (the app stores today's date at the first report export). Ignored when the project has a report date
+      --annotations                    Ballooned PDF: balloons as annotations instead of page content
+  -h, --help                           Print help

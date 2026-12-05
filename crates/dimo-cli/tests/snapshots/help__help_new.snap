@@ -1,0 +1,19 @@
+---
+source: crates/dimo-cli/tests/help.rs
+expression: "help(&[command])"
+---
+Makes a project from a drawing file (PDF, JPEG, PNG or TIFF), optionally with a customer profile, a general tolerance and a sheet unit
+
+Usage: dimo new [OPTIONS] --out <OUT> <DRAWING>
+
+Arguments:
+  <DRAWING>  The drawing file
+
+Options:
+  -o, --out <OUT>          The project file to write (`.dimo`)
+      --general <GENERAL>  General tolerance as written on the drawing, for example "ISO 2768-mK". Wins over the one of the profile
+      --unit <UNIT>        Length unit of every sheet: mm or in
+      --profile <PROFILE>  A customer profile file (`profile.toml`)
+      --force              Replace the project file if it exists
+      --json               Print a JSON summary instead of text
+  -h, --help               Print help
