@@ -361,6 +361,12 @@ impl LayoutEvaluation {
     /// The report as plain text: totals per item, then found against expected per sheet.
     /// With `details` false only sheets with a failed check are listed.
     pub fn report(&self, details: bool) -> String {
+        self.report_with(&|_| details)
+    }
+
+    /// Like [`Self::report`]; `details` decides per sheet whether all its checks are listed
+    /// or only the failed ones.
+    pub fn report_with(&self, details: &dyn Fn(&SheetResult) -> bool) -> String {
         let mut out = String::new();
         let _ = writeln!(
             out,
@@ -410,6 +416,7 @@ impl LayoutEvaluation {
         );
         for sheet in &self.sheets {
             let failed = sheet.checks.iter().any(|check| !check.correct);
+            let details = details(sheet);
             if !details && !failed {
                 continue;
             }

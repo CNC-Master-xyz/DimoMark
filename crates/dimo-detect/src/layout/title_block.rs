@@ -234,6 +234,9 @@ struct BlockText<'a> {
     runs: &'a [&'a TextRun],
     /// Whether each run starts with a known label.
     is_label: Vec<bool>,
+    /// Whether each run states a unit, a projection method or a general tolerance by itself.
+    /// Such a text is never the value of another field.
+    is_statement: Vec<bool>,
 }
 
 impl BlockText<'_> {
@@ -271,9 +274,24 @@ impl BlockText<'_> {
         Some((text, region))
     }
 
-    /// The value of the label run `index` that has no inline value: from its own cell, or
-    /// from the next cell to the right or below. Returns text, region and confidence.
-    fn value_of(&self, index: usize, cells: &Cells) -> Option<(String, Rect, f64)> {
+    /// Whether run `i` can be a value of a field of `kind`.
+    fn can_be_value(&self, i: usize, kind: TitleFieldKind) -> bool {
+        let takes_statements = matches!(
+            kind,
+            TitleFieldKind::Units | TitleFieldKind::Projection | TitleFieldKind::GeneralTolerance
+        );
+        !self.is_label[i] && (takes_statements || !self.is_statement[i])
+    }
+
+    /// The value of the label run `index` of a field of `kind` that has no inline value: from
+    /// its own cell, or from the next cell to the right or below. Returns text, region and
+    /// confidence.
+    fn value_of(
+        &self,
+        index: usize,
+        kind: TitleFieldKind,
+        cells: &Cells,
+    ) -> Option<(String, Rect, f64)> {
         let runs = self.runs;
         let run = runs[index];
         let c = run.bbox.center();
@@ -286,7 +304,7 @@ impl BlockText<'_> {
         let values: Vec<usize> = members
             .iter()
             .copied()
-            .filter(|&i| !self.is_label[i])
+            .filter(|&i| self.can_be_value(i, kind))
             .filter(|&i| {
                 // Right of the label on its line, or below it, and this label is the nearest
                 // one. Text above a label is never its value (a note over a label that has
@@ -319,7 +337,7 @@ impl BlockText<'_> {
                 return None;
             }
             let next = self.in_cell(&cells.at(x, y));
-            if next.iter().any(|&i| self.is_label[i]) {
+            if next.iter().any(|&i| !self.can_be_value(i, kind)) {
                 return None;
             }
             let (text, region) = self.join(&next)?;
@@ -342,6 +360,10 @@ fn read_fields(
     let block = BlockText {
         runs,
         is_label: matches.iter().map(Option::is_some).collect(),
+        is_statement: runs
+            .iter()
+            .map(|run| !phrase_fields(run, words).is_empty())
+            .collect(),
     };
     let mut raw: Vec<Raw> = Vec::new();
     for (index, found) in matches.iter().enumerate() {
@@ -351,7 +373,7 @@ fn read_fields(
         };
         let value = match &found.inline {
             Some(inline) => Some((inline.clone(), runs[index].bbox, CONFIDENCE_INLINE)),
-            None => block.value_of(index, cells),
+            None => block.value_of(index, kind, cells),
         };
         if let Some((text, region, confidence)) = value {
             raw.push(Raw {
@@ -732,6 +754,31 @@ mod tests {
         );
         // No title label: no title field.
         assert_eq!(field(&block, TitleFieldKind::Title), None);
+    }
+
+    #[test]
+    fn a_statement_is_never_the_value_of_another_field() {
+        // An empty revision cell above a cell with the unit phrase, and an empty material
+        // cell left of the projection phrase.
+        let runs = vec![
+            run("MATERIAL", 495.0, 544.0, 3.0),
+            run("THIRD ANGLE PROJECTION", 630.0, 550.0, 4.0),
+            run("TITLE", 690.0, 544.0, 3.0),
+            run("BRACKET", 720.0, 553.0, 6.0),
+            run("REV.", 590.0, 564.0, 3.0),
+            run("DWG NO.", 495.0, 564.0, 3.0),
+            run("ALL DIMENSIONS IN MM", 730.0, 570.0, 4.0),
+        ];
+        let block = detect_in(&runs, &block_lines(), true, Corner::LowerRight).unwrap();
+        let kinds: Vec<TitleFieldKind> = block.fields.iter().map(|f| f.kind).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                TitleFieldKind::Units,
+                TitleFieldKind::Projection,
+                TitleFieldKind::Title
+            ]
+        );
     }
 
     #[test]
