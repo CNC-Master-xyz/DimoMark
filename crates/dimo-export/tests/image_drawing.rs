@@ -136,7 +136,7 @@ fn an_image_project_exports_the_same_bytes_after_save_and_reopen() {
 
     let engine = engine();
     let before = exports(&session, engine.as_ref());
-    let expected = if engine.is_some() { 8 } else { 6 };
+    let expected = if engine.is_some() { 9 } else { 7 };
     assert_eq!(before.len(), expected, "every format, both balloon modes");
 
     let dir = tempfile::tempdir().unwrap();

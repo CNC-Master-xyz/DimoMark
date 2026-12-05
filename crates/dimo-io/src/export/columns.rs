@@ -185,9 +185,9 @@ impl Column {
     }
 }
 
-/// Characteristics to export in display number order. Rejected ones are left out (they are kept
+/// Characteristics to export in display number order (the rows of the lists and of the JSON list). Rejected ones are left out (they are kept
 /// in the project for traceability only). Equal numbers keep placement order.
-pub(super) fn rows(project: &Project) -> Vec<&Characteristic> {
+pub fn rows(project: &Project) -> Vec<&Characteristic> {
     let mut rows: Vec<&Characteristic> = project
         .characteristics
         .iter()
@@ -198,7 +198,7 @@ pub(super) fn rows(project: &Project) -> Vec<&Characteristic> {
 }
 
 /// Page number (from 1) of the sheet the characteristic was read from, else of its first balloon.
-fn sheet_number(project: &Project, c: &Characteristic) -> Option<u32> {
+pub fn sheet_number(project: &Project, c: &Characteristic) -> Option<u32> {
     let id = c
         .sources
         .first()

@@ -17,7 +17,7 @@ use std::io::Write;
 
 use dimo_core::{Language, Project};
 
-pub use columns::{COLUMNS, Column};
+pub use columns::{COLUMNS, Column, rows as list_rows, sheet_number as list_sheet_number};
 pub use csv_list::CsvListExporter;
 pub use xlsx_list::XlsxListExporter;
 

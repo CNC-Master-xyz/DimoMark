@@ -1179,12 +1179,17 @@ dependencies = [
 name = "dimo-export"
 version = "0.2.0-alpha.1"
 dependencies = [
+ "boon",
  "dimo-core",
  "dimo-io",
  "dimo-pdf",
  "dimo-report",
  "image",
+ "insta",
+ "rust_decimal",
+ "schemars 1.2.2",
  "serde",
+ "serde_json",
  "specta",
  "tempfile",
  "thiserror 2.0.21",

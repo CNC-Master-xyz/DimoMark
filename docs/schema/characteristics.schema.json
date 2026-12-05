@@ -1,0 +1,1279 @@
+{
+  "$defs": {
+    "CharacteristicKind": {
+      "description": "What a characteristic describes (data model `Characteristic.kind`, FR-CHR-01).",
+      "oneOf": [
+        {
+          "const": "linear",
+          "description": "Linear size or distance.",
+          "type": "string"
+        },
+        {
+          "const": "diameter",
+          "description": "Diameter (`Ø`, `⌀`, `DIA`).",
+          "type": "string"
+        },
+        {
+          "const": "radius",
+          "description": "Radius (`R`).",
+          "type": "string"
+        },
+        {
+          "const": "spherical_radius",
+          "description": "Spherical radius (`SR`).",
+          "type": "string"
+        },
+        {
+          "const": "angle",
+          "description": "Angle.",
+          "type": "string"
+        },
+        {
+          "const": "chamfer",
+          "description": "Chamfer, e.g. `1x45°`.",
+          "type": "string"
+        },
+        {
+          "const": "thread",
+          "description": "Thread, e.g. `M8x1.25-6H`.",
+          "type": "string"
+        },
+        {
+          "const": "counterbore",
+          "description": "Counterbore.",
+          "type": "string"
+        },
+        {
+          "const": "countersink",
+          "description": "Countersink.",
+          "type": "string"
+        },
+        {
+          "const": "depth",
+          "description": "Depth of a hole or pocket.",
+          "type": "string"
+        },
+        {
+          "const": "surface_texture",
+          "description": "Surface texture requirement.",
+          "type": "string"
+        },
+        {
+          "const": "geometric",
+          "description": "Geometric tolerance (feature control frame).",
+          "type": "string"
+        },
+        {
+          "const": "note",
+          "description": "Text note with an inspectable requirement.",
+          "type": "string"
+        },
+        {
+          "const": "flag_note",
+          "description": "Flag note, linked from a flag symbol.",
+          "type": "string"
+        },
+        {
+          "const": "material_process",
+          "description": "Material or process requirement, e.g. hardness or coating.",
+          "type": "string"
+        },
+        {
+          "const": "other",
+          "description": "Anything else. Default for a characteristic placed by hand before its kind is known.",
+          "type": "string"
+        }
+      ]
+    },
+    "CharacteristicStatus": {
+      "description": "Review state of a characteristic (data model `status`, FR-REV-01).",
+      "oneOf": [
+        {
+          "const": "proposed",
+          "description": "Suggested by automation, not yet reviewed.",
+          "type": "string"
+        },
+        {
+          "const": "accepted",
+          "description": "Accepted by the user. Characteristics placed by hand start here.",
+          "type": "string"
+        },
+        {
+          "const": "verified",
+          "description": "Checked by a second look.",
+          "type": "string"
+        },
+        {
+          "const": "rejected",
+          "description": "Kept for traceability but not inspected.",
+          "type": "string"
+        }
+      ]
+    },
+    "Classification": {
+      "description": "Importance class of a characteristic (FR-CHR-02). Default `none` (D-26).",
+      "oneOf": [
+        {
+          "const": "critical",
+          "description": "Critical characteristic.",
+          "type": "string"
+        },
+        {
+          "const": "major",
+          "description": "Major characteristic.",
+          "type": "string"
+        },
+        {
+          "const": "minor",
+          "description": "Minor characteristic.",
+          "type": "string"
+        },
+        {
+          "const": "key",
+          "description": "Key characteristic.",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "Not classified.",
+          "type": "string"
+        }
+      ]
+    },
+    "Confidence": {
+      "description": "Confidence of a characteristic or proposal from automation: overall and per field\n(FR-REC-10). Characteristics and proposals made by hand have none (`null`).\n\nThe values are what recognition said when it made the proposal. Later edits by the user do\nnot change them; a task that wants \"edited by hand\" to count as certain sets the confidence\nto `null` with [`FieldValue::Confidence`](crate::characteristic::FieldValue::Confidence).",
+      "properties": {
+        "fields": {
+          "description": "Confidence per field, sorted by field (the order of [`ConfidenceField`]), at most one\nentry per field. Fields without an entry have no value of their own.",
+          "items": {
+            "$ref": "#/$defs/FieldConfidence"
+          },
+          "type": "array"
+        },
+        "overall": {
+          "$ref": "#/$defs/Permille",
+          "description": "Confidence of the whole characteristic. The review queue sorts by it (FR-REV-02)."
+        }
+      },
+      "required": [
+        "overall",
+        "fields"
+      ],
+      "type": "object"
+    },
+    "ConfidenceField": {
+      "description": "The part of a characteristic or proposal a confidence value is about (FR-REC-10 \"per\nfield\"). Several stored fields that are read together share one entry.",
+      "oneOf": [
+        {
+          "const": "kind",
+          "description": "The kind, such as diameter or thread.",
+          "type": "string"
+        },
+        {
+          "const": "requirement_text",
+          "description": "The text as read (`requirement_text`): token recognition.",
+          "type": "string"
+        },
+        {
+          "const": "nominal",
+          "description": "The nominal value.",
+          "type": "string"
+        },
+        {
+          "const": "unit",
+          "description": "The unit.",
+          "type": "string"
+        },
+        {
+          "const": "tolerance",
+          "description": "Deviations and limits, together.",
+          "type": "string"
+        },
+        {
+          "const": "fit",
+          "description": "The fit designation.",
+          "type": "string"
+        },
+        {
+          "const": "quantity",
+          "description": "The quantity from `4X` or `2 PL`.",
+          "type": "string"
+        },
+        {
+          "const": "geometric",
+          "description": "The feature control frame (`geometric`).",
+          "type": "string"
+        },
+        {
+          "const": "role",
+          "description": "Basic or reference marking (`role`).",
+          "type": "string"
+        },
+        {
+          "const": "classification",
+          "description": "The classification from a marker symbol.",
+          "type": "string"
+        },
+        {
+          "const": "region",
+          "description": "The source region: which text belongs to the callout (token grouping).",
+          "type": "string"
+        }
+      ]
+    },
+    "DatumModifier": {
+      "description": "A modifier after a datum letter.",
+      "oneOf": [
+        {
+          "const": "maximum_material",
+          "description": "Maximum material, circled `M`.",
+          "type": "string"
+        },
+        {
+          "const": "least_material",
+          "description": "Least material, circled `L`.",
+          "type": "string"
+        },
+        {
+          "const": "regardless_of_feature_size",
+          "description": "Regardless of feature size, circled `S` (older drawings).",
+          "type": "string"
+        },
+        {
+          "const": "translation",
+          "description": "Translation modifier (a triangle after the letter).",
+          "type": "string"
+        }
+      ]
+    },
+    "DatumReference": {
+      "description": "One datum reference of a frame segment: the content of one datum cell.",
+      "properties": {
+        "label": {
+          "description": "The datum letters as printed, such as `A`, or `A-B` for a common datum. Trimmed, not\nempty, at most 16 bytes.",
+          "type": "string"
+        },
+        "modifiers": {
+          "description": "Modifiers after the letters, in printed order.",
+          "items": {
+            "$ref": "#/$defs/DatumModifier"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "label",
+        "modifiers"
+      ],
+      "type": "object"
+    },
+    "DimensionRole": {
+      "description": "Whether a dimension is toleranced, basic or for reference (FR-CHR-08, D-25).\n\nIndependent of the kind: a diameter can be basic. Recognition sets it from the frame around\na basic dimension or the parentheses of a reference dimension, together with\n`inspect = false`; the user may switch `inspect` back on.",
+      "oneOf": [
+        {
+          "const": "normal",
+          "description": "An ordinary requirement with a tolerance of its own or a general one. Also the value\nfor notes and everything that is not a dimension.",
+          "type": "string"
+        },
+        {
+          "const": "basic",
+          "description": "Basic (theoretically exact) dimension: no tolerance of its own, the tolerance is in a\nfeature control frame.",
+          "type": "string"
+        },
+        {
+          "const": "reference",
+          "description": "Reference dimension: for information, no tolerance.",
+          "type": "string"
+        }
+      ]
+    },
+    "DisplayNumber": {
+      "description": "Display number: base, optional sub-number and letter suffix, e.g. \"12\", \"12.1\" or \"12A\".",
+      "pattern": "^[1-9][0-9]*(\\.[1-9][0-9]*)?[A-Z]*$",
+      "type": "string"
+    },
+    "FieldConfidence": {
+      "description": "Confidence of one field.",
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/ConfidenceField",
+          "description": "Which field."
+        },
+        "value": {
+          "$ref": "#/$defs/Permille",
+          "description": "Its confidence."
+        }
+      },
+      "required": [
+        "field",
+        "value"
+      ],
+      "type": "object"
+    },
+    "FrameKind": {
+      "description": "How the segments of a frame belong together (FR-CHR-03).",
+      "oneOf": [
+        {
+          "const": "single",
+          "description": "One segment.",
+          "type": "string"
+        },
+        {
+          "const": "multi_segment",
+          "description": "Two or more complete segments stacked below each other, each with its own symbol.",
+          "type": "string"
+        },
+        {
+          "const": "composite",
+          "description": "Two or more segments that share one symbol cell.",
+          "type": "string"
+        }
+      ]
+    },
+    "FrameSegment": {
+      "description": "One segment (row) of a feature control frame.",
+      "properties": {
+        "extra": {
+          "description": "Anything else printed in the tolerance cell that has no modifier of its own, as text in\nprinted order: the height of a projected zone, the value after an unequally disposed\nsign, `ACS`, `NC` and the like. Each entry trimmed and not empty.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "modifiers": {
+          "description": "Modifiers after the tolerance value, in printed order.",
+          "items": {
+            "$ref": "#/$defs/ToleranceModifier"
+          },
+          "type": "array"
+        },
+        "primary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatumReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Primary datum reference."
+        },
+        "secondary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatumReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Secondary datum reference; only with a primary one."
+        },
+        "symbol": {
+          "$ref": "#/$defs/GeometricSymbol",
+          "description": "The geometric characteristic symbol. The segments of a composite frame all carry the\nsymbol of the shared cell."
+        },
+        "tertiary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatumReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tertiary datum reference; only with a secondary one."
+        },
+        "tolerance": {
+          "description": "The tolerance value in the unit of the characteristic, positive; `null` if it could not\nbe read.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "zone_shape": {
+          "$ref": "#/$defs/ZoneShape",
+          "description": "Shape of the tolerance zone."
+        }
+      },
+      "required": [
+        "symbol",
+        "zone_shape",
+        "tolerance",
+        "modifiers",
+        "extra"
+      ],
+      "type": "object"
+    },
+    "GeometricFrame": {
+      "description": "A feature control frame (data model `geometric`, FR-REC-06).\n\nA characteristic of kind `geometric` normally has `nominal` `null`, the tolerance of the\nfirst segment as `upper_limit` and `0` as `lower_limit`, so a measured deviation is judged\nlike any other value. The model does not enforce this; the task that fills the frame sets\nthe limits in the same command.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/FrameKind",
+          "description": "How the segments belong together."
+        },
+        "segments": {
+          "description": "The segments, top to bottom. Exactly one for `single`, two to\n[`GeometricFrame::MAX_SEGMENTS`] otherwise.",
+          "items": {
+            "$ref": "#/$defs/FrameSegment"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "segments"
+      ],
+      "type": "object"
+    },
+    "GeometricSymbol": {
+      "description": "The geometric characteristic symbol of a frame segment.",
+      "oneOf": [
+        {
+          "const": "straightness",
+          "description": "Straightness.",
+          "type": "string"
+        },
+        {
+          "const": "flatness",
+          "description": "Flatness.",
+          "type": "string"
+        },
+        {
+          "const": "circularity",
+          "description": "Circularity (roundness).",
+          "type": "string"
+        },
+        {
+          "const": "cylindricity",
+          "description": "Cylindricity.",
+          "type": "string"
+        },
+        {
+          "const": "profile_line",
+          "description": "Profile of a line.",
+          "type": "string"
+        },
+        {
+          "const": "profile_surface",
+          "description": "Profile of a surface.",
+          "type": "string"
+        },
+        {
+          "const": "parallelism",
+          "description": "Parallelism.",
+          "type": "string"
+        },
+        {
+          "const": "perpendicularity",
+          "description": "Perpendicularity.",
+          "type": "string"
+        },
+        {
+          "const": "angularity",
+          "description": "Angularity.",
+          "type": "string"
+        },
+        {
+          "const": "position",
+          "description": "Position.",
+          "type": "string"
+        },
+        {
+          "const": "concentricity",
+          "description": "Concentricity or coaxiality.",
+          "type": "string"
+        },
+        {
+          "const": "symmetry",
+          "description": "Symmetry.",
+          "type": "string"
+        },
+        {
+          "const": "circular_runout",
+          "description": "Circular run-out.",
+          "type": "string"
+        },
+        {
+          "const": "total_runout",
+          "description": "Total run-out.",
+          "type": "string"
+        }
+      ]
+    },
+    "Inspection": {
+      "description": "How a characteristic is inspected (FR-CHR-02). Empty text means not set.",
+      "properties": {
+        "frequency": {
+          "description": "Inspection frequency.",
+          "type": "string"
+        },
+        "gauge": {
+          "description": "Gauge or measuring instrument.",
+          "type": "string"
+        },
+        "method": {
+          "description": "Inspection method, e.g. `CMM` or `visual`.",
+          "type": "string"
+        },
+        "sampling": {
+          "description": "Sampling plan, e.g. `100%` or `5 per lot`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method",
+        "gauge",
+        "sampling",
+        "frequency"
+      ],
+      "type": "object"
+    },
+    "ListBalloon": {
+      "description": "A balloon on a sheet.",
+      "properties": {
+        "anchor": {
+          "$ref": "#/$defs/Point",
+          "description": "End of the leader line on the feature, in sheet space."
+        },
+        "position": {
+          "$ref": "#/$defs/Point",
+          "description": "Center of the balloon in sheet space (PDF user units, origin top left)."
+        },
+        "sheet": {
+          "description": "Sheet number, starting at 1.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "zone": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListZone"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Zone of the balloon, or null."
+        }
+      },
+      "required": [
+        "sheet",
+        "position",
+        "anchor"
+      ],
+      "type": "object"
+    },
+    "ListCharacteristic": {
+      "description": "One characteristic of the list.",
+      "properties": {
+        "balloons": {
+          "description": "The balloons of the characteristic in placement order.",
+          "items": {
+            "$ref": "#/$defs/ListBalloon"
+          },
+          "type": "array"
+        },
+        "classification": {
+          "$ref": "#/$defs/Classification",
+          "description": "`critical`, `major`, `minor`, `key` or `none`."
+        },
+        "comment": {
+          "description": "Free text.",
+          "type": "string"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Confidence of recognition, overall and per field, or null for a characteristic made by\nhand."
+        },
+        "fit": {
+          "description": "Fit designation such as `H7`, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "geometric": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeometricFrame"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The feature control frame of a geometric tolerance, as in `project.json`, or null."
+        },
+        "id": {
+          "description": "Stable ID of the characteristic, a UUID. Never changes, unlike the number.",
+          "type": "string"
+        },
+        "inspect": {
+          "description": "False for reference and basic dimensions unless the user switched it on.",
+          "type": "boolean"
+        },
+        "inspection": {
+          "$ref": "#/$defs/Inspection",
+          "description": "Inspection method, gauge, sampling and frequency. Empty text means not set."
+        },
+        "kind": {
+          "$ref": "#/$defs/CharacteristicKind",
+          "description": "What the characteristic describes."
+        },
+        "lower_deviation": {
+          "description": "Lower deviation as an exact decimal string, or null.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lower_limit": {
+          "description": "Lower limit as an exact decimal string, or null.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nominal": {
+          "description": "Nominal value as an exact decimal string, or null.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "number": {
+          "$ref": "#/$defs/DisplayNumber",
+          "description": "Display number such as `12`, `12.1` or `12A`, as a string."
+        },
+        "origin": {
+          "$ref": "#/$defs/Origin",
+          "description": "How the characteristic came into the project."
+        },
+        "parent": {
+          "description": "The characteristic this one is a part of, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quantity": {
+          "description": "Number of features the characteristic stands for. At least 1.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requirement_text": {
+          "description": "Text as it appears on the drawing.",
+          "type": "string"
+        },
+        "result_type": {
+          "$ref": "#/$defs/ResultType",
+          "description": "How the characteristic is measured: `variable` (a value against limits) or `attribute`\n(ok or not ok)."
+        },
+        "revision_state": {
+          "$ref": "#/$defs/RevisionState",
+          "description": "What the current drawing revision did to the characteristic."
+        },
+        "role": {
+          "$ref": "#/$defs/DimensionRole",
+          "description": "`normal`, `basic` or `reference`."
+        },
+        "sheet": {
+          "description": "Sheet number (from 1) of the region the characteristic was read from, else of its first\nballoon; null if it has neither.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The first region of the drawing the characteristic was read from, or null."
+        },
+        "status": {
+          "$ref": "#/$defs/CharacteristicStatus",
+          "description": "`proposed`, `accepted` or `verified`."
+        },
+        "tolerance_draft": {
+          "description": "True if the limits came from a tolerance table that is still a draft.",
+          "type": "boolean"
+        },
+        "tolerance_rule": {
+          "description": "Code of the rule that produced the limits: `explicit`, `fit`, `drawing_rule`, `general`,\n`decimal_rule`, `custom_table`, `manual`, `no_tolerance_defined`, or null if none was\nrecorded.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Unit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Unit of nominal, deviations and limits, or null."
+        },
+        "upper_deviation": {
+          "description": "Upper deviation as an exact decimal string, or null.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "upper_limit": {
+          "description": "Upper limit as an exact decimal string, or null.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "zone": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListZone"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Zone of the first balloon on the drawing frame, else of the center of the source\nregion; null without a zone grid or outside it."
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "kind",
+        "role",
+        "requirement_text",
+        "nominal",
+        "upper_deviation",
+        "lower_deviation",
+        "upper_limit",
+        "lower_limit",
+        "tolerance_draft",
+        "quantity",
+        "classification",
+        "inspection",
+        "result_type",
+        "inspect",
+        "status",
+        "origin",
+        "revision_state",
+        "comment",
+        "balloons"
+      ],
+      "type": "object"
+    },
+    "ListDrawing": {
+      "description": "The current drawing revision of the project.",
+      "properties": {
+        "file_name": {
+          "description": "File name at import, without directories.",
+          "type": "string"
+        },
+        "revision": {
+          "description": "Revision label of the drawing, for example `B`. Empty if unknown.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 of the imported file, 64 lowercase hex digits.",
+          "type": "string"
+        },
+        "sheets": {
+          "description": "The sheets of the revision in page order.",
+          "items": {
+            "$ref": "#/$defs/ListSheet"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "file_name",
+        "sha256",
+        "revision",
+        "sheets"
+      ],
+      "type": "object"
+    },
+    "ListProject": {
+      "description": "Part data of the project. Empty text means not set.",
+      "properties": {
+        "customer": {
+          "description": "Customer.",
+          "type": "string"
+        },
+        "order_reference": {
+          "description": "Order or purchase reference.",
+          "type": "string"
+        },
+        "part_name": {
+          "description": "Part name.",
+          "type": "string"
+        },
+        "part_number": {
+          "description": "Part number.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "part_number",
+        "part_name",
+        "customer",
+        "order_reference"
+      ],
+      "type": "object"
+    },
+    "ListSheet": {
+      "description": "One sheet of the current drawing revision.",
+      "properties": {
+        "height": {
+          "description": "Height in PDF user units, unrotated.",
+          "format": "double",
+          "type": "number"
+        },
+        "number": {
+          "description": "Sheet number, starting at 1: the page of the file.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unit": {
+          "$ref": "#/$defs/Unit",
+          "description": "Length unit of the dimensions on the sheet."
+        },
+        "width": {
+          "description": "Width in PDF user units (1/72 inch), unrotated.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "number",
+        "width",
+        "height",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "ListSource": {
+      "description": "The region of the drawing a characteristic was read from.",
+      "properties": {
+        "raw_text": {
+          "description": "Raw recognized text, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "region": {
+          "$ref": "#/$defs/OrientedBox",
+          "description": "Oriented box in sheet space: center, size before rotation and the angle in degrees."
+        },
+        "sheet": {
+          "description": "Sheet number, starting at 1.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "text_source": {
+          "$ref": "#/$defs/TextSource",
+          "description": "`manual`, `pdf_text` or `ocr` with the engine and its model version."
+        }
+      },
+      "required": [
+        "sheet",
+        "region",
+        "text_source"
+      ],
+      "type": "object"
+    },
+    "ListZone": {
+      "description": "A zone of the drawing frame.",
+      "properties": {
+        "column": {
+          "description": "Column label, for example `4`.",
+          "type": "string"
+        },
+        "label": {
+          "description": "Row label then column label as printed on the frame, for example `C4`.",
+          "type": "string"
+        },
+        "row": {
+          "description": "Row label, for example `C`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "column",
+        "row"
+      ],
+      "type": "object"
+    },
+    "OrientedBox": {
+      "additionalProperties": false,
+      "description": "Oriented bounding box in sheet space: center, size and rotation (data model `SourceRegion`).",
+      "properties": {
+        "angle": {
+          "description": "Rotation in degrees, counterclockwise as seen on the sheet, in the range (-180, 180].\n`0` is text read left to right, `90` is text read bottom to top.",
+          "format": "double",
+          "type": "number"
+        },
+        "center": {
+          "$ref": "#/$defs/Point",
+          "description": "Center of the box."
+        },
+        "size": {
+          "$ref": "#/$defs/Size",
+          "description": "Size of the box before rotation."
+        }
+      },
+      "required": [
+        "center",
+        "size",
+        "angle"
+      ],
+      "type": "object"
+    },
+    "Origin": {
+      "description": "How a characteristic came into the project (data model `origin`).",
+      "oneOf": [
+        {
+          "const": "manual",
+          "description": "Placed by hand.",
+          "type": "string"
+        },
+        {
+          "const": "box_select",
+          "description": "Read from a box the user drew (M2).",
+          "type": "string"
+        },
+        {
+          "const": "auto_detect",
+          "description": "Accepted from automatic detection (M4).",
+          "type": "string"
+        },
+        {
+          "const": "carried_over",
+          "description": "Carried over from an earlier drawing revision by the revision import (M6, FR-RVC-03).",
+          "type": "string"
+        }
+      ]
+    },
+    "Permille": {
+      "maximum": 1000,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "Point": {
+      "additionalProperties": false,
+      "description": "A point in sheet space.",
+      "properties": {
+        "x": {
+          "description": "Distance from the left sheet edge in PDF user units.",
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "description": "Distance from the top sheet edge in PDF user units.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "type": "object"
+    },
+    "ResultType": {
+      "description": "How a characteristic is measured (FR-MEA-06, M3 decision 4).",
+      "oneOf": [
+        {
+          "const": "auto",
+          "description": "Variable if the characteristic has a limit, otherwise attribute (default).",
+          "type": "string"
+        },
+        {
+          "const": "variable",
+          "description": "A measured value compared with the limits.",
+          "type": "string"
+        },
+        {
+          "const": "attribute",
+          "description": "OK or not OK, for go/no go and visual checks.",
+          "type": "string"
+        }
+      ]
+    },
+    "RevisionState": {
+      "description": "What a new drawing revision did to a characteristic (FR-RVC-03).\n\nSet by the revision import when it maps the characteristics of the old revision onto the\nnew one, and cleared back to `unchanged` by the user after review. In a project with one\nrevision every characteristic is `unchanged`.",
+      "oneOf": [
+        {
+          "const": "unchanged",
+          "description": "Found unchanged on the current revision, or never compared.",
+          "type": "string"
+        },
+        {
+          "const": "changed",
+          "description": "Found on the current revision with a different requirement; to be reviewed.",
+          "type": "string"
+        },
+        {
+          "const": "removed",
+          "description": "Not found on the current revision. The characteristic is kept with its number and\nresults; its balloons stay on the sheets of the old revision.",
+          "type": "string"
+        },
+        {
+          "const": "new",
+          "description": "First seen on the current revision.",
+          "type": "string"
+        }
+      ]
+    },
+    "Size": {
+      "additionalProperties": false,
+      "description": "A width and height in PDF user units.",
+      "properties": {
+        "height": {
+          "description": "Vertical extent; for an oriented box, along its own y axis before rotation.",
+          "format": "double",
+          "type": "number"
+        },
+        "width": {
+          "description": "Horizontal extent; for an oriented box, along its own x axis before rotation.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "type": "object"
+    },
+    "TextSource": {
+      "description": "Where the text of a source region came from (data model `SourceRegion`).",
+      "oneOf": [
+        {
+          "description": "Region drawn by the user; no text was read.",
+          "properties": {
+            "type": {
+              "const": "manual",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Text objects of the PDF.",
+          "properties": {
+            "type": {
+              "const": "pdf_text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Optical character recognition.",
+          "properties": {
+            "engine": {
+              "description": "OCR engine name.",
+              "type": "string"
+            },
+            "model_version": {
+              "description": "Model version of the engine.",
+              "type": "string"
+            },
+            "type": {
+              "const": "ocr",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "engine",
+            "model_version"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ToleranceModifier": {
+      "description": "A modifier after the tolerance value of a frame segment.",
+      "oneOf": [
+        {
+          "const": "maximum_material",
+          "description": "Maximum material requirement, circled `M`.",
+          "type": "string"
+        },
+        {
+          "const": "least_material",
+          "description": "Least material requirement, circled `L`.",
+          "type": "string"
+        },
+        {
+          "const": "regardless_of_feature_size",
+          "description": "Regardless of feature size, circled `S` (older drawings).",
+          "type": "string"
+        },
+        {
+          "const": "reciprocity",
+          "description": "Reciprocity requirement, circled `R`.",
+          "type": "string"
+        },
+        {
+          "const": "projected_zone",
+          "description": "Projected tolerance zone, circled `P`.",
+          "type": "string"
+        },
+        {
+          "const": "free_state",
+          "description": "Free state, circled `F`.",
+          "type": "string"
+        },
+        {
+          "const": "tangent_plane",
+          "description": "Tangent plane, circled `T`.",
+          "type": "string"
+        },
+        {
+          "const": "unequally_disposed",
+          "description": "Unequally disposed profile, circled `U`.",
+          "type": "string"
+        },
+        {
+          "const": "statistical",
+          "description": "Statistical tolerance, `ST`.",
+          "type": "string"
+        },
+        {
+          "const": "continuous_feature",
+          "description": "Continuous feature, `CF`.",
+          "type": "string"
+        },
+        {
+          "const": "common_zone",
+          "description": "Common zone, `CZ`.",
+          "type": "string"
+        },
+        {
+          "const": "separate_zones",
+          "description": "Separate zones, `SZ`.",
+          "type": "string"
+        }
+      ]
+    },
+    "Unit": {
+      "description": "Unit of a nominal value and its limits.",
+      "oneOf": [
+        {
+          "const": "mm",
+          "description": "Millimeter.",
+          "type": "string"
+        },
+        {
+          "const": "in",
+          "description": "Inch.",
+          "type": "string"
+        },
+        {
+          "const": "deg",
+          "description": "Degree of angle (decimal degrees).",
+          "type": "string"
+        }
+      ]
+    },
+    "ZoneShape": {
+      "description": "Shape of the tolerance zone, from the sign before the tolerance value.",
+      "oneOf": [
+        {
+          "const": "width",
+          "description": "No sign: the zone is a width between two lines or planes.",
+          "type": "string"
+        },
+        {
+          "const": "diameter",
+          "description": "Diameter sign: a cylindrical or circular zone.",
+          "type": "string"
+        },
+        {
+          "const": "spherical_diameter",
+          "description": "Spherical diameter sign: a spherical zone.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The characteristic list of a project.",
+  "properties": {
+    "characteristics": {
+      "description": "The characteristics in display number order, rejected ones left out. Equal numbers keep\nthe placement order.",
+      "items": {
+        "$ref": "#/$defs/ListCharacteristic"
+      },
+      "type": "array"
+    },
+    "drawing": {
+      "$ref": "#/$defs/ListDrawing",
+      "description": "The current drawing revision."
+    },
+    "format": {
+      "const": "dimo.characteristics",
+      "description": "Always `dimo.characteristics`.",
+      "type": "string"
+    },
+    "format_version": {
+      "description": "Version of this format, currently 1.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "project": {
+      "$ref": "#/$defs/ListProject",
+      "description": "The part the drawing describes."
+    }
+  },
+  "required": [
+    "format",
+    "format_version",
+    "project",
+    "drawing",
+    "characteristics"
+  ],
+  "title": "CharacteristicList",
+  "type": "object"
+}

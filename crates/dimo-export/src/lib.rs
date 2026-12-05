@@ -4,7 +4,7 @@
 //! issued; MF D.4).
 //!
 //! Formats: ballooned PDF (FR-EXP-01, D-33), the characteristic list as CSV or XLSX
-//! (FR-EXP-09, D-32), and the check sheet and inspection report as PDF or XLSX (FR-EXP-04).
+//! (FR-EXP-09, D-32) or as JSON for other systems (FR-AUT-02), and the check sheet and inspection report as PDF or XLSX (FR-EXP-04).
 //! The bytes depend only on the [`Source`] and the [`RenderOptions`]: dates written into the
 //! files come from the project, never from a clock (FR-EXP-11, rule 11).
 //!
@@ -12,6 +12,7 @@
 //! `dimo-pdf` (ballooned PDF). It does no file IO; writing the bytes is the job of the
 //! caller's [`run::Sink`].
 
+mod characteristics_json;
 mod plan;
 pub mod run;
 
@@ -23,6 +24,11 @@ use dimo_pdf::{BalloonOutput, ImageSource, PdfDate, PdfEngine, PdfError, project
 use dimo_report::{ReportError, ReportModel, ReportOptions, TemplateSet};
 use serde::{Deserialize, Serialize};
 
+pub use characteristics_json::{
+    CharacteristicList, FORMAT as CHARACTERISTICS_FORMAT,
+    FORMAT_VERSION as CHARACTERISTICS_FORMAT_VERSION, ListBalloon, ListCharacteristic, ListDrawing,
+    ListProject, ListSheet, ListSource, ListZone, schema_json as characteristics_schema_json,
+};
 pub use run::{
     BeginError, Begun, Cancelled, MissingDrawing, PendingIssue, ProduceError, RecordError,
     Recorded, Sink, Snapshot, Step, Stored, begin, produce,
@@ -42,6 +48,8 @@ pub enum ExportFormat {
     Csv,
     /// The characteristic list as an Excel workbook.
     Xlsx,
+    /// The characteristic list as JSON for other systems (FR-AUT-02).
+    CharacteristicsJson,
     /// The check sheet as PDF (FR-EXP-04).
     CheckSheetPdf,
     /// The check sheet as an Excel workbook.
@@ -54,10 +62,11 @@ pub enum ExportFormat {
 
 impl ExportFormat {
     /// Every format, in menu order.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::BalloonedPdf,
         Self::Csv,
         Self::Xlsx,
+        Self::CharacteristicsJson,
         Self::CheckSheetPdf,
         Self::CheckSheetXlsx,
         Self::InspectionReportPdf,
@@ -77,7 +86,7 @@ impl ExportFormat {
     /// Report kind and file format, `None` for the drawing and list exports.
     pub const fn report(self) -> Option<(ReportKind, ReportFormat)> {
         match self {
-            Self::BalloonedPdf | Self::Csv | Self::Xlsx => None,
+            Self::BalloonedPdf | Self::Csv | Self::Xlsx | Self::CharacteristicsJson => None,
             Self::CheckSheetPdf => Some((ReportKind::CheckSheet, ReportFormat::Pdf)),
             Self::CheckSheetXlsx => Some((ReportKind::CheckSheet, ReportFormat::Xlsx)),
             Self::InspectionReportPdf => Some((ReportKind::InspectionReport, ReportFormat::Pdf)),
@@ -95,6 +104,7 @@ impl ExportFormat {
         match self {
             Self::BalloonedPdf | Self::CheckSheetPdf | Self::InspectionReportPdf => "pdf",
             Self::Csv => "csv",
+            Self::CharacteristicsJson => "json",
             Self::Xlsx | Self::CheckSheetXlsx | Self::InspectionReportXlsx => "xlsx",
         }
     }
@@ -104,6 +114,7 @@ impl ExportFormat {
         match self {
             Self::BalloonedPdf | Self::CheckSheetPdf | Self::InspectionReportPdf => "PDF",
             Self::Csv => "CSV",
+            Self::CharacteristicsJson => "JSON",
             Self::Xlsx | Self::CheckSheetXlsx | Self::InspectionReportXlsx => "Excel",
         }
     }
@@ -112,7 +123,7 @@ impl ExportFormat {
     pub fn file_name(self, stem: &str) -> String {
         let suffix = match self {
             Self::BalloonedPdf => "ballooned",
-            Self::Csv | Self::Xlsx => "characteristics",
+            Self::Csv | Self::Xlsx | Self::CharacteristicsJson => "characteristics",
             Self::CheckSheetPdf | Self::CheckSheetXlsx => "check-sheet",
             Self::InspectionReportPdf | Self::InspectionReportXlsx => "inspection-report",
         };
@@ -266,6 +277,11 @@ impl Prepared {
         match options.format {
             ExportFormat::Csv => CsvListExporter.export(source.project, &list, &mut bytes)?,
             ExportFormat::Xlsx => XlsxListExporter.export(source.project, &list, &mut bytes)?,
+            ExportFormat::CharacteristicsJson => {
+                bytes = CharacteristicList::of(source.project)
+                    .to_json()
+                    .into_bytes();
+            }
             ExportFormat::BalloonedPdf => bytes = ballooned(source, options.balloons, pdf)?,
             ExportFormat::CheckSheetPdf
             | ExportFormat::CheckSheetXlsx
@@ -332,6 +348,7 @@ mod tests {
                 "part_ballooned.pdf",
                 "part_characteristics.csv",
                 "part_characteristics.xlsx",
+                "part_characteristics.json",
                 "part_check-sheet.pdf",
                 "part_check-sheet.xlsx",
                 "part_inspection-report.pdf",

@@ -1,0 +1,447 @@
+---
+source: crates/dimo-export/tests/characteristics_json.rs
+expression: "CharacteristicList::of(&project()).to_json()"
+---
+{
+  "format": "dimo.characteristics",
+  "format_version": 1,
+  "project": {
+    "part_number": "BR-2041",
+    "part_name": "Bracket, left",
+    "customer": "Example Machines Ltd",
+    "order_reference": "PO 88-1203"
+  },
+  "drawing": {
+    "file_name": "bracket_rev-B.pdf",
+    "sha256": "3f9a1c0e5b7d24a8c6e1f0b9d8a7c6e5f4d3c2b1a09f8e7d6c5b4a3928170615",
+    "revision": "B",
+    "sheets": [
+      {
+        "number": 1,
+        "width": 1191.0,
+        "height": 842.0,
+        "unit": "mm"
+      }
+    ]
+  },
+  "characteristics": [
+    {
+      "id": "00000000-0000-0000-0000-000000000004",
+      "number": "1",
+      "kind": "diameter",
+      "role": "normal",
+      "requirement_text": "⌀30 H7",
+      "nominal": "30",
+      "upper_deviation": "0.021",
+      "lower_deviation": "0",
+      "upper_limit": "30.021",
+      "lower_limit": "30.000",
+      "unit": "mm",
+      "fit": "H7",
+      "tolerance_rule": "fit",
+      "tolerance_draft": true,
+      "geometric": null,
+      "quantity": 1,
+      "classification": "none",
+      "inspection": {
+        "method": "CMM",
+        "gauge": "Bore gauge 18-35",
+        "sampling": "",
+        "frequency": ""
+      },
+      "result_type": "variable",
+      "inspect": true,
+      "status": "accepted",
+      "origin": "manual",
+      "revision_state": "unchanged",
+      "parent": null,
+      "comment": "",
+      "sheet": 1,
+      "zone": {
+        "label": "B3",
+        "column": "3",
+        "row": "B"
+      },
+      "balloons": [
+        {
+          "sheet": 1,
+          "zone": {
+            "label": "B3",
+            "column": "3",
+            "row": "B"
+          },
+          "position": {
+            "x": 700.0,
+            "y": 300.0
+          },
+          "anchor": {
+            "x": 690.0,
+            "y": 320.0
+          }
+        },
+        {
+          "sheet": 1,
+          "zone": null,
+          "position": {
+            "x": 20.0,
+            "y": 20.0
+          },
+          "anchor": {
+            "x": 30.0,
+            "y": 30.0
+          }
+        }
+      ],
+      "source": {
+        "sheet": 1,
+        "region": {
+          "center": {
+            "x": 100.0,
+            "y": 100.0
+          },
+          "size": {
+            "width": 40.0,
+            "height": 10.0
+          },
+          "angle": 0.0
+        },
+        "text_source": {
+          "type": "pdf_text"
+        },
+        "raw_text": "⌀30 H7"
+      },
+      "confidence": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000003",
+      "number": "2",
+      "kind": "linear",
+      "role": "normal",
+      "requirement_text": "12.5 +0.1/-0.2",
+      "nominal": "12.5",
+      "upper_deviation": "0.1",
+      "lower_deviation": "-0.2",
+      "upper_limit": "12.6",
+      "lower_limit": "12.3",
+      "unit": "mm",
+      "fit": null,
+      "tolerance_rule": "explicit",
+      "tolerance_draft": false,
+      "geometric": null,
+      "quantity": 1,
+      "classification": "none",
+      "inspection": {
+        "method": "Caliper",
+        "gauge": "",
+        "sampling": "",
+        "frequency": ""
+      },
+      "result_type": "variable",
+      "inspect": true,
+      "status": "accepted",
+      "origin": "manual",
+      "revision_state": "unchanged",
+      "parent": null,
+      "comment": "",
+      "sheet": 1,
+      "zone": {
+        "label": "A1",
+        "column": "1",
+        "row": "A"
+      },
+      "balloons": [],
+      "source": {
+        "sheet": 1,
+        "region": {
+          "center": {
+            "x": 80.0,
+            "y": 70.0
+          },
+          "size": {
+            "width": 30.0,
+            "height": 8.0
+          },
+          "angle": 90.0
+        },
+        "text_source": {
+          "type": "manual"
+        },
+        "raw_text": null
+      },
+      "confidence": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000005",
+      "number": "3",
+      "kind": "angle",
+      "role": "normal",
+      "requirement_text": "45°",
+      "nominal": "45",
+      "upper_deviation": null,
+      "lower_deviation": null,
+      "upper_limit": "45.5",
+      "lower_limit": "44.5",
+      "unit": "deg",
+      "fit": null,
+      "tolerance_rule": "general",
+      "tolerance_draft": false,
+      "geometric": null,
+      "quantity": 1,
+      "classification": "none",
+      "inspection": {
+        "method": "",
+        "gauge": "",
+        "sampling": "",
+        "frequency": ""
+      },
+      "result_type": "variable",
+      "inspect": true,
+      "status": "accepted",
+      "origin": "manual",
+      "revision_state": "unchanged",
+      "parent": null,
+      "comment": "",
+      "sheet": null,
+      "zone": null,
+      "balloons": [],
+      "source": null,
+      "confidence": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000006",
+      "number": "4",
+      "kind": "thread",
+      "role": "normal",
+      "requirement_text": "2X M8x1.25-6H",
+      "nominal": null,
+      "upper_deviation": null,
+      "lower_deviation": null,
+      "upper_limit": null,
+      "lower_limit": null,
+      "unit": null,
+      "fit": null,
+      "tolerance_rule": null,
+      "tolerance_draft": false,
+      "geometric": null,
+      "quantity": 2,
+      "classification": "none",
+      "inspection": {
+        "method": "",
+        "gauge": "Thread plug gauge M8",
+        "sampling": "",
+        "frequency": ""
+      },
+      "result_type": "attribute",
+      "inspect": true,
+      "status": "accepted",
+      "origin": "manual",
+      "revision_state": "unchanged",
+      "parent": null,
+      "comment": "",
+      "sheet": null,
+      "zone": null,
+      "balloons": [],
+      "source": null,
+      "confidence": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000007",
+      "number": "5",
+      "kind": "geometric",
+      "role": "normal",
+      "requirement_text": "Ra 1.6",
+      "nominal": null,
+      "upper_deviation": null,
+      "lower_deviation": null,
+      "upper_limit": "1.6",
+      "lower_limit": null,
+      "unit": "mm",
+      "fit": null,
+      "tolerance_rule": "explicit",
+      "tolerance_draft": false,
+      "geometric": {
+        "kind": "single",
+        "segments": [
+          {
+            "symbol": "flatness",
+            "zone_shape": "width",
+            "tolerance": "0.05",
+            "modifiers": [],
+            "extra": [],
+            "primary": null,
+            "secondary": null,
+            "tertiary": null
+          }
+        ]
+      },
+      "quantity": 1,
+      "classification": "none",
+      "inspection": {
+        "method": "Roughness tester",
+        "gauge": "",
+        "sampling": "",
+        "frequency": ""
+      },
+      "result_type": "variable",
+      "inspect": true,
+      "status": "accepted",
+      "origin": "manual",
+      "revision_state": "unchanged",
+      "parent": null,
+      "comment": "",
+      "sheet": null,
+      "zone": null,
+      "balloons": [],
+      "source": null,
+      "confidence": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000008",
+      "number": "6",
+      "kind": "linear",
+      "role": "normal",
+      "requirement_text": "80",
+      "nominal": "80",
+      "upper_deviation": null,
+      "lower_deviation": null,
+      "upper_limit": null,
+      "lower_limit": null,
+      "unit": "mm",
+      "fit": null,
+      "tolerance_rule": "no_tolerance_defined",
+      "tolerance_draft": false,
+      "geometric": null,
+      "quantity": 1,
+      "classification": "none",
+      "inspection": {
+        "method": "",
+        "gauge": "",
+        "sampling": "",
+        "frequency": ""
+      },
+      "result_type": "variable",
+      "inspect": true,
+      "status": "accepted",
+      "origin": "manual",
+      "revision_state": "unchanged",
+      "parent": null,
+      "comment": "",
+      "sheet": null,
+      "zone": null,
+      "balloons": [],
+      "source": null,
+      "confidence": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-000000000009",
+      "number": "7",
+      "kind": "linear",
+      "role": "normal",
+      "requirement_text": "(60)",
+      "nominal": "60",
+      "upper_deviation": null,
+      "lower_deviation": null,
+      "upper_limit": null,
+      "lower_limit": null,
+      "unit": "mm",
+      "fit": null,
+      "tolerance_rule": "no_tolerance_defined",
+      "tolerance_draft": false,
+      "geometric": null,
+      "quantity": 1,
+      "classification": "none",
+      "inspection": {
+        "method": "",
+        "gauge": "",
+        "sampling": "",
+        "frequency": ""
+      },
+      "result_type": "attribute",
+      "inspect": false,
+      "status": "accepted",
+      "origin": "manual",
+      "revision_state": "unchanged",
+      "parent": null,
+      "comment": "",
+      "sheet": null,
+      "zone": null,
+      "balloons": [],
+      "source": null,
+      "confidence": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000000a",
+      "number": "8",
+      "kind": "linear",
+      "role": "normal",
+      "requirement_text": "20.00",
+      "nominal": "20.00",
+      "upper_deviation": null,
+      "lower_deviation": null,
+      "upper_limit": "20.05",
+      "lower_limit": "19.95",
+      "unit": "mm",
+      "fit": null,
+      "tolerance_rule": "decimal_rule",
+      "tolerance_draft": false,
+      "geometric": null,
+      "quantity": 1,
+      "classification": "none",
+      "inspection": {
+        "method": "",
+        "gauge": "",
+        "sampling": "",
+        "frequency": ""
+      },
+      "result_type": "variable",
+      "inspect": true,
+      "status": "accepted",
+      "origin": "manual",
+      "revision_state": "unchanged",
+      "parent": null,
+      "comment": "",
+      "sheet": null,
+      "zone": null,
+      "balloons": [],
+      "source": null,
+      "confidence": null
+    },
+    {
+      "id": "00000000-0000-0000-0000-00000000000c",
+      "number": "10",
+      "kind": "linear",
+      "role": "normal",
+      "requirement_text": "-0.5 offset",
+      "nominal": "-0.5",
+      "upper_deviation": null,
+      "lower_deviation": null,
+      "upper_limit": "-0.4",
+      "lower_limit": "-0.6",
+      "unit": "in",
+      "fit": null,
+      "tolerance_rule": "manual",
+      "tolerance_draft": false,
+      "geometric": null,
+      "quantity": 1,
+      "classification": "none",
+      "inspection": {
+        "method": "",
+        "gauge": "",
+        "sampling": "",
+        "frequency": ""
+      },
+      "result_type": "variable",
+      "inspect": true,
+      "status": "accepted",
+      "origin": "manual",
+      "revision_state": "unchanged",
+      "parent": null,
+      "comment": "",
+      "sheet": null,
+      "zone": null,
+      "balloons": [],
+      "source": null,
+      "confidence": null
+    }
+  ]
+}
