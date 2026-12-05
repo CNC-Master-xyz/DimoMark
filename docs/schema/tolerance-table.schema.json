@@ -20,6 +20,37 @@
         }
       ]
     },
+    "Bounds": {
+      "additionalProperties": false,
+      "description": "A range written with the bound keys of a row: at most one lower bound (`min_inclusive` or\n`min_exclusive`) and at most one upper bound (`max_inclusive` or `max_exclusive`).",
+      "properties": {
+        "max_exclusive": {
+          "default": null,
+          "description": "Upper bound, the bound itself does not belong to the range.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": "string"
+        },
+        "max_inclusive": {
+          "default": null,
+          "description": "Upper bound, the bound itself belongs to the range.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": "string"
+        },
+        "min_exclusive": {
+          "default": null,
+          "description": "Lower bound, the bound itself does not belong to the range.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": "string"
+        },
+        "min_inclusive": {
+          "default": null,
+          "description": "Lower bound, the bound itself belongs to the range.",
+          "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "Cell": {
       "description": "Exact decimal number as a string, e.g. \"0.021\", or \"-\" where the source defines no value.",
       "pattern": "^-?[0-9]+(\\.[0-9]+)?$|^-$",
@@ -55,6 +86,41 @@
         }
       ]
     },
+    "GeometricCharacteristic": {
+      "description": "Geometric characteristic a `geometric` part holds general tolerances for (FR-TOL-03).",
+      "oneOf": [
+        {
+          "const": "straightness",
+          "description": "Straightness of a line.",
+          "type": "string"
+        },
+        {
+          "const": "flatness",
+          "description": "Flatness of a surface.",
+          "type": "string"
+        },
+        {
+          "const": "parallelism",
+          "description": "Parallelism of two features.",
+          "type": "string"
+        },
+        {
+          "const": "perpendicularity",
+          "description": "Perpendicularity of two features.",
+          "type": "string"
+        },
+        {
+          "const": "symmetry",
+          "description": "Symmetry of a feature to a datum.",
+          "type": "string"
+        },
+        {
+          "const": "circular_run_out",
+          "description": "Circular run-out, radial or axial.",
+          "type": "string"
+        }
+      ]
+    },
     "Part": {
       "additionalProperties": false,
       "description": "One `[[part]]`: a range table.",
@@ -69,6 +135,17 @@
             }
           ],
           "description": "Dimension type, required for `symmetric` parts and absent otherwise."
+        },
+        "characteristics": {
+          "description": "Geometric characteristics the values hold for, required for `geometric` parts and\nabsent otherwise. Each characteristic is in at most one part of a table.",
+          "items": {
+            "$ref": "#/$defs/GeometricCharacteristic"
+          },
+          "minItems": 1,
+          "type": [
+            "array",
+            "null"
+          ]
         },
         "columns": {
           "description": "Column names, unique within the part.",
@@ -126,6 +203,17 @@
           "minLength": 1,
           "type": "string"
         },
+        "thickness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Bounds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Workpiece thickness range the part holds for, in the unit of the table. Only for\n`symmetric` parts. A table may then hold several parts for one dimension type, one per\nthickness range, ascending and without gaps (thermal cutting, FR-TOL-05)."
+        },
         "title": {
           "default": null,
           "description": "Short human readable name.",
@@ -176,6 +264,11 @@
           "const": "override",
           "description": "Fundamental deviations that replace the computed one for a single tolerance class in a\nsize range (special cases of ISO 286). Columns are tolerance classes such as `M6`.",
           "type": "string"
+        },
+        {
+          "const": "geometric",
+          "description": "A value `t` is the width of a geometric tolerance zone (FR-TOL-03). Columns are\ntolerance classes. Used by general and custom tables.",
+          "type": "string"
         }
       ]
     },
@@ -190,6 +283,16 @@
         {
           "const": "shorter_leg",
           "description": "The length of the shorter leg of an angle.",
+          "type": "string"
+        },
+        {
+          "const": "shorter_side",
+          "description": "The length of the shorter of the two sides that form a right angle (geometric parts).",
+          "type": "string"
+        },
+        {
+          "const": "longer_side",
+          "description": "The length of the longer side of a surface (geometric parts).",
           "type": "string"
         }
       ]
@@ -250,7 +353,7 @@
       "oneOf": [
         {
           "const": "draft",
-          "description": "Drafted, not yet checked. Limits from draft tables carry a warning badge, and a\nrelease build is blocked while any shipped table is a draft.",
+          "description": "Drafted, not yet checked. Limits from draft tables carry a warning badge, and a\nrelease build leaves draft tables out (ADR 0011).",
           "type": "string"
         },
         {

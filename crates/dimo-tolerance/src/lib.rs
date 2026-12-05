@@ -8,7 +8,8 @@
 //! [`interpret`] turns a parsed callout into nominal, deviations, limits and a structured
 //! derivation with the precedence of FR-TOL-01, using a [`ToleranceContext`] built from the
 //! project tolerance settings and a [`TableSet`]. [`explain`] renders a derivation as English
-//! or German text (FR-TOL-08).
+//! or German text (FR-TOL-08). [`general`] reads general tolerance designations such as
+//! `ISO 2768-mK` and answers general geometric tolerances (FR-TOL-03, FR-TOL-05).
 
 pub mod context;
 pub mod designation;
@@ -16,6 +17,7 @@ pub mod error;
 pub mod explain;
 pub mod fit;
 pub mod format;
+pub mod general;
 pub mod interpret;
 pub mod load;
 pub mod table;
@@ -26,9 +28,14 @@ pub use context::{
 };
 pub use designation::{Fit, Grade};
 pub use error::TableError;
-pub use explain::{ExplainValues, explain};
+pub use explain::{ExplainValues, explain, explain_geometric};
 pub use fit::{FitError, FitLimits};
-pub use format::{AppliesTo, Feature, RangeOf, Status, TableKind, ValueUnit};
+pub use format::{
+    AppliesTo, Feature, GeometricCharacteristic, RangeOf, Status, TableKind, ValueUnit,
+};
+pub use general::{ClassChoice, GeneralDesignation, general_geometric};
 pub use interpret::{Interpretation, Measures, Note, interpret, interpret_with};
-pub use load::{SHIPPED, TableSet, load_custom_table, load_dir, shipped_tables};
-pub use table::{Bound, GeneralTolerance, LookupError, Range, Table};
+pub use load::{
+    DRAFT_TABLES_INCLUDED, SHIPPED, TableSet, load_custom_table, load_dir, shipped_tables,
+};
+pub use table::{Bound, GeneralTolerance, GeometricTolerance, LookupError, Range, Table};

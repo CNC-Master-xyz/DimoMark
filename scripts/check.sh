@@ -50,8 +50,8 @@ else
 fi
 
 if [[ -d data/tolerances ]]; then
-  # D-43: fails with DIMO_RELEASE=1 or on a tag build while a shipped table is a draft,
-  # only warns otherwise.
+  # D-43: fails with DIMO_RELEASE=1 or on a tag build while a required table is a draft,
+  # only warns otherwise. Other drafts are left out of release builds (ADR 0011).
   step "tolerance tables release gate"
   ./scripts/test-check-table-status.sh
   ./scripts/check-table-status.sh

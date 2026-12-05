@@ -1651,7 +1651,9 @@ export type InterpreterNote =
 /**  An angle whose shorter leg is unknown, so angular general tolerances cannot apply. */
 "shorter_leg_unknown" | 
 /**  A fit pair such as `H7/g6` names two features; no limits. */
-"fit_pair";
+"fit_pair" | 
+/**  The general tolerance goes by workpiece thickness (ISO 9013) and the thickness is unknown. */
+"thickness_unknown";
 
 /**  Why a file could not be read or written, as far as the operating system tells. */
 export type IoReason = 

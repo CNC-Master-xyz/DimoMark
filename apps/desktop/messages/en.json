@@ -282,6 +282,7 @@
   "shorter_leg_manual_kept": "Leg stored. The limits were entered by hand and stay.",
   "shorter_leg_unreadable": "Leg stored. The requirement text is not a dimension, so it gives no limits.",
   "note_fit_pair": "Fit pair: it names a hole and a shaft. Capture them as two characteristics.",
+  "note_thickness_unknown": "Thermal cutting: the workpiece thickness is unknown, so the general tolerance is not applied. Enter the limits by hand.",
   "proposal_parse_error": "Not read as a callout (character {position}: {expected}). Accepting keeps the text only.",
   "proposal_not_inspected": "Reference or basic dimension, not inspected",
   "proposal_accept": "Accept",

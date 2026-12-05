@@ -1,0 +1,79 @@
+# General geometric tolerances for features without individual tolerance indications.
+# Format: data/tolerances/README.md, schema: docs/schema/tolerance-table.schema.json.
+# DRAFT (D-43): values drafted by the agent from its knowledge of the standard. The owner checks
+# every value against his Tabellenbuch; only he changes the status.
+# All values are widths of the tolerance zone in mm.
+
+[table]
+id = "iso-2768-2"
+title = "ISO 2768-2 general geometric tolerances"
+standard = "ISO 2768-2"
+edition = "1989"
+kind = "general"
+unit = "mm"
+version = 1
+status = "draft"
+source = "ISO 2768-2:1989, tables 1, 2, 3 and 4"
+
+# By the length of the line for straightness, and by the longer side of the surface or the
+# diameter of a circular surface for flatness.
+[[part]]
+id = "straightness_flatness"
+title = "Straightness and flatness"
+source = "table 1"
+kind = "geometric"
+characteristics = ["straightness", "flatness"]
+value_unit = "mm"
+columns = ["H", "K", "L"]
+rows = [
+  { max_inclusive = "10", values = ["0.02", "0.05", "0.1"] },
+  { min_exclusive = "10", max_inclusive = "30", values = ["0.05", "0.1", "0.2"] },
+  { min_exclusive = "30", max_inclusive = "100", values = ["0.1", "0.2", "0.4"] },
+  { min_exclusive = "100", max_inclusive = "300", values = ["0.2", "0.4", "0.8"] },
+  { min_exclusive = "300", max_inclusive = "1000", values = ["0.3", "0.6", "1.2"] },
+  { min_exclusive = "1000", max_inclusive = "3000", values = ["0.4", "0.8", "1.6"] },
+]
+
+# By the length of the shorter of the two sides that form the right angle.
+[[part]]
+id = "perpendicularity"
+title = "Perpendicularity"
+source = "table 2"
+kind = "geometric"
+characteristics = ["perpendicularity"]
+range_of = "shorter_side"
+value_unit = "mm"
+columns = ["H", "K", "L"]
+rows = [
+  { max_inclusive = "100", values = ["0.2", "0.4", "0.6"] },
+  { min_exclusive = "100", max_inclusive = "300", values = ["0.3", "0.6", "1"] },
+  { min_exclusive = "300", max_inclusive = "1000", values = ["0.4", "0.8", "1.5"] },
+  { min_exclusive = "1000", max_inclusive = "3000", values = ["0.5", "1", "2"] },
+]
+
+# By the length of the shorter of the two features.
+[[part]]
+id = "symmetry"
+title = "Symmetry"
+source = "table 3"
+kind = "geometric"
+characteristics = ["symmetry"]
+value_unit = "mm"
+columns = ["H", "K", "L"]
+rows = [
+  { max_inclusive = "100", values = ["0.5", "0.6", "0.6"] },
+  { min_exclusive = "100", max_inclusive = "300", values = ["0.5", "0.6", "1"] },
+  { min_exclusive = "300", max_inclusive = "1000", values = ["0.5", "0.8", "1.5"] },
+  { min_exclusive = "1000", max_inclusive = "3000", values = ["0.5", "1", "2"] },
+]
+
+# One value per class for any size.
+[[part]]
+id = "circular_run_out"
+title = "Circular run-out"
+source = "table 4"
+kind = "geometric"
+characteristics = ["circular_run_out"]
+value_unit = "mm"
+columns = ["H", "K", "L"]
+rows = [{ values = ["0.1", "0.2", "0.5"] }]

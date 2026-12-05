@@ -1,0 +1,7 @@
+---
+source: crates/dimo-tolerance/tests/general.rs
+expression: "both(\"callout: 1500, ISO 13920-B\", &i)"
+---
+callout: 1500, ISO 13920-B
+en: No tolerance on the drawing. General tolerance iso-13920 version 1, class B, part linear. Nominal 1500 mm is in the range over 1000 up to and including 2000 mm, so ±4 mm. The table is a draft and not verified yet.
+de: Keine Toleranz in der Zeichnung. Allgemeintoleranz iso-13920 Version 1, Klasse B, Teil linear. Nennmaß 1500 mm liegt im Bereich über 1000 bis einschließlich 2000 mm, daher ±4 mm. Die Tabelle ist ein Entwurf und noch nicht geprüft.
