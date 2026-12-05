@@ -39,6 +39,7 @@ pub mod profile;
 pub mod project;
 pub mod proposal;
 pub mod report;
+pub mod result_import;
 pub mod sheet;
 pub mod sheet_map;
 pub mod source;
@@ -104,6 +105,12 @@ pub use proposal::{
 };
 pub use report::{
     IssuedReport, ReportFormat, ReportInfo, ReportInfoField, ReportKind, TemplateRef,
+};
+pub use result_import::{
+    ConflictPolicy, DecimalSign, ImportConflict, ImportIssue, ImportIssueReason, ImportLayout,
+    ImportMapping, ImportPlan, ImportPreview, ImportProfile, MappingProblem, ProfileNameError,
+    ResultTable, check_profile_name, detect_decimal, normalize_number, plan_import,
+    suggest_mapping,
 };
 pub use sheet::{
     DrawingRevision, IgnoredRegion, Rotation, Scale, Sha256Hex, Sheet, SheetField, SheetKind,
