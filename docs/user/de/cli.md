@@ -142,7 +142,58 @@ wird als fehlgeschlagen gemeldet.
 [`docs/schema/characteristics.schema.json`](../../schema/characteristics.schema.json). Ein neuer
 Schlüssel ändert die Version nicht; ein entfernter Schlüssel oder einer mit anderer Bedeutung
 schon. Ein lesendes Programm prüft also die Version und ignoriert Schlüssel, die es nicht kennt.
-Die Schlüssel sind englisch, ein Beispiel steht in der [englischen Fassung](../en/cli.md).
+Die Schlüssel sind englisch. Ein Beispiel:
+
+```json
+{
+  "format": "dimo.characteristics",
+  "format_version": 1,
+  "project": { "part_number": "BR-2041", "part_name": "Bracket, left", "customer": "...", "order_reference": "..." },
+  "drawing": {
+    "file_name": "bracket_rev-B.pdf",
+    "sha256": "3f9a...0615",
+    "revision": "B",
+    "sheets": [ { "number": 1, "width": 1191.0, "height": 842.0, "unit": "mm" } ]
+  },
+  "characteristics": [
+    {
+      "id": "00000000-0000-0000-0000-000000000004",
+      "number": "1",
+      "kind": "diameter",
+      "role": "normal",
+      "requirement_text": "⌀30 H7",
+      "nominal": "30",
+      "upper_deviation": "0.021",
+      "lower_deviation": "0",
+      "upper_limit": "30.021",
+      "lower_limit": "30.000",
+      "unit": "mm",
+      "fit": "H7",
+      "tolerance_rule": "fit",
+      "tolerance_draft": true,
+      "geometric": null,
+      "quantity": 1,
+      "classification": "none",
+      "inspection": { "method": "CMM", "gauge": "", "sampling": "", "frequency": "" },
+      "result_type": "variable",
+      "inspect": true,
+      "status": "accepted",
+      "origin": "manual",
+      "revision_state": "unchanged",
+      "parent": null,
+      "comment": "",
+      "sheet": 1,
+      "zone": { "label": "B3", "column": "3", "row": "B" },
+      "balloons": [ { "sheet": 1, "zone": { "label": "B3", "column": "3", "row": "B" },
+                      "position": { "x": 700.0, "y": 300.0 }, "anchor": { "x": 690.0, "y": 320.0 } } ],
+      "source": { "sheet": 1, "region": { "center": { "x": 100.0, "y": 100.0 },
+                  "size": { "width": 40.0, "height": 10.0 }, "angle": 0.0 },
+                  "text_source": { "type": "pdf_text" }, "raw_text": "⌀30 H7" },
+      "confidence": null
+    }
+  ]
+}
+```
 
 - **Exakte Zahlen.** `nominal`, die Abmaße und die Grenzen sind Dezimalzahlen als Text, genau wie
   in der Projektdatei, mit der gespeicherten Stellenzahl (`"30.000"` bleibt `"30.000"`), oder

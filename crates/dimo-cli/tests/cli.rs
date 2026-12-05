@@ -80,7 +80,15 @@ fn corpus_drawing() -> PathBuf {
 
 /// A synthetic drawing with a frame, zone labels and a title block, written to `dir`.
 fn synthetic_drawing(dir: &Path) -> PathBuf {
-    let drawing = dimo_synth::generate_with(3, 6, dimo_synth::Options { layout: true }).unwrap();
+    let drawing = dimo_synth::generate_with(
+        3,
+        6,
+        dimo_synth::Options {
+            layout: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
     let path = dir.join(format!("{}.pdf", drawing.name));
     fs::write(&path, drawing.pdf).unwrap();
     path

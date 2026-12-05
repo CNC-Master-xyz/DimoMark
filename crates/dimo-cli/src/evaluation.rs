@@ -87,6 +87,45 @@ pub fn run(
     seeds: RangeInclusive<u64>,
 ) -> Result<Evaluation, EvalError> {
     let mut evaluation = Evaluation::default();
+    for drawing in corpus_drawings(corpus)? {
+        evaluate(
+            engine,
+            &mut evaluation,
+            &drawing.name,
+            drawing.pdf,
+            &drawing.truth,
+        )?;
+    }
+    for seed in seeds {
+        let drawing = dimo_synth::generate(seed, SYNTH_COUNT).map_err(|e| EvalError::Synth {
+            seed,
+            message: e.to_string(),
+        })?;
+        evaluate(
+            engine,
+            &mut evaluation,
+            &drawing.name,
+            drawing.pdf,
+            &drawing.truth,
+        )?;
+    }
+    Ok(evaluation)
+}
+
+/// A corpus drawing with its truth.
+pub(crate) struct CorpusDrawing {
+    /// Truth file name without `.truth.json`.
+    pub name: String,
+    /// The PDF file.
+    pub pdf: Vec<u8>,
+    /// The truth file.
+    pub truth: TruthFile,
+}
+
+/// Every `*.truth.json` in `<corpus>/truth` with its drawing below `corpus`, hash checked, in
+/// file name order.
+pub(crate) fn corpus_drawings(corpus: &Path) -> Result<Vec<CorpusDrawing>, EvalError> {
+    let mut drawings = Vec::new();
     for path in truth_files(&corpus.join("truth"))? {
         let truth = read_truth(&path)?;
         let name = path
@@ -110,22 +149,9 @@ pub fn run(
                 found,
             });
         }
-        evaluate(engine, &mut evaluation, &name, pdf, &truth)?;
+        drawings.push(CorpusDrawing { name, pdf, truth });
     }
-    for seed in seeds {
-        let drawing = dimo_synth::generate(seed, SYNTH_COUNT).map_err(|e| EvalError::Synth {
-            seed,
-            message: e.to_string(),
-        })?;
-        evaluate(
-            engine,
-            &mut evaluation,
-            &drawing.name,
-            drawing.pdf,
-            &drawing.truth,
-        )?;
-    }
-    Ok(evaluation)
+    Ok(drawings)
 }
 
 fn evaluate(

@@ -242,7 +242,7 @@ fn size(rng: &mut Rng, lo: u32, hi: u32, max_scale: u32) -> Decimal {
     Decimal::new(mantissa, scale)
 }
 
-fn linear_m(size: Decimal) -> Decimal {
+pub(crate) fn linear_m(size: Decimal) -> Decimal {
     LINEAR_M
         .iter()
         .find(|(max, _)| size <= Decimal::from(*max))
@@ -257,7 +257,7 @@ fn radius_chamfer_m(size: Decimal) -> Decimal {
 }
 
 /// General tolerance note shared by the untoleranced forms.
-fn general_note() -> String {
+pub(crate) fn general_note() -> String {
     format!("Limits from ISO 2768-1 class {GENERAL_CLASS} (generator table, draft, D-43).")
 }
 

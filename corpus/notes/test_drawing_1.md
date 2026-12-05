@@ -95,3 +95,13 @@ Measured with `dimo-pdf` (`Document::vector_paths`) and `dimo-detect` (`layout::
 - **Title block.** Ruled lines from x 1102.0 and y 1071.4 to the frame corner. Its right and bottom edges are the frame lines themselves. Fields with a value: units (phrase), projection (phrase), scale `1:1`. `MATERIAL` and `FINISH` share one cell and both are empty, `SURFACE FINISH` stands below the tolerance notes in one cell and is empty: a label must never take a neighbouring label or the text above it as its value.
 - **Title block note as a requirement.** Truth characteristic c24 (`BREAK ALL SHARP EDGES AND REMOVE BURRS`) lies inside the title block. Excluding the title block from dimension detection is right, but note detection must still look into it (spec 08 stage 3, FR-CHR-07).
 - **Tables and views.** No ruled table besides the title block. The geometry separates into four clusters (two in the upper half, two in the lower half).
+
+## Auto detect (A.2, 2026-12-05)
+
+Measured with `dimo-detect` (`pipeline::detect_sheet`) and the tolerance engine, a new project's settings. Regression tests: `crates/dimo-detect/tests/auto_detect_corpus.rs`, `crates/dimo-cli/tests/auto_detect_evaluation.rs`. Report: `cargo run -p dimo-cli -- eval auto-detect`.
+
+- **Found: 23 of 24 truth characteristics**, each with the right kind, nominal, limits, tolerance rule and inspect flag (against the draft truth). 23 proposals, no false positive.
+- **The miss is c24**, the note `BREAK ALL SHARP EDGES AND REMOVE BURRS` in the title block. Auto detect proposes dimensions only; notes are a later step (A.3). The two runs of the note are reported as uncovered text in a layout region.
+- **Grouping.** The four callouts with stacked deviations (`Ø30 H7`, `100`, `90.0°`, `Ø8 f7`) are joined from three runs each. The gap between main text and deviations is 0 to 0.26 em. The column `31.05`, `52.61`, `71.04`, `86.16` stays four dimensions: the lines are 4.7 units apart, close enough for a limit pair, but the values rise downward and differ too much.
+- **Excluded by the layout.** 25 runs of the title block and 16 zone labels. Without the zone grid the labels `1` to `4` would be proposed as linear sizes, eight false positives; the letters do not parse.
+- **Confidence.** All 23 proposals are at 900 permille or above. That says little: the sheet has only clean PDF text with line work next to every dimension.

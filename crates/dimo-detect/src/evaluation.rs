@@ -331,7 +331,7 @@ pub fn evaluate_drawing(
 
 /// The proposal read again with the shorter leg the user enters on the card (T2.9a): the same
 /// reading as `read_callout_text` with the leg, applied to the proposal's tolerance fields.
-fn enter_shorter_leg(
+pub(crate) fn enter_shorter_leg(
     mut p: Proposal,
     leg: Length,
     thickness: Option<Length>,

@@ -228,9 +228,15 @@ pub fn run(
     }
     for seed in seeds {
         let synth = |message: String| EvalError::Synth { seed, message };
-        let drawing =
-            dimo_synth::generate_with(seed, SYNTH_COUNT, dimo_synth::Options { layout: true })
-                .map_err(|e| synth(e.to_string()))?;
+        let drawing = dimo_synth::generate_with(
+            seed,
+            SYNTH_COUNT,
+            dimo_synth::Options {
+                layout: true,
+                ..dimo_synth::Options::default()
+            },
+        )
+        .map_err(|e| synth(e.to_string()))?;
         let json = drawing
             .layout_json
             .as_deref()

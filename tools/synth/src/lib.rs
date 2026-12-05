@@ -15,6 +15,11 @@
 //! title block, and the drawing carries their truth (see [`sheet_layout`]). Without the option
 //! the output of a seed is byte for byte what it was before the option existed.
 //!
+//! With [`Options::clutter`] (A.2) the sheet also holds what auto detect has to cope with
+//! besides one tidy callout per cell: neighbouring dimensions, a hole callout in three text
+//! objects, and text that is no dimension (see [`clutter`]). The extra characteristics follow
+//! the callouts in the truth; [`Drawing::forms`] covers the callouts only.
+//!
 //! Determinism (AGENTS.md rule 11): all choices come from a seeded generator implemented here,
 //! the PDF has no Info dictionary, no document ID and no dates, and all numbers are formatted
 //! with fixed precision. Same seed, count and tool version give byte identical files.
@@ -54,11 +59,13 @@ pub const SHEET_HEIGHT: f64 = 595.0;
 const MAIN_SIZE: f64 = 10.0;
 const DEV_SIZE: f64 = 7.0;
 mod callout;
+pub mod clutter;
 pub mod sheet_layout;
 mod stress;
 
 use callout::{Callout, DEGREE, MINUS, OSLASH, PLUS_MINUS, Slot, make_callout};
 pub use callout::{FITS, Form, GENERAL_CLASS, GENERAL_TABLE, GENERAL_TABLE_VERSION};
+pub use clutter::{Distractor, DistractorKind};
 pub use sheet_layout::SheetLayoutTruth;
 pub use stress::{STRESS_SHEET_HEIGHT, STRESS_SHEET_WIDTH, generate_stress};
 
@@ -77,8 +84,11 @@ pub struct Drawing {
     pub truth_json: String,
     /// The truth file as a value.
     pub truth: TruthFile,
-    /// The form of each characteristic, in truth order.
+    /// The form of each callout, in truth order. With [`Options::clutter`] the truth holds
+    /// more characteristics after the callouts; they have no form.
     pub forms: Vec<Form>,
+    /// Text that is no characteristic, if [`Options::clutter`] was set.
+    pub distractors: Vec<Distractor>,
     /// Frame, zones and title block, if [`Options::layout`] was set.
     pub layout: Option<SheetLayoutTruth>,
     /// The layout truth file as pretty printed JSON with a trailing newline, if
@@ -92,6 +102,9 @@ pub struct Options {
     /// Draw a frame with zone labels and a title block (A.1). The drawing is then named
     /// `synth_layout_<seed>` and its callouts sit above the title block.
     pub layout: bool,
+    /// Draw neighbouring dimensions, a hole callout in three text objects and text that is no
+    /// dimension (A.2, see [`clutter`]). The drawing name then ends in `_clutter_<seed>`.
+    pub clutter: bool,
 }
 
 /// Errors from [`generate`].
@@ -121,6 +134,7 @@ pub fn generate(seed: u64, count: usize) -> Result<Drawing, SynthError> {
 
 /// Generate a drawing with `count` callouts (1 to 15) from `seed`, with the extras of
 /// `options`.
+#[allow(clippy::too_many_lines, reason = "one linear layout of the sheet")]
 pub fn generate_with(seed: u64, count: usize, options: Options) -> Result<Drawing, SynthError> {
     if !(1..=MAX_COUNT).contains(&count) {
         return Err(SynthError::BadCount(count));
@@ -139,6 +153,7 @@ pub fn generate_with(seed: u64, count: usize, options: Options) -> Result<Drawin
     let mut content = String::new();
     let mut characteristics = Vec::new();
     let mut forms = Vec::new();
+    let mut cells = Vec::new();
     for index in 0..count {
         let cell_x = MARGIN + (index % COLUMNS) as f64 * cell_w;
         let cell_y = MARGIN + (index / COLUMNS) as f64 * cell_h;
@@ -169,18 +184,34 @@ pub fn generate_with(seed: u64, count: usize, options: Options) -> Result<Drawin
         for part in &parts {
             text(&mut content, part);
         }
+        cells.push(clutter::CellPlace {
+            x: cell_x,
+            y: cell_y,
+            callout: (!rotated).then(|| {
+                (
+                    region.center.x + region.size.width / 2.0,
+                    r2(cell_y + cell_h * 0.65) - 6.0,
+                )
+            }),
+        });
         forms.push(callout.form);
         characteristics.push(into_truth(callout, index, region));
     }
+    let distractors = if options.clutter {
+        clutter::draw(&mut content, seed, &cells, &mut characteristics)
+    } else {
+        Vec::new()
+    };
     let layout = options
         .layout
         .then(|| sheet_layout::draw(&mut content, seed));
-    let pdf = write_pdf(&content);
+    let pdf = write_pdf(&content, options.clutter);
 
-    let name = if options.layout {
-        format!("synth_layout_{seed}")
-    } else {
-        format!("synth_{seed}")
+    let name = match (options.layout, options.clutter) {
+        (false, false) => format!("synth_{seed}"),
+        (true, false) => format!("synth_layout_{seed}"),
+        (false, true) => format!("synth_clutter_{seed}"),
+        (true, true) => format!("synth_layout_clutter_{seed}"),
     };
     let truth = TruthFile {
         format_version: TRUTH_FORMAT_VERSION,
@@ -217,6 +248,7 @@ pub fn generate_with(seed: u64, count: usize, options: Options) -> Result<Drawin
         truth_json,
         truth,
         forms,
+        distractors,
         layout,
         layout_json,
     })
@@ -380,9 +412,9 @@ fn glyph_width(c: char) -> f64 {
         '-' | '(' | ')' | 'r' => 333.0,
         DEGREE => 400.0,
         OSLASH | 'G' => 778.0,
-        'C' | 'D' | 'H' | 'R' => 722.0,
+        'C' | 'D' | 'H' | 'R' | 'U' => 722.0,
         'E' | 'X' => 667.0,
-        'F' => 611.0,
+        'F' | 'T' => 611.0,
         'M' | 'm' => 833.0,
         'c' | 'k' | 's' | 'x' => 500.0,
         'j' => 222.0,
@@ -470,18 +502,31 @@ end
 end
 ";
 
-/// Assemble the PDF by hand: six objects, no compression, no Info, no ID, no dates.
-fn write_pdf(content: &str) -> Vec<u8> {
-    let objects: [String; 6] = [
+/// Assemble the PDF by hand: six objects, no compression, no Info, no ID, no dates. With
+/// `second_font` a seventh object is the font `/F2` (Courier, same encoding), for the clutter
+/// of the auto detect evaluation; without it the bytes are what they always were.
+fn write_pdf(content: &str, second_font: bool) -> Vec<u8> {
+    const ENCODING: &str = "/Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [128 /minus /Oslash /plusminus] >> /ToUnicode 6 0 R";
+    let fonts = if second_font {
+        "/F1 5 0 R /F2 7 0 R"
+    } else {
+        "/F1 5 0 R"
+    };
+    let mut objects: Vec<String> = vec![
         "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
         format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {SHEET_WIDTH} {SHEET_HEIGHT}] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>"
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {SHEET_WIDTH} {SHEET_HEIGHT}] /Resources << /Font << {fonts} >> >> /Contents 4 0 R >>"
         ),
         stream(content),
-        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [128 /minus /Oslash /plusminus] >> /ToUnicode 6 0 R >>".to_string(),
+        format!("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica {ENCODING} >>"),
         stream(TO_UNICODE),
     ];
+    if second_font {
+        objects.push(format!(
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Courier {ENCODING} >>"
+        ));
+    }
     let mut pdf = b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n".to_vec();
     let mut offsets = Vec::new();
     for (i, body) in objects.iter().enumerate() {

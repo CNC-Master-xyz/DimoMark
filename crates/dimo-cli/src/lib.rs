@@ -3,6 +3,7 @@
 //! The commands of the binary are plain functions here, each returning an [`error::Output`]
 //! (standard output, standard error, exit code) or an [`error::CliError`]; only `main` prints.
 
+pub mod auto_evaluation;
 pub mod batch;
 pub mod detect;
 pub mod env;

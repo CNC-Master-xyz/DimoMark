@@ -14,21 +14,37 @@
 //! A.1 adds [`layout`]: sheet layout analysis from text runs and vector paths (drawing frame,
 //! zone grid, title block fields, ruled tables, view clusters; spec 08 stage 3, FR-DOC-06,
 //! FR-DOC-08), with [`layout::evaluation`] to compare it with a layout truth file.
+//!
+//! A.2 adds auto detect: [`grouping`] joins the text runs of a sheet into callouts (spec 08
+//! stage 5, FR-REC-09), [`pipeline`] turns them into proposals with a confidence per field
+//! ([`detect_sheet`], FR-REC-03, FR-REC-10) and reports the text no proposal covers, and
+//! [`pipeline::evaluation`] measures recall, precision, field accuracy and calibration against
+//! truth files. [`pipeline::special`] is the extension point for callouts that are not plain
+//! dimensions (task A.3).
 
 pub mod box_select;
 pub mod evaluation;
+pub mod grouping;
 pub mod interpret;
 pub mod layout;
+pub mod pipeline;
 pub mod read;
 pub mod reinterpret;
 
 pub use box_select::{BoxSelectContext, Proposed, box_select, box_select_with_notes};
+pub use grouping::{
+    GroupQuality, Grouping, TokenCluster, TokenGroup, cluster_tokens, group_tokens,
+};
 pub use interpret::{
     CALLOUT_ONLY_ENGINE, CalloutOnly, Interpretation, Interpreter, TOLERANCE_ENGINE,
     ToleranceEngine,
 };
 pub use layout::{
     LayoutInput, LayoutOptions, LayoutWords, SheetLayout, analyze_layout, detect_layout,
+};
+pub use pipeline::{
+    DETECT_ENGINE, DetectContext, DetectScope, DetectionResult, SheetDetection, SheetInput,
+    UncoveredReason, UncoveredText, detect_sheet, detect_sheet_with, detect_tokens,
 };
 pub use read::{PARSER_ENGINE, Reading, read_callout};
 pub use reinterpret::{
