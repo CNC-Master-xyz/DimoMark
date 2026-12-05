@@ -14,11 +14,13 @@ import type {
   ProjectPatched,
   Proposal,
   ReviewBatch,
+  ReviewBatchSizes,
   ReviewCounts,
   ReviewEntry,
   ReviewFilter,
   ReviewQueue,
   SheetCoverage,
+  SheetId,
 } from "$lib/ipc/bindings";
 import type { Result } from "$lib/ipc/result";
 import { SHEET_ID, emptyProject, status } from "$lib/stores/fixtures";
@@ -108,7 +110,14 @@ export function queueOf(entries: ReviewEntry[]): ReviewQueue {
 export function fakeReview(queue: ReviewQueue = queueOf([])) {
   const filters: ReviewFilter[] = [];
   const batches: ReviewBatch[] = [];
-  const state = { queue, coverage: null as SheetCoverage | null, explanation: "explained" };
+  /** The arguments of every batch size question: threshold, sheet filter, reject sheet. */
+  const sizeAsks: [number, SheetId | null, SheetId | null][] = [];
+  const state = {
+    queue,
+    coverage: null as SheetCoverage | null,
+    explanation: "explained",
+    sizes: { accept_above: 2, reject_sheet: 3, discard_rejected: 1 } as ReviewBatchSizes,
+  };
   const patched = (): ProjectPatched => ({
     session: 1,
     revision: 1,
@@ -130,8 +139,12 @@ export function fakeReview(queue: ReviewQueue = queueOf([])) {
     sheetCoverageOf: () =>
       ok(state.coverage ?? { sheet: SHEET_ID, has_text: true, runs: 0, uncovered: [] }),
     coverageCounts: () => ok<CoverageCount[]>([{ sheet: SHEET_ID, has_text: true, uncovered: 3 }]),
+    reviewBatchSizes: (threshold, sheet, rejectSheet) => {
+      sizeAsks.push([threshold, sheet, rejectSheet]);
+      return ok(state.sizes);
+    },
   };
-  return { api, state, filters, batches };
+  return { api, state, filters, batches, sizeAsks };
 }
 
 /** The project side: records commands, holds a project with `proposals`. */

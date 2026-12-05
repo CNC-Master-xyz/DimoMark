@@ -180,6 +180,12 @@ export const commands = {
 	 */
 	reviewBacklog: () => typedError<ReviewBacklog, CommandError>(__TAURI_INVOKE("review_backlog")),
 	/**
+	 *  How many proposals each batch step would act on, for the buttons of the Review tab: accept
+	 *  at or above `threshold` and discard rejected on `sheet` (`null` for all), reject on
+	 *  `reject_sheet`.
+	 */
+	reviewBatchSizes: (threshold: Permille, sheet: string | null, rejectSheet: string | null) => typedError<ReviewBatchSizes, CommandError>(__TAURI_INVOKE("review_batch_sizes", { threshold, sheet, rejectSheet })),
+	/**
 	 *  The explanation of the limits of queue entry `item` in `language` (FR-TOL-08), for the
 	 *  review card; `null` without a derivation.
 	 */
@@ -3586,6 +3592,20 @@ sheet: SheetId } |
 { type: "discard_rejected"; 
 /**  Only this sheet; `null` for all. */
 sheet: SheetId | null };
+
+/**
+ *  How many proposals each batch step would act on, for the labels and the disabled state of
+ *  its buttons. The same selection as [`batch_command`], so a button never names a count the
+ *  step does not act on.
+ */
+export type ReviewBatchSizes = {
+	/**  [`ReviewBatch::AcceptAbove`] with the given threshold and sheet filter. */
+	accept_above: number,
+	/**  [`ReviewBatch::RejectSheet`] on the given sheet; 0 without one. */
+	reject_sheet: number,
+	/**  [`ReviewBatch::DiscardRejected`] with the sheet filter. */
+	discard_rejected: number,
+};
 
 /**  Number of entries per review state. */
 export type ReviewCounts = {

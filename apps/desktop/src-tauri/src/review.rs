@@ -17,7 +17,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use dimo_core::review::{ReviewBatch, batch_command};
+use dimo_core::review::{ReviewBatch, ReviewBatchSizes, batch_command, batch_sizes};
 use dimo_core::truth::TruthFile;
 use dimo_core::{
     Command, Confidence, ConfidenceField, FieldConfidence, Language, Origin, Permille, Project,
@@ -36,7 +36,8 @@ use crate::session::{AppSession, ProjectPatched};
 use crate::tiles::TileState;
 
 /// The text of drawing pages for the coverage view, read once per page: the text layer of a
-/// drawing never changes, only what covers it does.
+/// drawing never changes, only what covers it does. Holds the pages of the last drawing asked
+/// for.
 #[derive(Debug, Default)]
 pub struct TextCache {
     pages: Mutex<HashMap<(Sha256Hex, usize), Arc<SheetText>>>,
@@ -64,10 +65,11 @@ impl TextCache {
             Some(doc) => read_sheet_text(&doc, page)?,
             None => SheetText::default(),
         });
-        self.pages
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(key, Arc::clone(&text));
+        let mut pages = self.pages.lock().unwrap_or_else(PoisonError::into_inner);
+        // Only the pages of one drawing are kept: the cache does not grow with every drawing
+        // opened in a session.
+        pages.retain(|(d, _), _| d == drawing);
+        pages.insert(key, Arc::clone(&text));
         Ok(text)
     }
 }
@@ -195,6 +197,24 @@ pub async fn review_backlog(app: AppHandle) -> Result<ReviewBacklog, CommandErro
     with_session(app, move |_, session| {
         let project = session.project().ok_or(CommandError::NoProject)?;
         Ok(dimo_core::review_backlog(project))
+    })
+    .await
+}
+
+/// How many proposals each batch step would act on, for the buttons of the Review tab: accept
+/// at or above `threshold` and discard rejected on `sheet` (`null` for all), reject on
+/// `reject_sheet`.
+#[tauri::command]
+#[specta::specta]
+pub async fn review_batch_sizes(
+    app: AppHandle,
+    threshold: Permille,
+    sheet: Option<SheetId>,
+    reject_sheet: Option<SheetId>,
+) -> Result<ReviewBatchSizes, CommandError> {
+    with_session(app, move |_, session| {
+        let project = session.project().ok_or(CommandError::NoProject)?;
+        Ok(batch_sizes(project, threshold, sheet, reject_sheet))
     })
     .await
 }

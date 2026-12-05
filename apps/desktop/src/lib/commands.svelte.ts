@@ -622,8 +622,7 @@ export const COMMANDS = {
     icon: icons.reviewReject,
     description: () => m.cmd_review_reject_sheet_desc(),
     disabled: () =>
-      needIdle() ??
-      (reviewStore.openOn(reviewStore.rejectTarget) === 0 ? m.reason_review_none_on_sheet() : null),
+      needIdle() ?? (reviewStore.rejectableCount === 0 ? m.reason_review_none_on_sheet() : null),
     run: () => {
       const sheet = reviewStore.rejectTarget;
       return sheet === undefined ? false : reviewStore.rejectSheet(sheet);

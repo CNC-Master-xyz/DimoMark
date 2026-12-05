@@ -85,6 +85,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             recognition::set_typed_callout_text,
             review::review_queue,
             review::review_backlog,
+            review::review_batch_sizes,
             review::review_explanation,
             review::review_batch,
             review::sheet_coverage_of,

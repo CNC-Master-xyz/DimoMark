@@ -255,18 +255,17 @@ fn proposal_entry(project: &Project, pending: &PendingProposal) -> Placed {
 }
 
 fn characteristic_entry(project: &Project, c: &Characteristic) -> Placed {
-    let source = c
-        .sources
-        .iter()
-        .find(|s| project.is_current_sheet(s.sheet))
-        .or_else(|| c.sources.first());
+    // A source on the current revision first, then a balloon on it, and only then a source of
+    // an older revision (its sheet is not shown, but the entry keeps its text region).
+    let source = c.sources.iter().find(|s| project.is_current_sheet(s.sheet));
     let balloon = project
         .balloons_of(c.id)
         .find(|b| project.is_current_sheet(b.sheet));
-    let (sheet, region, position) = match (source, balloon) {
-        (Some(s), _) => (Some(s.sheet), Some(s.region), Some(s.region.center)),
-        (None, Some(b)) => (Some(b.sheet), None, Some(b.position)),
-        (None, None) => (None, None, None),
+    let (sheet, region, position) = match (source, balloon, c.sources.first()) {
+        (Some(s), _, _) => (Some(s.sheet), Some(s.region), Some(s.region.center)),
+        (None, Some(b), _) => (Some(b.sheet), None, Some(b.position)),
+        (None, None, Some(old)) => (Some(old.sheet), Some(old.region), Some(old.region.center)),
+        (None, None, None) => (None, None, None),
     };
     Placed {
         sheet_index: sheet.and_then(|s| sheet_index(project, s)),
@@ -424,32 +423,73 @@ pub enum ReviewBatch {
     },
 }
 
-/// The document command of `batch`, or `None` when it would change nothing.
-pub fn batch_command(project: &Project, batch: ReviewBatch) -> Option<Command> {
+/// The proposals `batch` acts on, in reading order.
+fn batch_ids(project: &Project, batch: ReviewBatch) -> Vec<ProposalId> {
     match batch {
         ReviewBatch::AcceptAbove { threshold, sheet } => {
-            let ids = pending_in_reading_order(project, sheet, |p| {
+            pending_in_reading_order(project, sheet, |p| {
                 !p.rejected
                     && p.proposal
                         .confidence
                         .as_ref()
                         .is_some_and(|c| c.overall >= threshold)
-            });
-            (!ids.is_empty()).then_some(Command::AcceptPending {
-                ids,
-                insert_after: None,
             })
         }
         ReviewBatch::RejectSheet { sheet } => {
-            let ids = pending_in_reading_order(project, Some(sheet), |p| !p.rejected);
-            (!ids.is_empty()).then_some(Command::SetProposalsRejected {
-                ids,
-                rejected: true,
-            })
+            pending_in_reading_order(project, Some(sheet), |p| !p.rejected)
         }
         ReviewBatch::DiscardRejected { sheet } => {
-            let ids = pending_in_reading_order(project, sheet, |p| p.rejected);
-            (!ids.is_empty()).then_some(Command::DiscardProposals { ids })
+            pending_in_reading_order(project, sheet, |p| p.rejected)
         }
+    }
+}
+
+/// The document command of `batch`, or `None` when it would change nothing.
+pub fn batch_command(project: &Project, batch: ReviewBatch) -> Option<Command> {
+    let ids = batch_ids(project, batch);
+    if ids.is_empty() {
+        return None;
+    }
+    Some(match batch {
+        ReviewBatch::AcceptAbove { .. } => Command::AcceptPending {
+            ids,
+            insert_after: None,
+        },
+        ReviewBatch::RejectSheet { .. } => Command::SetProposalsRejected {
+            ids,
+            rejected: true,
+        },
+        ReviewBatch::DiscardRejected { .. } => Command::DiscardProposals { ids },
+    })
+}
+
+/// How many proposals each batch step would act on, for the labels and the disabled state of
+/// its buttons. The same selection as [`batch_command`], so a button never names a count the
+/// step does not act on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub struct ReviewBatchSizes {
+    /// [`ReviewBatch::AcceptAbove`] with the given threshold and sheet filter.
+    pub accept_above: u32,
+    /// [`ReviewBatch::RejectSheet`] on the given sheet; 0 without one.
+    pub reject_sheet: u32,
+    /// [`ReviewBatch::DiscardRejected`] with the sheet filter.
+    pub discard_rejected: u32,
+}
+
+/// The sizes of the batch steps for accept `threshold`, the queue's sheet filter `sheet` and
+/// the sheet "reject sheet" acts on.
+pub fn batch_sizes(
+    project: &Project,
+    threshold: Permille,
+    sheet: Option<SheetId>,
+    reject_sheet: Option<SheetId>,
+) -> ReviewBatchSizes {
+    let size = |batch| u32::try_from(batch_ids(project, batch).len()).unwrap_or(u32::MAX);
+    ReviewBatchSizes {
+        accept_above: size(ReviewBatch::AcceptAbove { threshold, sheet }),
+        reject_sheet: reject_sheet.map_or(0, |sheet| size(ReviewBatch::RejectSheet { sheet })),
+        discard_rejected: size(ReviewBatch::DiscardRejected { sheet }),
     }
 }

@@ -23,8 +23,10 @@ function keepsKey(target: EventTarget | null, key: string): boolean {
 }
 
 /**
- * Runs the review shortcut of a key press in the queue or the card. Returns whether it acted;
- * the caller then prevents the default.
+ * Runs the review shortcut of a key press in the queue, the card or on the drawing of the
+ * Review tab. Returns whether the key is a review key, also when its command is disabled (Enter
+ * without an entry, Delete on a rejected one): the caller then prevents the default, so the key
+ * never falls through to the drawing shortcut it shares (Delete removing selected balloons).
  */
 export function runReviewKey(
   event: KeyInput & { target: EventTarget | null; isComposing?: boolean },
@@ -35,5 +37,9 @@ export function runReviewKey(
   }
   const shortcut = matchShortcut(event, mac, "review");
   const id = shortcut === null ? undefined : commandForShortcut(shortcut.action);
-  return id !== undefined && runCommand(id);
+  if (id === undefined) {
+    return false;
+  }
+  runCommand(id);
+  return true;
 }

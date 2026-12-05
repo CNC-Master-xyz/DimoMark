@@ -42,6 +42,20 @@ describe("review store (A.10, FR-REV-01 to FR-REV-04)", () => {
     expect(store.reveal?.region.center).toEqual({ x: 120, y: 80 });
   });
 
+  it("moves on at once, so keys pressed in a row act on successive entries", async () => {
+    const { project, store } = setup();
+    await store.refresh();
+    // No await between the two: the second key comes before Rust answered the first.
+    const first = store.accept();
+    const second = store.reject();
+    await Promise.all([first, second]);
+    expect(project.commands).toEqual([
+      { type: "accept_pending", ids: ["p1"], insert_after: null },
+      { type: "set_status", ids: ["c2"], status: "rejected" },
+    ]);
+    expect(store.activeKey).toBe("proposal:p3");
+  });
+
   it("rejects and verifies characteristics by their review state", async () => {
     const { project, store } = setup();
     await store.refresh();
@@ -112,12 +126,17 @@ describe("review store (A.10, FR-REV-01 to FR-REV-04)", () => {
       pending("p4", null),
     ]);
     expect(store.threshold).toBe(900);
-    expect(store.aboveThreshold).toBe(1);
+    // The counts on the buttons come from Rust, which counts with the batch's own rule.
+    expect(store.aboveThreshold).toBe(0);
+    await store.refresh();
+    expect(rust.sizeAsks.at(-1)).toEqual([900, null, SHEET_ID]);
+    expect(store.aboveThreshold).toBe(2);
+    expect(store.rejectableCount).toBe(3);
     expect(store.rejectedCount).toBe(1);
-    expect(store.openOn(SHEET_ID)).toBe(3);
     store.setThreshold(455.4);
     expect(store.threshold).toBe(455);
-    expect(store.aboveThreshold).toBe(2);
+    await store.refresh();
+    expect(rust.sizeAsks.at(-1)).toEqual([455, null, SHEET_ID]);
     await store.acceptAbove();
     await store.rejectSheet(SHEET_ID);
     await store.discardRejected();

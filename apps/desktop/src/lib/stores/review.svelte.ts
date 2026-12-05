@@ -21,10 +21,11 @@ import {
   type Language,
   type OrientedBox,
   type Patch,
-  type PendingProposal,
+  type Permille,
   type Project,
   type ProjectPatched,
   type ReviewBatch,
+  type ReviewBatchSizes,
   type ReviewEntry,
   type ReviewFilter,
   type ReviewItem,
@@ -47,6 +48,11 @@ export interface ReviewApi {
   reviewQueue(filter: ReviewFilter): Promise<Result<ReviewQueue>>;
   reviewExplanation(item: ReviewItem, language: Language): Promise<Result<string | null>>;
   reviewBatch(batch: ReviewBatch): Promise<Result<ProjectPatched>>;
+  reviewBatchSizes(
+    threshold: Permille,
+    sheet: SheetId | null,
+    rejectSheet: SheetId | null,
+  ): Promise<Result<ReviewBatchSizes>>;
   sheetCoverageOf(sheet: SheetId): Promise<Result<SheetCoverage>>;
   coverageCounts(): Promise<Result<CoverageCount[]>>;
 }
@@ -119,6 +125,8 @@ export class ReviewStore {
   coverage = $state.raw<SheetCoverage | null>(null);
   /** Uncovered text per sheet while {@link coverageOn}, for the badges of the sheet tabs. */
   counts = $state.raw<readonly CoverageCount[]>([]);
+  /** What the batch steps would act on, from Rust; `null` before the first answer. */
+  sizes = $state.raw<ReviewBatchSizes | null>(null);
   /** The uncovered run picked in the coverage list. */
   pickedText = $state<string | null>(null);
   /** The last request to show a region in the viewport. */
@@ -208,7 +216,28 @@ export class ReviewStore {
         this.counts = result?.status === "ok" ? result.data : [];
       },
     });
-    this.#followers = [queue, explanation, coverage, counts] as Followed<unknown, unknown>[];
+    const sizes = new Followed<
+      { threshold: Permille; sheet: SheetId | null; reject: SheetId | null; revision: number },
+      Result<ReviewBatchSizes>
+    >({
+      key: () => {
+        void project.session;
+        if (project.project === null || !context.shown()) {
+          return null;
+        }
+        return {
+          threshold: this.threshold,
+          sheet: this.sheet,
+          reject: this.rejectTarget ?? null,
+          revision: project.revision,
+        };
+      },
+      load: (k) => callCommand(() => api.reviewBatchSizes(k.threshold, k.sheet, k.reject)),
+      deliver: (result) => {
+        this.sizes = result?.status === "ok" ? result.data : null;
+      },
+    });
+    this.#followers = [queue, explanation, coverage, counts, sizes] as Followed<unknown, unknown>[];
   }
 
   #stop: (() => void) | null = null;
@@ -336,17 +365,22 @@ export class ReviewStore {
     if (entry === null || command === null) {
       return false;
     }
-    const after = moveOn ? this.#after(entry) : null;
-    const patch = await this.#project.execute(command);
-    if (patch === undefined) {
-      return false;
-    }
+    // Move on before Rust answers, so a key held down or pressed again at once acts on the next
+    // entry and never sends the same decision twice. A refused command comes back to the entry.
+    const before = itemKey(entry.item);
     if (moveOn) {
-      this.activeKey = after;
+      this.activeKey = this.#after(entry);
       const shown = this.active;
       if (shown !== null) {
         this.showEntry(shown);
       }
+    }
+    const patch = await this.#project.execute(command);
+    if (patch === undefined) {
+      if (moveOn) {
+        this.activeKey = before;
+      }
+      return false;
     }
     return true;
   }
@@ -498,34 +532,22 @@ export class ReviewStore {
     return this.#batch({ type: "discard_rejected", sheet: this.sheet });
   }
 
-  /** Pending proposals on the filtered sheet (all sheets without a filter). */
-  #pending(sheet: SheetId | null): PendingProposal[] {
-    return (this.#project.project?.proposals ?? []).filter(
-      (p) => sheet === null || p.proposal.source.sheet === sheet,
-    );
-  }
-
   /**
-   * Open proposals at or above the threshold on the filtered sheet: how many the batch accept
-   * takes, to name it on the button and to disable it when there are none.
+   * How many proposals the batch accept takes (Rust counts with the batch's own rule), to name
+   * it on the button and to disable it when there are none.
    */
   get aboveThreshold(): number {
-    return this.#pending(this.sheet).filter(
-      (p) =>
-        !p.rejected &&
-        p.proposal.confidence !== null &&
-        p.proposal.confidence.overall >= this.threshold,
-    ).length;
+    return this.sizes?.accept_above ?? 0;
   }
 
-  /** Rejected proposals on the filtered sheet. */
+  /** Rejected proposals on the filtered sheet: what "Discard rejected" removes. */
   get rejectedCount(): number {
-    return this.#pending(this.sheet).filter((p) => p.rejected).length;
+    return this.sizes?.discard_rejected ?? 0;
   }
 
-  /** Open proposals on `sheet`. */
-  openOn(sheet: SheetId | undefined): number {
-    return sheet === undefined ? 0 : this.#pending(sheet).filter((p) => !p.rejected).length;
+  /** Open proposals on {@link rejectTarget}: what "Reject sheet" rejects. */
+  get rejectableCount(): number {
+    return this.sizes?.reject_sheet ?? 0;
   }
 
   /** The sheet "Reject sheet" acts on: the filtered one, else the shown one. */

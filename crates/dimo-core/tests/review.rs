@@ -7,13 +7,14 @@
 mod common;
 
 use dimo_core::characteristic::FieldValue;
-use dimo_core::review::{ReviewBatch, batch_command};
+use dimo_core::review::{ReviewBatch, ReviewBatchSizes, batch_command, batch_sizes};
 use dimo_core::{
     BalloonPlacement, CharacteristicKind, CharacteristicStatus, Command, Confidence,
     ConfidenceField, Document, FieldConfidence, FixedEnvironment, OrientedBox, Origin, Permille,
-    Point, Proposal, ProposalId, ReviewFilter, ReviewItem, ReviewStateFilter, SheetId, Size,
-    SourceRegion, TextSource, review_backlog, review_queue,
+    Point, Proposal, ProposalId, ReviewFilter, ReviewItem, ReviewStateFilter, RevisionId, SheetId,
+    Size, SourceRegion, TextSource, review_backlog, review_queue,
 };
+use uuid::Uuid;
 
 fn fresh() -> (Document, FixedEnvironment) {
     let mut env = common::env();
@@ -325,4 +326,118 @@ fn batch_commands_are_built_from_the_project() {
     );
     doc.execute(discard.unwrap(), &mut env).unwrap();
     assert_eq!(doc.project().proposals.len(), 1);
+}
+
+#[test]
+fn batch_sizes_count_what_the_batch_commands_act_on() {
+    let (mut doc, mut env) = fresh();
+    let s0 = common::sheet(doc.project(), 0);
+    let s1 = common::sheet(doc.project(), 1);
+    let ids = add(
+        &mut doc,
+        &mut env,
+        vec![
+            proposal(s0, 300.0, 100.0, Some(950)),
+            proposal(s0, 100.0, 300.0, Some(899)),
+            proposal(s0, 100.0, 400.0, None),
+            proposal(s1, 100.0, 100.0, Some(990)),
+        ],
+    );
+    doc.execute(
+        Command::SetProposalsRejected {
+            ids: vec![ids[1]],
+            rejected: true,
+        },
+        &mut env,
+    )
+    .unwrap();
+    let sizes = batch_sizes(doc.project(), permille(900), None, Some(s0));
+    assert_eq!(
+        sizes,
+        ReviewBatchSizes {
+            accept_above: 2,
+            reject_sheet: 2,
+            discard_rejected: 1,
+        }
+    );
+    let on_sheet1 = batch_sizes(doc.project(), permille(0), Some(s1), None);
+    assert_eq!(
+        on_sheet1,
+        ReviewBatchSizes {
+            accept_above: 1,
+            reject_sheet: 0,
+            discard_rejected: 0,
+        }
+    );
+}
+
+#[test]
+fn characteristics_of_an_older_revision_show_on_the_current_sheet() {
+    let (mut doc, mut env) = fresh();
+    let s0 = common::sheet(doc.project(), 0);
+    let ids = add(
+        &mut doc,
+        &mut env,
+        vec![
+            proposal(s0, 100.0, 100.0, Some(700)),
+            proposal(s0, 200.0, 100.0, Some(800)),
+        ],
+    );
+    doc.execute(
+        Command::AcceptPending {
+            ids,
+            insert_after: None,
+        },
+        &mut env,
+    )
+    .unwrap();
+    // A new revision with new sheet IDs, as a revision import makes it: the sources still name
+    // the old sheet, the balloon of the first characteristic moved to the new one.
+    let mut project = doc.project().clone();
+    let mut revision = project.revisions[0].clone();
+    revision.id = RevisionId::from_uuid(Uuid::from_u128(0xa10_0001));
+    for (i, sheet) in revision.sheets.iter_mut().enumerate() {
+        sheet.id = SheetId::from_uuid(Uuid::from_u128(0xa10_0100 + i as u128));
+    }
+    let new_sheet = revision.sheets[0].id;
+    project.current_revision = revision.id;
+    project.revisions.push(revision);
+    let moved = project
+        .characteristics
+        .iter()
+        .find(|c| c.requirement_text == "p100/100")
+        .unwrap()
+        .id;
+    for balloon in &mut project.balloons {
+        if balloon.characteristic == moved {
+            balloon.sheet = new_sheet;
+        }
+    }
+    let queue = review_queue(&project, &ReviewFilter::default());
+    let entry = |text: &str| {
+        queue
+            .entries
+            .iter()
+            .find(|e| e.requirement_text == text)
+            .unwrap()
+    };
+    // The balloon on the current sheet wins over a source on the old one.
+    assert_eq!(entry("p100/100").sheet, Some(new_sheet));
+    assert_eq!(entry("p100/100").region, None);
+    // Without anything on the current revision, the old source is kept.
+    assert_eq!(entry("p200/100").sheet, Some(s0));
+    assert!(entry("p200/100").region.is_some());
+    let current = ReviewFilter {
+        sheet: Some(new_sheet),
+        state: ReviewStateFilter::Open,
+    };
+    assert_eq!(texts_of(&project, &current), ["p100/100"]);
+}
+
+fn texts_of(project: &dimo_core::Project, filter: &ReviewFilter) -> Vec<String> {
+    review_queue(project, filter)
+        .entries
+        .into_iter()
+        .map(|e| e.requirement_text)
+        .collect()
 }
