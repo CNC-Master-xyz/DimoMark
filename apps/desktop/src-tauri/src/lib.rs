@@ -228,9 +228,10 @@ pub fn run() -> tauri::Result<()> {
                 .map(|dir| dir.join(recent::RECENT_FILE));
             app.manage(recent::RecentState::load(recent_path));
             // The profile library of the user in the app data directory (FR-SET-01).
-            let profiles_dir = dev::dev_folder("data", app.path().app_data_dir().ok())
-                .map(|dir| dir.join(profiles::PROFILES_FOLDER))
-                .unwrap_or_else(|| std::env::temp_dir().join("dimomark-profiles"));
+            let profiles_dir = dev::dev_folder("data", app.path().app_data_dir().ok()).map_or_else(
+                || std::env::temp_dir().join("dimomark-profiles"),
+                |dir| dir.join(profiles::PROFILES_FOLDER),
+            );
             app.manage(profiles::ProfileState::new(profiles_dir));
             recover_unsaved(app.handle());
             project::start_autosave_timer(app.handle().clone());

@@ -1977,7 +1977,7 @@ fn a_profile_made_from_a_project_applies_to_the_same_settings() {
     );
     let plain = Profile::from_project(other.project(), "Plain", "");
     assert_eq!(plain.numbering, dimo_core::ProfileNumbering::default());
-    assert!(plain.classification.critical_markers.is_empty());
+    assert_eq!(plain.classification.critical_markers, Vec::<String>::new());
 }
 
 /// The preview of an unlocked project lists changes only, and carries the parts the caller

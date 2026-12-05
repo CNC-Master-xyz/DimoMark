@@ -151,7 +151,7 @@ fn applying_sets_the_project_and_undoes_in_one_step() {
     let preview = profiles::preview(&session, &library, &id).unwrap();
     assert!(preview.changes.contains(&ProfileSetting::NumberingStrategy));
     assert!(preview.changes.contains(&ProfileSetting::GeneralTolerance));
-    assert!(preview.skipped.is_empty());
+    assert_eq!(preview.skipped, []);
 
     let applied = profiles::apply(&mut session, &library, &id).unwrap();
     assert_eq!(applied.preview, preview);
@@ -275,7 +275,7 @@ fn saved_settings_come_back_when_applied() {
     let saved =
         profiles::save_from_project(&first, &library, "Copy of A", ReportKind::InspectionReport)
             .unwrap();
-    assert!(saved.skipped.is_empty());
+    assert_eq!(saved.skipped, []);
     let mut second = session(&tiles);
     profiles::apply(&mut second, &library, &saved.id).unwrap();
     let a = first.project().unwrap();

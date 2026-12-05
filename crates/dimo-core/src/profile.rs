@@ -409,7 +409,7 @@ impl Profile {
             ),
             (
                 S::BalloonSize,
-                now.balloon_style.size_mm != then.balloon_style.size_mm,
+                now.balloon_style.size_mm.to_bits() != then.balloon_style.size_mm.to_bits(),
             ),
             (
                 S::BalloonColor,

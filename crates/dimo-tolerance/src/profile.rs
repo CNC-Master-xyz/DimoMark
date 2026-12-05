@@ -190,10 +190,11 @@ pub fn designation_options(tables: &TableSet) -> Vec<DesignationOption> {
                     continue;
                 }
                 let text = designation_of(dim.as_ref(), geo.as_ref()).text;
-                let is_draft = [dim, geo]
-                    .into_iter()
-                    .flatten()
-                    .any(|c| tables.get(&c.table.id).is_some_and(|t| t.is_draft()));
+                let is_draft = [dim, geo].into_iter().flatten().any(|c| {
+                    tables
+                        .get(&c.table.id)
+                        .is_some_and(crate::table::Table::is_draft)
+                });
                 options.push(DesignationOption {
                     text,
                     draft: is_draft,
@@ -248,7 +249,7 @@ mod tests {
             assert!(r.skipped.is_empty(), "{text}: {:?}", r.skipped);
             let written = designation_of(r.general.as_ref(), r.general_geometric.as_ref());
             assert_eq!(written.text, text);
-            assert!(written.lost.is_empty());
+            assert_eq!(written.lost, []);
         }
         let r = resolve_general("ISO 2768-mK", &tables);
         assert_eq!(r.general.unwrap().class, "m");
@@ -259,11 +260,7 @@ mod tests {
     fn what_the_tables_lack_is_reported_per_part() {
         // Only the size table: the geometric part of the designation is unavailable.
         let all = tables();
-        let mut only_sizes = Vec::new();
-        for id in [ISO_2768_1] {
-            only_sizes.push(all.get(id).unwrap().clone());
-        }
-        let only_sizes = TableSet::new(only_sizes).unwrap();
+        let only_sizes = TableSet::new(vec![all.get(ISO_2768_1).unwrap().clone()]).unwrap();
         let r = resolve_general("ISO 2768-mK", &only_sizes);
         assert_eq!(r.general.unwrap().class, "m");
         assert_eq!(r.general_geometric, None);
