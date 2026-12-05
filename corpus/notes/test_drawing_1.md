@@ -84,3 +84,14 @@ Consequences:
 - PDFium does not expose font dictionaries, so `dimo-pdf` cannot see the `/ToUnicode` entry itself. The page objects (PDFium's parsed content stream: text objects with render mode and font, paths, images, form XObjects) plus the unmapped share answer the question that matters for the recognition path. The values above were read with pypdf 6.14.2 for this note only.
 - lopdf was evaluated for reading the raw content stream and font dictionaries and not added: version 0.45 pulls in about 19 crates including encryption and compression code, and it would add a second PDF parser whose view can differ from what PDFium renders. Revisit if a corpus drawing needs the font dictionaries for classification.
 - pdfium-render 0.9.4 pitfalls: `PdfPageTextChar::angle_degrees` is clockwise, and `scaled_font_size` multiplies by the matrix entry `d` only, which is 0 for text rotated by 90 degrees. `dimo-pdf` computes rotation and size from the character matrix. `FPDFText_HasUnicodeMapError` exists but is only reachable through `unsafe` binding calls, which the workspace forbids.
+
+## Layout (A.1, 2026-12-05)
+
+Measured with `dimo-pdf` (`Document::vector_paths`) and `dimo-detect` (`layout::detect_layout`). Regression tests: `crates/dimo-pdf/tests/vector.rs`, `crates/dimo-detect/tests/layout_corpus.rs`. Expected values: `truth/test_drawing_1.layout.json` (draft until the owner has reviewed it).
+
+- **Line work.** 380 straight segments, 29 curve bounds, no closed rectangle paths: the border and the title block are drawn as single lines, many of them twice (once in each direction).
+- **Frame.** One border rectangle, 44.64 units inside the sheet edge on every side (1494.72 x 1134.72). No second frame.
+- **Zone grid.** The labels sit in the margin between border and sheet edge, on all four sides: `4 3 2 1` left to right, `D C B A` top to bottom. Their centres are 396 and 306 units apart, a quarter of the sheet width and height. The zones therefore divide the sheet, not the border frame. A grid derived from the frame alone would be wrong by up to 45 units.
+- **Title block.** Ruled lines from x 1102.0 and y 1071.4 to the frame corner. Its right and bottom edges are the frame lines themselves. Fields with a value: units (phrase), projection (phrase), scale `1:1`. `MATERIAL` and `FINISH` share one cell and both are empty, `SURFACE FINISH` stands below the tolerance notes in one cell and is empty: a label must never take a neighbouring label or the text above it as its value.
+- **Title block note as a requirement.** Truth characteristic c24 (`BREAK ALL SHARP EDGES AND REMOVE BURRS`) lies inside the title block. Excluding the title block from dimension detection is right, but note detection must still look into it (spec 08 stage 3, FR-CHR-07).
+- **Tables and views.** No ruled table besides the title block. The geometry separates into four clusters (two in the upper half, two in the lower half).

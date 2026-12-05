@@ -1166,6 +1166,12 @@ dependencies = [
  "dimo-pdf",
  "dimo-tolerance",
  "rust_decimal",
+ "serde",
+ "serde_json",
+ "specta",
+ "thiserror 2.0.21",
+ "toml 1.1.6+spec-1.1.0",
+ "tracing",
 ]
 
 [[package]]

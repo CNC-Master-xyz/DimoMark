@@ -1,0 +1,139 @@
+# Words of the layout analysis (spec 08 stage 3, FR-DOC-08): labels of title block fields,
+# phrases that state the unit or the projection method, headers of revision tables and the
+# words that start a view name. English and German.
+#
+# Read by `dimo_detect::layout::LayoutWords`. Users can add their own file in the same format;
+# its entries are added to these (FR-REC-12 style). Unknown keys are errors.
+#
+# Matching ignores case, full stops and repeated spaces, and `ß` equals `SS`: `Dwg. No.`
+# matches `DWG NO`, `Maßstab` matches `MASSSTAB`. A label matches a text that is the label
+# alone (the value is then looked for in the same cell, or in the next cell to the right or
+# below), or that starts with the label followed by a space, a colon or an equals sign (the
+# rest of the text is the value, as in `SCALE 1:2`).
+#
+# Field kinds: part_number, revision, material, general_tolerance, units, projection, scale,
+# title, surface_finish, and other. Labels of kind `other` name fields DimoMark does not read;
+# they are listed so that a label is never taken for the value of its neighbour.
+
+format_version = 1
+
+[[field]]
+kind = "part_number"
+labels = [
+  "DWG NO", "DWG NUMBER", "DRAWING NO", "DRAWING NUMBER", "DRAWING NR",
+  "PART NO", "PART NUMBER", "PART NR", "P/N", "ITEM NO", "ITEM NUMBER",
+  "IDENTIFICATION NUMBER", "DOCUMENT NUMBER", "DOCUMENT NO",
+  "ZEICHNUNGSNUMMER", "ZEICHNUNGS-NR", "ZEICHNUNGSNR", "ZEICHN-NR", "ZEICHNUNG NR",
+  "SACHNUMMER", "SACH-NR", "TEILENUMMER", "TEILE-NR", "ARTIKELNUMMER", "ARTIKEL-NR",
+  "IDENTNUMMER", "IDENT-NR", "DOKUMENTNUMMER",
+]
+
+[[field]]
+kind = "revision"
+labels = [
+  "REV", "REVISION", "REVISION INDEX", "ISSUE", "CHANGE INDEX",
+  "ÄNDERUNGSINDEX", "AENDERUNGSINDEX", "ÄND-INDEX", "ÄNDERUNGSSTAND", "AENDERUNGSSTAND",
+  "INDEX", "AUSGABE", "ÄND", "AEND",
+]
+
+[[field]]
+kind = "material"
+labels = ["MATERIAL", "MATL", "MAT", "WERKSTOFF", "WERKST", "HALBZEUG"]
+
+[[field]]
+kind = "general_tolerance"
+labels = [
+  "GENERAL TOLERANCE", "GENERAL TOLERANCES", "TOLERANCES", "TOLERANCE", "GEN TOL",
+  "ALLGEMEINTOLERANZ", "ALLGEMEINTOLERANZEN", "ALLGEMEIN-TOLERANZ", "ALLG TOLERANZ",
+  "ALLG TOL", "FREIMASSTOLERANZ", "FREIMASSTOLERANZEN", "TOLERANZ", "TOLERANZEN",
+]
+
+[[field]]
+kind = "units"
+labels = ["UNITS", "UNIT", "EINHEIT", "EINHEITEN", "MASSEINHEIT"]
+
+[[field]]
+kind = "projection"
+labels = ["PROJECTION", "PROJECTION METHOD", "PROJEKTION", "PROJEKTIONSMETHODE"]
+
+[[field]]
+kind = "scale"
+labels = ["SCALE", "MASSSTAB", "MASSTAB", "M"]
+
+[[field]]
+kind = "title"
+labels = ["TITLE", "DESCRIPTION", "NAME OF PART", "BENENNUNG", "BEZEICHNUNG", "TITEL"]
+
+[[field]]
+kind = "surface_finish"
+labels = [
+  "SURFACE FINISH", "FINISH", "SURFACE", "SURFACE TREATMENT",
+  "OBERFLÄCHE", "OBERFLAECHE", "OBERFLÄCHENBEHANDLUNG", "OBERFLAECHENBEHANDLUNG",
+]
+
+[[field]]
+kind = "other"
+labels = [
+  "NAME", "DATE", "DRAWN", "DRAWN BY", "CHECKED", "CHECKED BY", "APPROVED", "APPROVED BY",
+  "SIZE", "WEIGHT", "MASS", "SHEET", "SHEETS", "CREATED BY", "LEGAL OWNER", "OWNER",
+  "DATE OF ISSUE", "DOCUMENT TYPE", "LANGUAGE", "CUSTOMER", "PROJECT",
+  "DATUM", "GEZEICHNET", "GEZ", "GEPRÜFT", "GEPRUEFT", "GEPR", "FREIGEGEBEN", "FREIGABE",
+  "NORM", "BEARBEITET", "BEARB", "ERSTELLT", "FORMAT", "GEWICHT", "MASSE", "BLATT",
+  "BLÄTTER", "BLAETTER", "KUNDE", "PROJEKT", "ERSTELLT VON", "DOKUMENTENART", "SPRACHE",
+]
+
+# Phrases anywhere in a text that state the length unit of the sheet.
+[[units]]
+unit = "mm"
+phrases = [
+  "DIMENSIONS ARE IN MILLIMETERS", "DIMENSIONS ARE IN MILLIMETRES", "DIMENSIONS ARE IN MM",
+  "DIMENSIONS IN MILLIMETERS", "DIMENSIONS IN MILLIMETRES", "DIMENSIONS IN MM",
+  "MASSE IN MM", "ALLE MASSE IN MM", "MASSE IN MILLIMETER", "MASSE IN MILLIMETERN",
+  "MASSANGABEN IN MM", "ABMESSUNGEN IN MM",
+]
+
+[[units]]
+unit = "in"
+phrases = [
+  "DIMENSIONS ARE IN INCHES", "DIMENSIONS ARE IN INCH", "DIMENSIONS IN INCHES",
+  "DIMENSIONS IN INCH", "MASSE IN ZOLL", "ALLE MASSE IN ZOLL", "MASSE IN INCH",
+]
+
+# Values of a field with a units label, such as `UNITS: mm`.
+[[unit_value]]
+unit = "mm"
+values = ["MM", "MILLIMETER", "MILLIMETERS", "MILLIMETRE", "MILLIMETRES"]
+
+[[unit_value]]
+unit = "in"
+values = ["IN", "INCH", "INCHES", "ZOLL"]
+
+# Phrases anywhere in a text that state the projection method (ISO 128: first angle and third
+# angle projection).
+[[projection]]
+method = "first_angle"
+phrases = [
+  "FIRST ANGLE PROJECTION", "FIRST ANGLE", "1ST ANGLE PROJECTION", "1ST ANGLE",
+  "PROJEKTIONSMETHODE 1", "PROJEKTIONSMETHODE E", "METHODE E", "METHODE 1",
+]
+
+[[projection]]
+method = "third_angle"
+phrases = [
+  "THIRD ANGLE PROJECTION", "THIRD ANGLE", "3RD ANGLE PROJECTION", "3RD ANGLE",
+  "PROJEKTIONSMETHODE 3", "PROJEKTIONSMETHODE A", "METHODE A", "METHODE 3",
+]
+
+# A ruled table that holds one of these texts in a cell is a revision table.
+[tables]
+revision_headers = [
+  "REVISIONS", "REVISION", "REVISION HISTORY", "REV", "CHANGES", "CHANGE",
+  "ÄNDERUNGEN", "AENDERUNGEN", "ÄNDERUNG", "AENDERUNG", "ÄNDERUNGSTABELLE", "ZUST",
+]
+
+# A text that starts with one of these words followed by a name is the name of a view, as in
+# `SECTION A-A` or `DETAIL B`.
+[views]
+name_words = [
+  "SECTION", "DETAIL", "VIEW", "SCHNITT", "EINZELHEIT", "ANSICHT",
+]
