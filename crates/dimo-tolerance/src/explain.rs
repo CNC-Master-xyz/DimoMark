@@ -13,7 +13,9 @@ use dimo_core::derivation::{
 use dimo_core::proposal::Proposal;
 use rust_decimal::Decimal;
 
-use crate::interpret::Interpretation;
+use crate::format::{GeometricCharacteristic, RangeOf};
+use crate::interpret::{Interpretation, size_range};
+use crate::table::GeometricTolerance;
 
 /// The values an explanation talks about: nominal, unit and deviations as stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -112,13 +114,85 @@ pub fn explain(
         out.push(t.hint(hint));
     }
     if derivation.draft {
-        out.push(t.pick(
-            "The table is a draft and not verified yet.",
-            "Die Tabelle ist ein Entwurf und noch nicht geprüft.",
-        ));
+        out.push(t.draft());
     }
     if let Some(conversion) = &derivation.conversion {
         out.push(t.conversion(*conversion));
+    }
+    out.join(" ")
+}
+
+/// The explanation of a general geometric tolerance (FR-TOL-03, FR-TOL-05, FR-TOL-08), e.g.
+/// "No geometric tolerance on the drawing. General geometric tolerance iso-2768-2 version 1,
+/// class K, part perpendicularity. The shorter side of 80 mm is in the range up to and
+/// including 100 mm, so the perpendicularity tolerance is 0.4 mm." `length` is the length in
+/// mm the tolerance was looked up with.
+pub fn explain_geometric(
+    found: &GeometricTolerance,
+    length: Option<Decimal>,
+    language: Language,
+) -> String {
+    let t = Text { language };
+    let table = t.table(&TableRef {
+        id: found.table.clone(),
+        version: found.version,
+    });
+    let (class, part) = (&found.class, &found.part);
+    let mut out = vec![match language {
+        Language::En => format!(
+            "No geometric tolerance on the drawing. General geometric tolerance {table}, class {class}, part {part}."
+        ),
+        Language::De => format!(
+            "Keine geometrische Toleranz in der Zeichnung. Allgemeintoleranz für Form und Lage {table}, Klasse {class}, Teil {part}."
+        ),
+    }];
+    let value = t.with_unit(&t.num(found.value), Some(Unit::Mm));
+    let name = match (language, found.characteristic) {
+        (Language::En, GeometricCharacteristic::Straightness) => "straightness tolerance",
+        (Language::En, GeometricCharacteristic::Flatness) => "flatness tolerance",
+        (Language::En, GeometricCharacteristic::Parallelism) => "parallelism tolerance",
+        (Language::En, GeometricCharacteristic::Perpendicularity) => "perpendicularity tolerance",
+        (Language::En, GeometricCharacteristic::Symmetry) => "symmetry tolerance",
+        (Language::En, GeometricCharacteristic::CircularRunOut) => "circular run-out tolerance",
+        (Language::De, GeometricCharacteristic::Straightness) => "Geradheitstoleranz",
+        (Language::De, GeometricCharacteristic::Flatness) => "Ebenheitstoleranz",
+        (Language::De, GeometricCharacteristic::Parallelism) => "Parallelitätstoleranz",
+        (Language::De, GeometricCharacteristic::Perpendicularity) => "Rechtwinkligkeitstoleranz",
+        (Language::De, GeometricCharacteristic::Symmetry) => "Symmetrietoleranz",
+        (Language::De, GeometricCharacteristic::CircularRunOut) => "Lauftoleranz",
+    };
+    let subject = match (language, found.range_of) {
+        (Language::En, RangeOf::ShorterSide) => "The shorter side",
+        (Language::En, RangeOf::LongerSide) => "The longer side",
+        (Language::En, _) => "The length",
+        (Language::De, RangeOf::ShorterSide) => "Die kürzere Seite",
+        (Language::De, RangeOf::LongerSide) => "Die längere Seite",
+        (Language::De, _) => "Die Länge",
+    };
+    let range = t.range(&size_range(&found.range));
+    let length = length.map(|l| t.with_unit(&t.num(l), Some(Unit::Mm)));
+    out.push(match (language, found.range.is_unbounded(), length) {
+        (Language::En, true, _) => {
+            format!("The value holds for any length, so the {name} is {value}.")
+        }
+        (Language::De, true, _) => {
+            format!("Der Wert gilt für jede Länge, daher beträgt die {name} {value}.")
+        }
+        (Language::En, false, Some(length)) => {
+            format!("{subject} of {length} is in the range {range} mm, so the {name} is {value}.")
+        }
+        (Language::En, false, None) => {
+            format!("{subject} is in the range {range} mm, so the {name} is {value}.")
+        }
+        (Language::De, false, Some(length)) => format!(
+            "{subject} von {length} liegt im Bereich {range} mm, daher beträgt die {name} {value}."
+        ),
+        (Language::De, false, None) => {
+            format!("{subject} liegt im Bereich {range} mm, daher beträgt die {name} {value}.")
+        }
+    });
+    if found.draft {
+        out.push(t.draft());
     }
     out.join(" ")
 }
@@ -133,6 +207,13 @@ impl Text {
             Language::En => en.to_owned(),
             Language::De => de.to_owned(),
         }
+    }
+
+    fn draft(&self) -> String {
+        self.pick(
+            "The table is a draft and not verified yet.",
+            "Die Tabelle ist ein Entwurf und noch nicht geprüft.",
+        )
     }
 
     fn rule(&self, rule: &DerivationRule, v: &ExplainValues) -> String {

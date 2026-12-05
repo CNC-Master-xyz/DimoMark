@@ -282,6 +282,7 @@
   "shorter_leg_manual_kept": "Schenkel gespeichert. Die Grenzmaße wurden von Hand eingegeben und bleiben.",
   "shorter_leg_unreadable": "Schenkel gespeichert. Die Anforderung ist kein Maß und ergibt keine Grenzmaße.",
   "note_fit_pair": "Passungspaar: Es nennt Bohrung und Welle. Erfasse sie als zwei Merkmale.",
+  "note_thickness_unknown": "Thermisches Schneiden: Die Werkstückdicke ist unbekannt, daher gilt die Allgemeintoleranz nicht. Gib die Grenzmaße von Hand ein.",
   "proposal_parse_error": "Nicht als Maßangabe gelesen (Zeichen {position}: {expected}). Übernehmen speichert nur den Text.",
   "proposal_not_inspected": "Hilfsmaß oder theoretisch genaues Maß, wird nicht geprüft",
   "proposal_accept": "Übernehmen",

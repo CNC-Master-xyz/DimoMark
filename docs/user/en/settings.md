@@ -135,6 +135,9 @@ once for the latest published version, only when you click it. The request goes 
 `api.github.com` and carries nothing but what the request itself needs: the DimoMark version as
 the program name (`DimoMark/0.1.0`). Nothing is downloaded or installed.
 
+A released version looks at released versions only. A test version (alpha or beta, for example
+`0.2.0-alpha.1`) also finds newer test versions.
+
 - A newer version: DimoMark shows its number and **Open release page** opens the page in your
   browser. Download and install it yourself, as you did the first time.
 - The same version: "You have the latest version".

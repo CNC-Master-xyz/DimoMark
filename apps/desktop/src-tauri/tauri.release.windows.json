@@ -10,7 +10,8 @@
       "../../../THIRD_PARTY_LICENSES": "licenses/THIRD_PARTY_LICENSES"
     },
     "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper" }
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "wix": { "version": "0.2.1001" }
     }
   }
 }

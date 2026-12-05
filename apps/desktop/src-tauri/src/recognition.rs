@@ -44,6 +44,8 @@ pub enum InterpreterNote {
     ShorterLegUnknown,
     /// A fit pair such as `H7/g6` names two features; no limits.
     FitPair,
+    /// The general tolerance goes by workpiece thickness (ISO 9013) and the thickness is unknown.
+    ThicknessUnknown,
 }
 
 impl From<Note> for InterpreterNote {
@@ -51,6 +53,7 @@ impl From<Note> for InterpreterNote {
         match note {
             Note::ShorterLegUnknown => Self::ShorterLegUnknown,
             Note::FitPair => Self::FitPair,
+            Note::ThicknessUnknown => Self::ThicknessUnknown,
         }
     }
 }

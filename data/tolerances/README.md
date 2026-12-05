@@ -1,13 +1,18 @@
 # Tolerance tables
 
 Data files of the tolerance engine (`crates/dimo-tolerance`). Values never live in code (D-43).
-Shipped tables are embedded into the app at build time; users can add their own tables in the
-same format (FR-TOL-07).
+Tables are embedded into the app at build time: all of them in a development build, only the
+verified ones in a release build. Users can add their own tables in the same format (FR-TOL-07).
 
 | File | Table | Status |
 |---|---|---|
-| `iso-2768-1.toml` | ISO 2768-1:1989 general tolerances, tables 1, 2 and 3 | draft |
-| `iso-286.toml` | ISO 286-1:2010 standard tolerance grades IT01 to IT18 and fundamental deviations up to 3150 mm, limits cross-checked with ISO 286-2:2010 | draft |
+| `iso-2768-1.toml` | ISO 2768-1:1989 general tolerances, tables 1, 2 and 3 | verified |
+| `iso-2768-2.toml` | ISO 2768-2:1989 general geometric tolerances, classes H, K, L: straightness and flatness, perpendicularity, symmetry, circular run-out (tables 1 to 4) | draft |
+| `iso-286.toml` | ISO 286-1:2010 standard tolerance grades IT01 to IT18 and fundamental deviations up to 3150 mm, limits cross-checked with ISO 286-2:2010 | verified |
+| `iso-13920.toml` | ISO 13920:1996 general tolerances for welded constructions: lengths and angles, classes A to D; straightness, flatness and parallelism, classes E to H (tables 1 to 3) | draft |
+| `iso-9013.toml` | ISO 9013:2002 dimensional tolerances for thermal cutting, tolerance classes 1 and 2 by workpiece thickness (tables 5 and 6) | draft |
+
+The status in this list is for reading only; the `[table]` header of the file decides.
 
 ## Verification (D-43)
 
@@ -17,8 +22,19 @@ changes the status and then also records his name and the date (field names in t
 Agents never do this; a hook blocks it.
 
 - Draft tables work in development builds. The UI marks limits derived from them with a badge.
-- `scripts/check-table-status.sh` is the release gate. It fails with `DIMO_RELEASE=1` or on a tag
-  build while any table here is a draft, and only warns otherwise. `check.sh` and CI run it.
+- A release build leaves draft tables out (ADR 0011). `crates/dimo-tolerance/build.rs` writes the
+  list of embedded tables from this folder: every table file in a development build, only the
+  files with the status verified in a release build. A build is a release build with the release
+  profile of cargo (`cargo build --release`, `tauri build`), with `DIMO_RELEASE=1`, or on a tag
+  build in CI. A table ships from the moment the owner verifies it, without a code change.
+- Tables a release cannot do without are required: `iso-2768-1` and `iso-286`. While one of them
+  is a draft or missing, the release build fails.
+- `scripts/check-table-status.sh` is the release gate. It reads the status by the same rule as
+  the build script, prints which tables a release holds and which it leaves out, and fails with
+  `DIMO_RELEASE=1` or on a tag build while a required table is a draft or missing; otherwise it
+  only warns. `check.sh` and CI run it.
+- A project that names a draft table as general tolerance gets no limits from it in a release
+  build: the table is not there. Draft tables are for development and review.
 
 ## File format
 
@@ -44,7 +60,8 @@ title = "Linear dimensions"  # optional
 source = "table 1"         # table number in the source
 kind = "symmetric"         # see "Part kinds"
 applies_to = "linear"      # symmetric parts: linear, radius_chamfer or angular
-range_of = "nominal"       # optional: nominal (default) or shorter_leg (angles)
+range_of = "nominal"       # optional: nominal (default), shorter_leg (angles),
+                           # shorter_side or longer_side (geometric parts)
 value_unit = "mm"          # mm, or arcmin for angular parts
 columns = ["f", "m", "c", "v"]
 rows = [
@@ -75,12 +92,69 @@ bound (`max_inclusive` or `max_exclusive`). Write the bounds exactly as the sour
 | `fundamental_deviation` | fundamental deviation, signed; needs `feature` (`shaft`, `hole`) and `deviation` (`upper`, `lower`) | deviation letters | fit tables |
 | `delta` | delta values for holes | `IT3` to `IT8` | fit tables |
 | `override` | fundamental deviation that replaces the computed one | tolerance classes, e.g. `M6` | fit tables |
+| `geometric` | width `t` of a geometric tolerance zone; needs `characteristics` | classes, e.g. `H`, `K` | general and custom tables |
 
-General and custom tables hold only `symmetric` parts, at most one per `applies_to`. Fit tables
-hold no `symmetric` part.
+General and custom tables hold only `symmetric` and `geometric` parts. There is at most one
+`symmetric` part per `applies_to`, unless the parts go by workpiece thickness (see below). Fit
+tables hold neither kind.
 
 Angular values are in minutes of arc (`value_unit = "arcmin"`, 60 is one degree), because values
 such as 20' have no exact decimal in degrees.
+
+### Geometric parts (FR-TOL-03)
+
+A `geometric` part holds general geometric tolerances: each value is the width of the tolerance
+zone in mm, not a deviation.
+
+```toml
+[[part]]
+id = "perpendicularity"
+source = "table 2"
+kind = "geometric"
+characteristics = ["perpendicularity"]
+range_of = "shorter_side"
+value_unit = "mm"
+columns = ["H", "K", "L"]
+rows = [
+  { max_inclusive = "100", values = ["0.2", "0.4", "0.6"] },
+  { min_exclusive = "100", max_inclusive = "300", values = ["0.3", "0.6", "1"] },
+]
+```
+
+- `characteristics` lists what the values hold for: `straightness`, `flatness`, `parallelism`,
+  `perpendicularity`, `symmetry`, `circular_run_out`. One part may hold several, each
+  characteristic is in at most one part of a table.
+- `range_of` names the length that selects the row: `nominal` (the length of the feature),
+  `shorter_side` (the shorter of the two sides of a right angle) or `longer_side` (the longer
+  side of a surface). The explanation uses it.
+- A part with one row without bounds holds for any length (circular run-out in ISO 2768-2).
+- A table may hold `symmetric` and `geometric` parts with different class columns (ISO 13920:
+  A to D and E to H). Only the classes of the `symmetric` parts are offered as general tolerance
+  of a project.
+
+### Parts by workpiece thickness (FR-TOL-05)
+
+Thermal cutting tolerances depend on the workpiece thickness and on the nominal dimension. Such
+a table has one `symmetric` part per thickness range, with the range in `thickness`:
+
+```toml
+[[part]]
+id = "thickness_over_10_up_to_50"
+source = "tables 5 and 6"
+kind = "symmetric"
+applies_to = "linear"
+thickness = { min_exclusive = "10", max_inclusive = "50" }
+value_unit = "mm"
+columns = ["1", "2"]
+rows = [
+  { min_inclusive = "3", max_exclusive = "10", values = ["0.6", "1.8"] },
+]
+```
+
+`thickness` uses the bound keys of a row, in the unit of the table. The parts of one
+`applies_to` follow each other like rows: ascending, without gaps, the bound in exactly one of
+two neighbours. Either every part of an `applies_to` has a `thickness` or none has. Without a
+known thickness such a table gives no limits.
 
 ### Fit tables (ISO 286, FR-TOL-04)
 
@@ -126,7 +200,8 @@ A project that uses a custom table stores a copy, so it opens with the same limi
 ## Test vectors
 
 Each table has a test vector file `<id>.test.toml` next to it. `cargo test -p dimo-tolerance`
-runs every vector. General tables use `general` vectors, fit tables `fit` vectors.
+runs every vector, also for draft tables in a release build. General tables use `general` and
+`geometric` vectors, fit tables `fit` vectors.
 
 ```toml
 table = "iso-2768-1"
@@ -134,6 +209,15 @@ checked_by_owner = false
 general = [
   { applies_to = "linear", class = "m", size = "30", value = "0.2", derived_by = "agent" },
   { applies_to = "linear", class = "v", size = "0.5", value = "-", derived_by = "agent" },
+]
+```
+
+```toml
+table = "iso-2768-2"
+checked_by_owner = false
+geometric = [
+  { characteristic = "perpendicularity", class = "K", size = "100", value = "0.4", derived_by = "agent" },
+  { characteristic = "circular_run_out", class = "K", value = "0.2", derived_by = "agent" },
 ]
 ```
 
@@ -147,6 +231,10 @@ fit = [
 
 - `value = "-"` (or `upper = "-"`, `lower = "-"`) expects no value (size outside the table or
   no value defined). `upper` and `lower` are deviations in mm. `note` is optional.
+- `general` vectors of a table by workpiece thickness carry `thickness = "12"` (mm). `size` of a
+  `geometric` vector is the length that selects the row; leave it out where the value holds for
+  any length.
+- Comments at the top of a vector file tell the owner which values the agent is least sure of.
 - Vectors cover every range bound: on the bound and just above it.
 - `derived_by = "agent"` marks vectors written by the agent. `checked_by_owner` holds for the
   whole file: the owner sets it to `true` after comparing the vectors with the printed table. A
@@ -154,7 +242,10 @@ fit = [
 
 ## Adding a shipped table
 
-1. Write the table and its test vector file here, `status = "draft"`.
-2. Add the file to `SHIPPED` in `crates/dimo-tolerance/src/load.rs` (a test checks the list).
+1. Write the table and its test vector file here, `status = "draft"`, the file named after the
+   table id. The build picks it up from the folder; there is no list in the code.
+2. If a release cannot do without it, add its id to `REQUIRED` in
+   `crates/dimo-tolerance/build.rs` and to the default of `DIMO_REQUIRED_TABLES` in
+   `scripts/check-table-status.sh` (a test compares the two).
 3. Add it to the table above and to "Waiting for the owner" in `docs/plan/STATUS.md` with the
    values to verify.

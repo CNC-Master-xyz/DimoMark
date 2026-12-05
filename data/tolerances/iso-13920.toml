@@ -1,0 +1,79 @@
+# General tolerances for welded constructions: lengths, angles, shape and position.
+# Format: data/tolerances/README.md, schema: docs/schema/tolerance-table.schema.json.
+# DRAFT (D-43): values drafted by the agent from its knowledge of the standard. The owner checks
+# every value against his Tabellenbuch; only he changes the status.
+
+[table]
+id = "iso-13920"
+title = "ISO 13920 general tolerances for welded constructions"
+standard = "ISO 13920"
+edition = "1996"
+kind = "general"
+unit = "mm"
+version = 1
+status = "draft"
+source = "ISO 13920:1996, tables 1, 2 and 3"
+
+# Permissible deviations (plus and minus) for linear dimensions, classes A to D.
+[[part]]
+id = "linear"
+title = "Linear dimensions"
+source = "table 1"
+kind = "symmetric"
+applies_to = "linear"
+value_unit = "mm"
+columns = ["A", "B", "C", "D"]
+rows = [
+  { min_inclusive = "2", max_inclusive = "30", values = ["1", "1", "1", "1"] },
+  { min_exclusive = "30", max_inclusive = "120", values = ["1", "2", "3", "4"] },
+  { min_exclusive = "120", max_inclusive = "400", values = ["1", "2", "4", "7"] },
+  { min_exclusive = "400", max_inclusive = "1000", values = ["2", "3", "6", "9"] },
+  { min_exclusive = "1000", max_inclusive = "2000", values = ["3", "4", "8", "12"] },
+  { min_exclusive = "2000", max_inclusive = "4000", values = ["4", "6", "11", "16"] },
+  { min_exclusive = "4000", max_inclusive = "8000", values = ["5", "8", "14", "21"] },
+  { min_exclusive = "8000", max_inclusive = "12000", values = ["6", "10", "18", "27"] },
+  { min_exclusive = "12000", max_inclusive = "16000", values = ["7", "12", "21", "32"] },
+  { min_exclusive = "16000", max_inclusive = "20000", values = ["8", "14", "24", "36"] },
+  { min_exclusive = "20000", values = ["9", "16", "27", "40"] },
+]
+
+# Permissible deviations (plus and minus) of angular dimensions in minutes of arc, by the
+# length of the shorter leg in mm. 60 is 1 degree.
+[[part]]
+id = "angular"
+title = "Angular dimensions"
+source = "table 2"
+kind = "symmetric"
+applies_to = "angular"
+range_of = "shorter_leg"
+value_unit = "arcmin"
+columns = ["A", "B", "C", "D"]
+rows = [
+  { max_inclusive = "400", values = ["20", "45", "60", "90"] },
+  { min_exclusive = "400", max_inclusive = "1000", values = ["15", "30", "45", "75"] },
+  { min_exclusive = "1000", values = ["10", "20", "30", "60"] },
+]
+
+# Widths of the tolerance zone for straightness, flatness and parallelism, classes E to H, by
+# the longer side of the surface.
+[[part]]
+id = "straightness_flatness_parallelism"
+title = "Straightness, flatness and parallelism"
+source = "table 3"
+kind = "geometric"
+characteristics = ["straightness", "flatness", "parallelism"]
+range_of = "longer_side"
+value_unit = "mm"
+columns = ["E", "F", "G", "H"]
+rows = [
+  { min_exclusive = "30", max_inclusive = "120", values = ["0.5", "1", "1.5", "2.5"] },
+  { min_exclusive = "120", max_inclusive = "400", values = ["1", "1.5", "3", "5"] },
+  { min_exclusive = "400", max_inclusive = "1000", values = ["1.5", "3", "5.5", "9"] },
+  { min_exclusive = "1000", max_inclusive = "2000", values = ["2", "4.5", "9", "14"] },
+  { min_exclusive = "2000", max_inclusive = "4000", values = ["3", "6", "11", "18"] },
+  { min_exclusive = "4000", max_inclusive = "8000", values = ["4", "8", "16", "26"] },
+  { min_exclusive = "8000", max_inclusive = "12000", values = ["5", "10", "20", "32"] },
+  { min_exclusive = "12000", max_inclusive = "16000", values = ["6", "12", "22", "36"] },
+  { min_exclusive = "16000", max_inclusive = "20000", values = ["7", "14", "25", "40"] },
+  { min_exclusive = "20000", values = ["8", "16", "25", "40"] },
+]

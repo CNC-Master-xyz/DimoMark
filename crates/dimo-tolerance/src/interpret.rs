@@ -11,7 +11,8 @@
 //! Without any of them the result is `no_tolerance_defined` without limits. A fit always ends
 //! the search: a dimension with a fit that cannot be expanded gets no limits rather than a
 //! general tolerance. A table level whose table does not cover the size adds the hint
-//! `size_outside_table` and the search goes on. Reference and basic dimensions get no limits
+//! `size_outside_table` and the search goes on. A table by workpiece thickness (ISO 9013,
+//! FR-TOL-05) needs the thickness in [`Measures`]; without it the search ends without limits. Reference and basic dimensions get no limits
 //! and `inspect = false` (D-25, FR-CHR-08).
 
 use dimo_core::characteristic::{CharacteristicKind, Length, Unit};
@@ -44,12 +45,33 @@ pub struct Measures {
     /// exactly. Without it, or with a leg that is not a positive length, those tolerances
     /// cannot apply.
     pub shorter_leg: Option<Length>,
+    /// Thickness of the workpiece, in mm or inch. Selects the part of general tolerances by
+    /// thickness (thermal cutting, ISO 9013, FR-TOL-05). Without it, or with a thickness that
+    /// is not a positive length, those tolerances cannot apply.
+    pub thickness: Option<Length>,
 }
 
 impl Measures {
     /// Measures with the shorter leg of an angle.
     pub fn with_shorter_leg(shorter_leg: Option<Length>) -> Self {
-        Self { shorter_leg }
+        Self {
+            shorter_leg,
+            thickness: None,
+        }
+    }
+
+    /// These measures with the workpiece thickness.
+    #[must_use]
+    pub fn with_thickness(mut self, thickness: Option<Length>) -> Self {
+        self.thickness = thickness;
+        self
+    }
+
+    /// The workpiece thickness in mm, if it is a positive length.
+    fn thickness_mm(&self) -> Option<Decimal> {
+        self.thickness
+            .and_then(Length::to_mm)
+            .filter(|mm| *mm > Decimal::ZERO)
     }
 
     /// The shorter leg in mm, if it is a positive length.
@@ -70,6 +92,9 @@ pub enum Note {
     /// A fit pair such as `H7/g6` names two features. No limits; split it into the hole and
     /// the shaft.
     FitPair,
+    /// The general tolerance table goes by workpiece thickness (ISO 9013) and the thickness is
+    /// not known. No limits were derived from it.
+    ThicknessUnknown,
 }
 
 /// The meaning of one callout: what [`interpret`] returns (spec 08 stage 7).
@@ -281,7 +306,16 @@ fn derive(
         } else {
             convert_exact(callout.nominal.value.abs(), written, Unit::Mm)
         };
-        match table.general(applies_to, &setting.class, size) {
+        let thickness = if table.needs_thickness(applies_to) {
+            let Some(thickness) = measures.thickness_mm() else {
+                state.notes.push(Note::ThicknessUnknown);
+                return None;
+            };
+            Some(thickness)
+        } else {
+            None
+        };
+        match table.general_at(applies_to, &setting.class, size, thickness) {
             Ok(general) => {
                 state.draft |= general.draft;
                 state.leg_used |= applies_to == AppliesTo::Angular;

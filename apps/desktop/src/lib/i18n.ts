@@ -383,6 +383,8 @@ export function noteText(note: InterpreterNote): string {
       return m.note_shorter_leg_unknown();
     case "fit_pair":
       return m.note_fit_pair();
+    case "thickness_unknown":
+      return m.note_thickness_unknown();
   }
 }
 

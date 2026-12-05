@@ -4,6 +4,9 @@
 # workflow never publishes. A manual run (workflow_dispatch) builds and uploads the files as
 # workflow artifacts only, without a release.
 #
+# The tag is the app version with a leading v, for example v0.2.0-alpha.1 for version
+# 0.2.0-alpha.1 (ADR 0011). The draft of a pre-release version is marked as pre-release.
+#
 # The full check.sh runs in ci.yml; the gates job waits for CI on the same commit and stops unless
 # every CI job passed. Smoke tests need a desktop session, so they do not run on the runners; the
 # owner's platform tests (R.14) cover the installed builds.
@@ -40,6 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (2026-07-20)
 
+      # Also checks the numeric MSI version that a pre-release needs (scripts/check-version.sh).
       - name: Version in all manifests, and equal to the tag
         id: version
         run: |
@@ -259,14 +263,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.gates.outputs.version }}
         run: |
+          # The gates job made sure that the tag is v$VERSION. A version with a pre-release part
+          # (0.2.0-alpha.1) becomes a pre-release on GitHub, so "latest release" skips it.
           prerelease=()
-          if [[ "$TAG" == *-* ]]; then
+          if [[ "$VERSION" == *-* ]]; then
             prerelease=(--prerelease)
           fi
           gh release create "$TAG" artifacts/* \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --draft "${prerelease[@]}" \
-            --title "DimoMark ${TAG#v}" \
+            --title "DimoMark $VERSION" \
             --notes "Draft created by the release workflow. Replace with the release notes before publishing."
