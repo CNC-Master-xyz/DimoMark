@@ -16,6 +16,7 @@
 //! FR-DOC-08), with [`layout::evaluation`] to compare it with a layout truth file.
 
 pub mod box_select;
+pub mod coverage;
 pub mod evaluation;
 pub mod interpret;
 pub mod layout;
@@ -23,6 +24,7 @@ pub mod read;
 pub mod reinterpret;
 
 pub use box_select::{BoxSelectContext, Proposed, box_select, box_select_with_notes};
+pub use coverage::{SheetCoverage, SheetText, UncoveredText, read_sheet_text, sheet_coverage};
 pub use interpret::{
     CALLOUT_ONLY_ENGINE, CalloutOnly, Interpretation, Interpreter, TOLERANCE_ENGINE,
     ToleranceEngine,
