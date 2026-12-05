@@ -117,7 +117,10 @@ States: `todo`, `in progress`, `review` (waits for owner), `done`, `blocked` (re
 | Item | Since |
 |---|---|
 | More corpus drawings, especially scans and outlined text (Q-10) | before M4 |
-| Trademark search Swissreg / EUIPO (Q-01) | before 0.1 |
+| Trademark search Swissreg / EUIPO (Q-01) | before the alpha is published |
+| Set ADR 0011 (one alpha release) to accepted | 2026-12-05 |
+| Verify the draft tables of A.6 (D-43), least certain first; they stay out of release builds until then. (1) ISO 9013 whole table: edition and table numbers (drafted from 2002, tables 5 and 6; ends below 4000 mm). (2) ISO 9013 empty cells: thickness over 200 mm has no value below 315 mm nominal, over 6.3 mm none below 3 mm, over 50 mm none below 10 mm. (3) ISO 9013 class 2, thickness over 10 up to 50: 1.8 three times in a row, then the rest and the bounds. (4) ISO 13920 table 3 (E to H) above 8000 mm: G = 20, 22, 25, 25 and H = 32, 36, 40, 40; start above 30 mm. (5) ISO 13920 table 1 from 2 mm, classes A to D; table 2 angles in minutes (C 60/45/30, D 90/75/60); edition 1996. (6) ISO 2768-2 symmetry: K = 0.6 up to 300 mm, L = 0.6 only up to 100 mm; then tables 1, 2, 4 | 2026-12-05 |
+| Confirm the MSI version scheme `0.2.(1000+N)` for alpha N (decisions.md, 2026-12-05) | 2026-12-05 |
 
 ## Decision log
 
