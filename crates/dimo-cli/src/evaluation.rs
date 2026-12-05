@@ -45,6 +45,14 @@ pub enum EvalError {
         /// Hash of the file.
         found: String,
     },
+    /// A layout truth file is invalid.
+    #[error("{path}: {message}")]
+    Layout {
+        /// The layout truth file, or the name of the synthetic drawing.
+        path: PathBuf,
+        /// The cause.
+        message: String,
+    },
     /// The synthetic generator failed.
     #[error("synthetic drawing seed {seed}: {message}")]
     Synth {

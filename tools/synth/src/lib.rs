@@ -11,6 +11,10 @@
 //! a vertical dimension line and is rotated by 90 degrees, read bottom to top; its truth region
 //! has angle 90.
 //!
+//! With [`Options::layout`] (A.1) the sheet also gets a drawing frame with zone labels and a
+//! title block, and the drawing carries their truth (see [`sheet_layout`]). Without the option
+//! the output of a seed is byte for byte what it was before the option existed.
+//!
 //! Determinism (AGENTS.md rule 11): all choices come from a seeded generator implemented here,
 //! the PDF has no Info dictionary, no document ID and no dates, and all numbers are formatted
 //! with fixed precision. Same seed, count and tool version give byte identical files.
@@ -50,10 +54,12 @@ pub const SHEET_HEIGHT: f64 = 595.0;
 const MAIN_SIZE: f64 = 10.0;
 const DEV_SIZE: f64 = 7.0;
 mod callout;
+pub mod sheet_layout;
 mod stress;
 
 use callout::{Callout, DEGREE, MINUS, OSLASH, PLUS_MINUS, Slot, make_callout};
 pub use callout::{FITS, Form, GENERAL_CLASS, GENERAL_TABLE, GENERAL_TABLE_VERSION};
+pub use sheet_layout::SheetLayoutTruth;
 pub use stress::{STRESS_SHEET_HEIGHT, STRESS_SHEET_WIDTH, generate_stress};
 
 const MAX_COUNT: usize = 15;
@@ -73,6 +79,19 @@ pub struct Drawing {
     pub truth: TruthFile,
     /// The form of each characteristic, in truth order.
     pub forms: Vec<Form>,
+    /// Frame, zones and title block, if [`Options::layout`] was set.
+    pub layout: Option<SheetLayoutTruth>,
+    /// The layout truth file as pretty printed JSON with a trailing newline, if
+    /// [`Options::layout`] was set. The file is `<name>.layout.json`.
+    pub layout_json: Option<String>,
+}
+
+/// What [`generate_with`] draws besides the callouts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Options {
+    /// Draw a frame with zone labels and a title block (A.1). The drawing is then named
+    /// `synth_layout_<seed>` and its callouts sit above the title block.
+    pub layout: bool,
 }
 
 /// Errors from [`generate`].
@@ -97,13 +116,25 @@ impl std::error::Error for SynthError {}
 
 /// Generate a drawing with `count` callouts (1 to 15) from `seed`.
 pub fn generate(seed: u64, count: usize) -> Result<Drawing, SynthError> {
+    generate_with(seed, count, Options::default())
+}
+
+/// Generate a drawing with `count` callouts (1 to 15) from `seed`, with the extras of
+/// `options`.
+pub fn generate_with(seed: u64, count: usize, options: Options) -> Result<Drawing, SynthError> {
     if !(1..=MAX_COUNT).contains(&count) {
         return Err(SynthError::BadCount(count));
     }
     let mut rng = Rng(seed);
     let rows = count.div_ceil(COLUMNS);
     let cell_w = (SHEET_WIDTH - 2.0 * MARGIN) / COLUMNS as f64;
-    let cell_h = (SHEET_HEIGHT - 2.0 * MARGIN) / rows as f64;
+    // With a layout the callouts stay above the title block.
+    let area_bottom = if options.layout {
+        sheet_layout::CALLOUT_BOTTOM
+    } else {
+        SHEET_HEIGHT - MARGIN
+    };
+    let cell_h = (area_bottom - MARGIN) / rows as f64;
 
     let mut content = String::new();
     let mut characteristics = Vec::new();
@@ -141,9 +172,16 @@ pub fn generate(seed: u64, count: usize) -> Result<Drawing, SynthError> {
         forms.push(callout.form);
         characteristics.push(into_truth(callout, index, region));
     }
+    let layout = options
+        .layout
+        .then(|| sheet_layout::draw(&mut content, seed));
     let pdf = write_pdf(&content);
 
-    let name = format!("synth_{seed}");
+    let name = if options.layout {
+        format!("synth_layout_{seed}")
+    } else {
+        format!("synth_{seed}")
+    };
     let truth = TruthFile {
         format_version: TRUTH_FORMAT_VERSION,
         drawing: TruthDrawing {
@@ -164,12 +202,23 @@ pub fn generate(seed: u64, count: usize) -> Result<Drawing, SynthError> {
     };
     let mut truth_json = serde_json::to_string_pretty(&truth).map_err(SynthError::Json)?;
     truth_json.push('\n');
+    let layout_json = match &layout {
+        Some(layout) => {
+            let mut json =
+                serde_json::to_string_pretty(&layout.to_json(seed)).map_err(SynthError::Json)?;
+            json.push('\n');
+            Some(json)
+        }
+        None => None,
+    };
     Ok(Drawing {
         name,
         pdf,
         truth_json,
         truth,
         forms,
+        layout,
+        layout_json,
     })
 }
 

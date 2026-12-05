@@ -8,12 +8,26 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# `specta::Type` on the layout result types, for the desktop shell.
+specta = ["dep:specta", "dimo-core/specta"]
+
 [dependencies]
 dimo-core.workspace = true
 dimo-pdf.workspace = true
 dimo-notation.workspace = true
 dimo-tolerance.workspace = true
 rust_decimal.workspace = true
+# Layout results travel over IPC and into evaluation files (A.1).
+serde.workspace = true
+specta = { workspace = true, optional = true }
+thiserror.workspace = true
+# Layout words file (data/layout). Already used by dimo-tolerance and dimo-report.
+toml.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

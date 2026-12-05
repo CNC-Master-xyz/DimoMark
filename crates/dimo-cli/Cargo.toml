@@ -20,6 +20,8 @@ dimo-pdf.workspace = true
 dimo-report.workspace = true
 dimo-synth = { path = "../../tools/synth" }
 dimo-tolerance.workspace = true
+# Layout truth files of `eval layout` (A.1).
+serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 

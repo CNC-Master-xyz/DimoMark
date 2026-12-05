@@ -10,10 +10,15 @@
 //!
 //! T2.9 adds [`evaluation`]: box select on the truth regions of corpus and synthetic drawings,
 //! compared with the truth and counted per callout category (M2 exit criterion).
+//!
+//! A.1 adds [`layout`]: sheet layout analysis from text runs and vector paths (drawing frame,
+//! zone grid, title block fields, ruled tables, view clusters; spec 08 stage 3, FR-DOC-06,
+//! FR-DOC-08), with [`layout::evaluation`] to compare it with a layout truth file.
 
 pub mod box_select;
 pub mod evaluation;
 pub mod interpret;
+pub mod layout;
 pub mod read;
 pub mod reinterpret;
 
@@ -21,6 +26,9 @@ pub use box_select::{BoxSelectContext, Proposed, box_select, box_select_with_not
 pub use interpret::{
     CALLOUT_ONLY_ENGINE, CalloutOnly, Interpretation, Interpreter, TOLERANCE_ENGINE,
     ToleranceEngine,
+};
+pub use layout::{
+    LayoutInput, LayoutOptions, LayoutWords, SheetLayout, analyze_layout, detect_layout,
 };
 pub use read::{PARSER_ENGINE, Reading, read_callout};
 pub use reinterpret::{

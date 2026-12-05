@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use dimo_cli::evaluation::{SYNTH_SEEDS, run};
 use dimo_cli::export::{export_project, parse_format, parse_language};
+use dimo_cli::layout_evaluation::LAYOUT_SEEDS;
 use dimo_core::Language;
 use dimo_export::{BalloonMode, ExportFormat, RenderOptions};
 use dimo_pdf::PdfEngine;
@@ -67,6 +68,24 @@ enum Eval {
         #[arg(long, default_value_t = *SYNTH_SEEDS.end())]
         seeds: u64,
     },
+    /// The layout analysis (sheet kind, zone grid, title block region and fields) on every
+    /// `<name>.layout.json` of the corpus and on synthetic drawings with a frame and a title
+    /// block, found against expected per sheet, with timings (A.1). Exits with status 1 when
+    /// a check differs.
+    Layout {
+        /// The corpus directory (holds `truth/` and `drawings/`).
+        #[arg(long, default_value = "corpus")]
+        corpus: PathBuf,
+        /// Number of synthetic drawings (seeds 1 to N). The default is the fixed set.
+        #[arg(long, default_value_t = *LAYOUT_SEEDS.end())]
+        seeds: u64,
+        /// List every check of the synthetic drawings too, not only the failed ones.
+        #[arg(long)]
+        details: bool,
+        /// Skip the timing of the A0 stress sheet.
+        #[arg(long)]
+        no_stress: bool,
+    },
 }
 
 fn main() -> ExitCode {
@@ -74,6 +93,15 @@ fn main() -> ExitCode {
         Some(Command::Eval {
             what: Eval::BoxSelect { corpus, seeds },
         }) => eval_box_select(&corpus, seeds),
+        Some(Command::Eval {
+            what:
+                Eval::Layout {
+                    corpus,
+                    seeds,
+                    details,
+                    no_stress,
+                },
+        }) => eval_layout(&corpus, seeds, details, !no_stress),
         Some(Command::Export {
             project,
             format,
@@ -137,6 +165,30 @@ fn eval_box_select(corpus: &Path, seeds: u64) -> ExitCode {
         Ok(evaluation) => {
             print!("{}", evaluation.report());
             if evaluation.passes() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn eval_layout(corpus: &Path, seeds: u64, details: bool, stress: bool) -> ExitCode {
+    let engine = match PdfEngine::start() {
+        Ok(engine) => engine,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    match dimo_cli::layout_evaluation::run(&engine, corpus, 1..=seeds, stress) {
+        Ok(run) => {
+            print!("{}", run.report(details));
+            if run.evaluation.all_correct() {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE

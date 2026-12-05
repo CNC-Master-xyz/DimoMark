@@ -1,0 +1,32 @@
+{
+  "format_version": 1,
+  "sheets": [
+    {
+      "index": 0,
+      "kind": "vector_text",
+      "zone_grid": {
+        "frame": {
+          "origin": { "x": 0.0, "y": 0.0 },
+          "size": { "width": 1584.0, "height": 1224.0 }
+        },
+        "column_labels": ["4", "3", "2", "1"],
+        "row_labels": ["D", "C", "B", "A"]
+      },
+      "title_block": {
+        "origin": { "x": 1102.0, "y": 1071.4 },
+        "size": { "width": 437.4, "height": 108.0 }
+      },
+      "fields": [
+        { "kind": "units", "value": "mm" },
+        { "kind": "projection", "value": "third_angle" },
+        { "kind": "scale", "value": "1:1" }
+      ]
+    }
+  ],
+  "notes": [
+    "Layout truth of test_drawing_1, written from corpus/notes/test_drawing_1.md and from positions measured in the content stream (text positions and path coordinates), not from the layout analysis. Draft until the owner has reviewed it.",
+    "Zone grid: labels 4 3 2 1 left to right along the top and bottom margin, D C B A top to bottom along the left and right margin. The label centres are 396 units apart horizontally (1584 / 4) and 306 units vertically (1224 / 4), so the zones divide the sheet, not the border frame (44.6 to 1539.4 by 44.6 to 1179.4).",
+    "Title block: ruled region in the lower right corner of the frame, from x 1102.0 to the frame at 1539.4 and from y 1071.4 to the frame at 1179.4. It includes the tolerance and notes cells left of the name and date cells.",
+    "Fields with a value: units from 'DIMENSIONS ARE IN MILLIMETERS', projection from 'THIRD ANGLE PROJECTION', scale 1:1. DWG NO., REV., MATERIAL, FINISH and TITLE are empty on the drawing; the angular general tolerance has no value and no linear general tolerance is declared."
+  ]
+}
