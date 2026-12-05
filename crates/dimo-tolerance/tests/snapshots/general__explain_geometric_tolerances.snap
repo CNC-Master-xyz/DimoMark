@@ -1,0 +1,31 @@
+---
+source: crates/dimo-tolerance/tests/general.rs
+expression: out
+---
+iso-2768-2 K perpendicularity Some(80)
+en: No geometric tolerance on the drawing. General geometric tolerance iso-2768-2 version 1, class K, part perpendicularity. The shorter side of 80 mm is in the range up to and including 100 mm, so the perpendicularity tolerance is 0.4 mm. The table is a draft and not verified yet.
+de: Keine geometrische Toleranz in der Zeichnung. Allgemeintoleranz für Form und Lage iso-2768-2 Version 1, Klasse K, Teil perpendicularity. Die kürzere Seite von 80 mm liegt im Bereich bis einschließlich 100 mm, daher beträgt die Rechtwinkligkeitstoleranz 0,4 mm. Die Tabelle ist ein Entwurf und noch nicht geprüft.
+
+iso-2768-2 H straightness Some(250)
+en: No geometric tolerance on the drawing. General geometric tolerance iso-2768-2 version 1, class H, part straightness_flatness. The length of 250 mm is in the range over 100 up to and including 300 mm, so the straightness tolerance is 0.2 mm. The table is a draft and not verified yet.
+de: Keine geometrische Toleranz in der Zeichnung. Allgemeintoleranz für Form und Lage iso-2768-2 Version 1, Klasse H, Teil straightness_flatness. Die Länge von 250 mm liegt im Bereich über 100 bis einschließlich 300 mm, daher beträgt die Geradheitstoleranz 0,2 mm. Die Tabelle ist ein Entwurf und noch nicht geprüft.
+
+iso-2768-2 L flatness Some(0.5)
+en: No geometric tolerance on the drawing. General geometric tolerance iso-2768-2 version 1, class L, part straightness_flatness. The length of 0.5 mm is in the range up to and including 10 mm, so the flatness tolerance is 0.1 mm. The table is a draft and not verified yet.
+de: Keine geometrische Toleranz in der Zeichnung. Allgemeintoleranz für Form und Lage iso-2768-2 Version 1, Klasse L, Teil straightness_flatness. Die Länge von 0,5 mm liegt im Bereich bis einschließlich 10 mm, daher beträgt die Ebenheitstoleranz 0,1 mm. Die Tabelle ist ein Entwurf und noch nicht geprüft.
+
+iso-2768-2 K symmetry Some(1200.5)
+en: No geometric tolerance on the drawing. General geometric tolerance iso-2768-2 version 1, class K, part symmetry. The length of 1200.5 mm is in the range over 1000 up to and including 3000 mm, so the symmetry tolerance is 1 mm. The table is a draft and not verified yet.
+de: Keine geometrische Toleranz in der Zeichnung. Allgemeintoleranz für Form und Lage iso-2768-2 Version 1, Klasse K, Teil symmetry. Die Länge von 1200,5 mm liegt im Bereich über 1000 bis einschließlich 3000 mm, daher beträgt die Symmetrietoleranz 1 mm. Die Tabelle ist ein Entwurf und noch nicht geprüft.
+
+iso-2768-2 K circular_run_out None
+en: No geometric tolerance on the drawing. General geometric tolerance iso-2768-2 version 1, class K, part circular_run_out. The value holds for any length, so the circular run-out tolerance is 0.2 mm. The table is a draft and not verified yet.
+de: Keine geometrische Toleranz in der Zeichnung. Allgemeintoleranz für Form und Lage iso-2768-2 Version 1, Klasse K, Teil circular_run_out. Der Wert gilt für jede Länge, daher beträgt die Lauftoleranz 0,2 mm. Die Tabelle ist ein Entwurf und noch nicht geprüft.
+
+iso-13920 F flatness Some(1500)
+en: No geometric tolerance on the drawing. General geometric tolerance iso-13920 version 1, class F, part straightness_flatness_parallelism. The longer side of 1500 mm is in the range over 1000 up to and including 2000 mm, so the flatness tolerance is 4.5 mm. The table is a draft and not verified yet.
+de: Keine geometrische Toleranz in der Zeichnung. Allgemeintoleranz für Form und Lage iso-13920 Version 1, Klasse F, Teil straightness_flatness_parallelism. Die längere Seite von 1500 mm liegt im Bereich über 1000 bis einschließlich 2000 mm, daher beträgt die Ebenheitstoleranz 4,5 mm. Die Tabelle ist ein Entwurf und noch nicht geprüft.
+
+iso-13920 E parallelism Some(25000)
+en: No geometric tolerance on the drawing. General geometric tolerance iso-13920 version 1, class E, part straightness_flatness_parallelism. The longer side of 25000 mm is in the range over 20000 mm, so the parallelism tolerance is 8 mm. The table is a draft and not verified yet.
+de: Keine geometrische Toleranz in der Zeichnung. Allgemeintoleranz für Form und Lage iso-13920 Version 1, Klasse E, Teil straightness_flatness_parallelism. Die längere Seite von 25000 mm liegt im Bereich über 20000 mm, daher beträgt die Parallelitätstoleranz 8 mm. Die Tabelle ist ein Entwurf und noch nicht geprüft.

@@ -1,0 +1,7 @@
+---
+source: crates/dimo-tolerance/tests/general.rs
+expression: "both(\"callout: 45°, leg 600 mm, ISO 13920-C\", &i)"
+---
+callout: 45°, leg 600 mm, ISO 13920-C
+en: No tolerance on the drawing. General tolerance iso-13920 version 1, class C, part angular. The shorter leg is 600 mm, in the range over 400 up to and including 1000 mm, so ±0.75°. Limits 44.25° to 45.75°. The table is a draft and not verified yet.
+de: Keine Toleranz in der Zeichnung. Allgemeintoleranz iso-13920 Version 1, Klasse C, Teil angular. Der kürzere Schenkel ist 600 mm lang und liegt im Bereich über 400 bis einschließlich 1000 mm, daher ±0,75°. Grenzmaße 44,25° bis 45,75°. Die Tabelle ist ein Entwurf und noch nicht geprüft.

@@ -1,0 +1,7 @@
+---
+source: crates/dimo-tolerance/tests/general.rs
+expression: "both(\"callout: 500, thickness 12 mm, ISO 9013-2\", &i)"
+---
+callout: 500, thickness 12 mm, ISO 9013-2
+en: No tolerance on the drawing. General tolerance iso-9013 version 1, class 2, part thickness_over_10_up_to_50. Nominal 500 mm is in the range from 315 below 1000 mm, so ±2.3 mm. The table is a draft and not verified yet.
+de: Keine Toleranz in der Zeichnung. Allgemeintoleranz iso-9013 Version 1, Klasse 2, Teil thickness_over_10_up_to_50. Nennmaß 500 mm liegt im Bereich ab 315 unter 1000 mm, daher ±2,3 mm. Die Tabelle ist ein Entwurf und noch nicht geprüft.

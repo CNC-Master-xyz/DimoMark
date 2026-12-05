@@ -1,0 +1,7 @@
+---
+source: crates/dimo-tolerance/tests/general.rs
+expression: "both(\"callout: 500, thickness unknown, ISO 9013-2\", &i)"
+---
+callout: 500, thickness unknown, ISO 9013-2
+en: No tolerance on the drawing and no general tolerance defined, so no limits. Check this characteristic.
+de: Keine Toleranz in der Zeichnung und keine Allgemeintoleranz festgelegt, daher keine Grenzmaße. Dieses Merkmal prüfen.
