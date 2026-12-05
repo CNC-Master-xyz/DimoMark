@@ -130,7 +130,10 @@ A new field on `Characteristic`, `Project` or one of its parts (`ProjectInfo`,
 5. Migration: a `MIGRATIONS` entry and a `mod vN` in `crates/dimo-io/src/project/migrate.rs`
    with `project` and `audit_entry` functions. The audit migration must also patch the states
    inside stored changes (`characteristic_inserted`, `_removed`, `_changed`, and every other
-   change type that embeds the changed struct, e.g. `revision_changed` for drawing sources). Unit tests at the end of the file. While a version is unreleased, its step is
+   change type that embeds the changed struct, e.g. `revision_changed` for drawing sources,
+   `revision_inserted` and `revision_removed` for sheets, `proposal_inserted`, `_removed` and
+   `_changed` for proposals). A derivation appears in characteristics, in proposals and in
+   `derivation` field values of stored commands. Unit tests at the end of the file. While a version is unreleased, its step is
    extended instead of adding another (schema 4: `mod v3`, MF decision 1).
 6. Fixtures: never edit old ones under `crates/dimo-io/tests/fixtures/v*/`. Write the new one
    with `DIMO_WRITE_FIXTURE=1 cargo test -p dimo-io --test migrations`, add an `edit_vN` in
