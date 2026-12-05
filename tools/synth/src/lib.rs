@@ -176,6 +176,67 @@ fn changed_callout(seed: u64, old: &Callout) -> Callout {
     }
 }
 
+/// Draws the dimension line with two extension ticks and the callout above it (left of it
+/// when rotated) into the cell `(x, y, height)`, and returns the callout region.
+fn draw_dimension(
+    content: &mut String,
+    callout: &Callout,
+    (cell_x, cell_y, cell_h): (f64, f64, f64),
+    length: f64,
+    rotated: bool,
+) -> OrientedBox {
+    let (parts, region) = if rotated {
+        let x = r2(cell_x + 60.0);
+        let y1 = r2(cell_y + cell_h - 8.0);
+        let y0 = r2(y1 - length.min(cell_h - 16.0));
+        line(content, x, y0, x, y1);
+        line(content, x - 8.0, y0, x + 8.0, y0);
+        line(content, x - 8.0, y1, x + 8.0, y1);
+        layout(callout, r2(x - 6.0), r2(y1 - 6.0), true)
+    } else {
+        let x0 = r2(cell_x + 16.0);
+        let x1 = r2(x0 + length);
+        let line_y = r2(cell_y + cell_h * 0.65);
+        let baseline = r2(line_y - 6.0);
+        line(content, x0, line_y, x1, line_y);
+        line(content, x0, line_y - 8.0, x0, line_y + 8.0);
+        line(content, x1, line_y - 8.0, x1, line_y + 8.0);
+        layout(callout, r2(x0 + 6.0), baseline, false)
+    };
+    for part in &parts {
+        text(content, part);
+    }
+    region
+}
+
+/// The new dimension of revision B, drawn in the bottom margin below every cell.
+fn added_callout(content: &mut String, seed: u64) -> (Callout, OrientedBox) {
+    let callout = make_callout(&mut Rng(seed ^ 0x0ADD_ED00));
+    let (x0, x1, line_y) = (300.0, 440.0, r2(SHEET_HEIGHT - 14.0));
+    line(content, x0, line_y, x1, line_y);
+    line(content, x0, line_y - 8.0, x0, line_y + 8.0);
+    line(content, x1, line_y - 8.0, x1, line_y + 8.0);
+    let (parts, region) = layout(&callout, x0 + 6.0, r2(line_y - 6.0), false);
+    for part in &parts {
+        text(content, part);
+    }
+    (callout, region)
+}
+
+/// The notes of revision B: those of revision A plus a line that names the edits.
+fn revision_notes(seed: u64, count: usize) -> Vec<String> {
+    let mut notes = notes(seed, count);
+    notes.push(format!(
+        "Revision B of synth_{seed} (A.20): c{:02} changed, c{:02} removed, the right column \
+         moved by {:?}, c{:02} added in the bottom margin.",
+        REVISION_CHANGED + 1,
+        REVISION_REMOVED + 1,
+        REVISION_SHIFT,
+        count + 1
+    ));
+    notes
+}
+
 fn generate_variant(
     seed: u64,
     count: usize,
@@ -203,11 +264,8 @@ fn generate_variant(
     for index in 0..count {
         // Revision B (A.20) moves the right column; a shift of zero leaves the numbers as
         // they are, so revision A stays byte identical.
-        let (sx, sy) = if revision && index % COLUMNS == 2 {
-            REVISION_SHIFT
-        } else {
-            (0.0, 0.0)
-        };
+        let moved = revision && index % COLUMNS == 2;
+        let (sx, sy) = if moved { REVISION_SHIFT } else { (0.0, 0.0) };
         let cell_x = MARGIN + (index % COLUMNS) as f64 * cell_w + sx;
         let cell_y = MARGIN + (index / COLUMNS) as f64 * cell_h + sy;
         let mut callout = make_callout(&mut rng);
@@ -220,28 +278,13 @@ fn generate_variant(
         }
         let skip = revision && index == REVISION_REMOVED;
         let content = if skip { &mut removed } else { &mut content };
-        let rotated = index % 4 == 3;
-        let (parts, region) = if rotated {
-            let x = r2(cell_x + 60.0);
-            let y1 = r2(cell_y + cell_h - 8.0);
-            let y0 = r2(y1 - length.min(cell_h - 16.0));
-            line(content, x, y0, x, y1);
-            line(content, x - 8.0, y0, x + 8.0, y0);
-            line(content, x - 8.0, y1, x + 8.0, y1);
-            layout(&callout, r2(x - 6.0), r2(y1 - 6.0), true)
-        } else {
-            let x0 = r2(cell_x + 16.0);
-            let x1 = r2(x0 + length);
-            let line_y = r2(cell_y + cell_h * 0.65);
-            let baseline = r2(line_y - 6.0);
-            line(content, x0, line_y, x1, line_y);
-            line(content, x0, line_y - 8.0, x0, line_y + 8.0);
-            line(content, x1, line_y - 8.0, x1, line_y + 8.0);
-            layout(&callout, r2(x0 + 6.0), baseline, false)
-        };
-        for part in &parts {
-            text(content, part);
-        }
+        let region = draw_dimension(
+            content,
+            &callout,
+            (cell_x, cell_y, cell_h),
+            length,
+            index % 4 == 3,
+        );
         if skip {
             continue;
         }
@@ -249,22 +292,7 @@ fn generate_variant(
         characteristics.push(into_truth(callout, index, region));
     }
     if revision {
-        // A new dimension in the bottom margin, below every cell.
-        let callout = make_callout(&mut Rng(seed ^ 0x0ADD_ED00));
-        let (x0, line_y) = (300.0, r2(SHEET_HEIGHT - 14.0));
-        line(&mut content, x0, line_y, x0 + 140.0, line_y);
-        line(&mut content, x0, line_y - 8.0, x0, line_y + 8.0);
-        line(
-            &mut content,
-            x0 + 140.0,
-            line_y - 8.0,
-            x0 + 140.0,
-            line_y + 8.0,
-        );
-        let (parts, region) = layout(&callout, x0 + 6.0, r2(line_y - 6.0), false);
-        for part in &parts {
-            text(&mut content, part);
-        }
+        let (callout, region) = added_callout(&mut content, seed);
         forms.push(callout.form);
         characteristics.push(into_truth(callout, count, region));
     }
@@ -297,9 +325,7 @@ fn generate_variant(
         characteristics,
         tolerance_settings: Some(tolerance_settings()),
         notes: if revision {
-            let mut notes = notes(seed, count);
-            notes.push(format!("Revision B of synth_{seed} (A.20): c{:02} changed, c{:02} removed, the right column moved by {:?}, c{:02} added in the bottom margin.", REVISION_CHANGED + 1, REVISION_REMOVED + 1, REVISION_SHIFT, count + 1));
-            notes
+            revision_notes(seed, count)
         } else {
             notes(seed, count)
         },
