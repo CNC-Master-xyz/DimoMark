@@ -36,7 +36,9 @@ expression: migrated
             "actual": 1
           },
           "zone_grid": null,
-          "views": []
+          "views": [],
+          "title_block": null,
+          "ignored_regions": []
         },
         {
           "id": "00000000-0000-0000-0000-000000000003",
@@ -54,7 +56,9 @@ expression: migrated
             "actual": 1
           },
           "zone_grid": null,
-          "views": []
+          "views": [],
+          "title_block": null,
+          "ignored_regions": []
         }
       ]
     }
@@ -114,7 +118,13 @@ expression: migrated
       ],
       "comment": "",
       "shorter_leg": null,
-      "result_type": "auto"
+      "result_type": "auto",
+      "role": "normal",
+      "geometric": null,
+      "parent": null,
+      "flag_note": null,
+      "confidence": null,
+      "revision_state": "unchanged"
     },
     {
       "id": "00000000-0000-0000-0000-000000000006",
@@ -162,7 +172,13 @@ expression: migrated
       ],
       "comment": "check twice",
       "shorter_leg": null,
-      "result_type": "auto"
+      "result_type": "auto",
+      "role": "normal",
+      "geometric": null,
+      "parent": null,
+      "flag_note": null,
+      "confidence": null,
+      "revision_state": "unchanged"
     }
   ],
   "balloons": [
@@ -243,7 +259,8 @@ expression: migrated
         "mm_places": 3,
         "inch_places": 4
       },
-      "custom_tables": []
+      "custom_tables": [],
+      "general_geometric": null
     }
   },
   "samples": [],
@@ -256,5 +273,7 @@ expression: migrated
     "approved_by": "",
     "remarks": ""
   },
-  "issued_reports": []
+  "issued_reports": [],
+  "proposals": [],
+  "profile": null
 }

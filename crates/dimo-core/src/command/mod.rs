@@ -4,8 +4,8 @@
 //! compiles it into primitive [`Change`]s, applying each one as it goes. If any step fails,
 //! the changes made so far are rolled back and the project is unchanged.
 //!
-//! Handlers live in one submodule per area (characteristics, balloons, sheets, numbering,
-//! settings, measurement, reports). Numbering rules (D-21, D-23) live in
+//! Handlers live in one submodule per area (characteristics, proposals, balloons, sheets,
+//! revisions, numbering, settings, measurement, reports). Numbering rules (D-21, D-23) live in
 //! `command::numbering`: see [`Numbering`](crate::project::Numbering).
 
 mod balloons;
@@ -13,8 +13,10 @@ mod characteristics;
 mod image;
 mod measurement;
 mod numbering;
+mod proposals;
 mod reject;
 mod reports;
+mod revisions;
 mod settings;
 mod sheets;
 
@@ -24,22 +26,26 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::balloon::{BalloonStyle, BalloonStyleOverride};
-use crate::characteristic::{FieldError, FieldValue};
+use crate::characteristic::{CharacteristicStatus, FieldError, FieldValue, SourceRegion};
 use crate::env::Environment;
 use crate::geometry::{OrientedBox, Point};
-use crate::id::{BalloonId, CharId, RevisionId, SampleId, SheetId};
+use crate::id::{BalloonId, CharId, ProposalId, RevisionId, SampleId, SheetId};
 use crate::measurement::{
-    MAX_SAMPLES, MAX_SAMPLES_PER_ADD, ResultCell, ResultEntry, ResultParseError, ResultType,
-    SampleField, SerialError,
+    ImportedResult, ImportedSample, MAX_SAMPLES, MAX_SAMPLES_PER_ADD, ResultCell, ResultEntry,
+    ResultParseError, ResultType, SampleField, SerialError,
 };
 use crate::patch::{Change, ChangeError, invert};
+use crate::profile::Profile;
 use crate::project::{
     DecimalPlaceRule, LockReason, NumberingSettings, NumberingStrategy, Project, ProjectInfoField,
-    ToleranceField, ToleranceSettings,
+    TableClass, ToleranceField, ToleranceSettings,
 };
-use crate::proposal::{BalloonPlacement, Proposal};
+use crate::proposal::{BalloonPlacement, Proposal, ProposalLink};
 use crate::report::{ReportFormat, ReportInfoField, ReportKind, TemplateRef};
-use crate::sheet::{Sha256Hex, SheetField, SheetView, ZoneGrid};
+use crate::sheet::{
+    DrawingRevision, IgnoredRegion, Sha256Hex, SheetField, SheetView, TitleBlock, TitleBlockField,
+    ZoneGrid,
+};
 use crate::sheet_map::SheetMap;
 use crate::source::ImageEdit;
 
@@ -57,6 +63,21 @@ pub struct BalloonMove {
     pub position: Point,
     /// New leader anchor; `null` keeps the current one.
     pub anchor: Option<Point>,
+}
+
+/// A balloon moved to a sheet, used by [`Command::TransferBalloons`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub struct BalloonTransfer {
+    /// The balloon.
+    pub id: BalloonId,
+    /// The sheet it moves to, in any revision.
+    pub sheet: SheetId,
+    /// New center on that sheet.
+    pub position: Point,
+    /// New leader anchor on that sheet.
+    pub anchor: Point,
 }
 
 /// A change the user asks for. Every command is undoable as one step.
@@ -130,8 +151,9 @@ pub enum Command {
         /// Insert them before this characteristic; `null` moves them to the end.
         before: Option<CharId>,
     },
-    /// Sets view settings of a sheet: rotation, unit, scale parts (FR-DOC-05). Only the given
-    /// fields change, applied in order to the current sheet (MF F4).
+    /// Sets view settings of a sheet: rotation, unit, scale parts (FR-DOC-05), and its kind
+    /// from sheet classification (FR-DOC-03). Only the given fields change, applied in order to
+    /// the current sheet (MF F4).
     UpdateSheet {
         /// The sheet.
         sheet: SheetId,
@@ -309,6 +331,170 @@ pub enum Command {
         /// SHA-256 of the written file.
         output_sha256: Sha256Hex,
     },
+    /// Sets the review state of characteristics (FR-REV-01): proposed, accepted, verified or
+    /// rejected. The same as [`Command::UpdateFields`] with one status value; a command of its
+    /// own so the review queue and the audit log name the step.
+    SetStatus {
+        /// Characteristics to change.
+        ids: Vec<CharId>,
+        /// New review state.
+        status: CharacteristicStatus,
+    },
+    /// Stores the proposals of a detection job in the project as pending proposals, at the
+    /// end of `Project::proposals`, in the given order (ADR 0006, data model
+    /// `PROJECT ||--o{ PROPOSAL`). Each gets a new ID and is not rejected. Job ID and engine
+    /// versions travel in each [`Proposal`]. Nothing else in the project changes (FR-REV-06).
+    ///
+    /// Refused as a whole if a proposal sits on an unknown sheet, breaks
+    /// [`Proposal::validate`], or has a link that names nothing in the project.
+    AddProposals {
+        /// The proposals. Their `parent` and `flag_note` may name characteristics or pending
+        /// proposals that exist already.
+        proposals: Vec<Proposal>,
+        /// Links between proposals of this command, by position (FR-CHR-03, FR-CHR-06). A
+        /// link replaces what the proposal at `from` holds for that kind.
+        links: Vec<ProposalLink>,
+    },
+    /// Edits one pending proposal in the review queue (FR-REV-04). Only the given fields
+    /// change, with the rules of [`Command::UpdateFields`] ([`Proposal::set_values`]).
+    UpdateProposal {
+        /// The proposal.
+        id: ProposalId,
+        /// Field values, applied in order. Fields a proposal does not have are refused.
+        values: Vec<FieldValue>,
+        /// New source region and text; `null` keeps the current one.
+        source: Option<SourceRegion>,
+        /// New balloon placement; `null` keeps the current one (automatic balloon placement,
+        /// FR-BAL-08).
+        placement: Option<BalloonPlacement>,
+    },
+    /// Turns pending proposals into accepted characteristics with one balloon each and removes
+    /// them from the pending list, as one undo step (ADR 0006, FR-REV-01, FR-REV-04). Works
+    /// like [`Command::AcceptProposals`]: same numbering, same splitting of multi-instance
+    /// callouts, and the characteristics get origin, confidence, frame, role, classification
+    /// and links of their proposal. Rejected proposals can be accepted too.
+    ///
+    /// Links: see [`LinkTarget`](crate::proposal::LinkTarget). Existing characteristics never
+    /// change, except for renumbering as after every insert (FR-REV-06).
+    AcceptPending {
+        /// Proposals to accept, in this order.
+        ids: Vec<ProposalId>,
+        /// Anchor of the locked insert policies, as for [`Command::AddCharacteristic`].
+        insert_after: Option<CharId>,
+    },
+    /// Marks pending proposals as rejected or takes the mark back (FR-REV-01, FR-REV-04).
+    /// Rejected proposals stay in the project.
+    SetProposalsRejected {
+        /// Proposals to change.
+        ids: Vec<ProposalId>,
+        /// True to reject, false to put them back into the queue.
+        rejected: bool,
+    },
+    /// Removes pending proposals from the project, for example the leftovers of an older
+    /// detection run. Links of other pending proposals to them are cleared in the same step.
+    DiscardProposals {
+        /// Proposals to remove.
+        ids: Vec<ProposalId>,
+    },
+    /// Sets or removes the detected title block of a sheet: region and fields (FR-DOC-08).
+    /// Sent with the result of layout analysis; project settings do not change (FR-REV-06).
+    SetTitleBlock {
+        /// The sheet.
+        sheet: SheetId,
+        /// The title block; `null` removes it.
+        title_block: Option<Box<TitleBlock>>,
+    },
+    /// Sets single fields of the title block of a sheet, for corrections by the user
+    /// (FR-DOC-08, MF F4). A field with empty text is removed. A sheet without a title block
+    /// gets one without a region.
+    UpdateTitleBlock {
+        /// The sheet.
+        sheet: SheetId,
+        /// Fields to set, applied in order.
+        values: Vec<TitleBlockField>,
+    },
+    /// Marks regions of drawing text as ignored for the coverage view (FR-REV-05). Regions
+    /// that are already ignored are skipped.
+    IgnoreRegions {
+        /// The sheet.
+        sheet: SheetId,
+        /// Regions to add, in order.
+        regions: Vec<IgnoredRegion>,
+    },
+    /// Takes ignored regions back: every entry of the sheet equal to one of `regions` is
+    /// removed (FR-REV-05).
+    UnignoreRegions {
+        /// The sheet.
+        sheet: SheetId,
+        /// Regions to remove, as stored.
+        regions: Vec<IgnoredRegion>,
+    },
+    /// Stores results read from a file, as one undo step (FR-MEA-04). New samples are added at
+    /// the end of the sample order; each value is parsed like typed text
+    /// ([`Command::SetResults`]) and stored with the source `import` (file name and row). A
+    /// value for a cell that has a result replaces it; the comment of the cell is kept.
+    /// Refused as a whole if one serial, date or value is invalid.
+    ImportResults {
+        /// File name without directories, 1 to 255 bytes.
+        file_name: String,
+        /// Samples to create, in column order.
+        samples: Vec<ImportedSample>,
+        /// The values; a later entry for the same cell wins.
+        results: Vec<ImportedResult>,
+    },
+    /// Adds a drawing revision with its sheets at the end of `Project::revisions` (FR-RVC-01).
+    /// IDs of the revision and its sheets must be new, the sheets numbered `0..n` in order.
+    /// With `make_current` it becomes the current revision in the same step. Characteristics
+    /// and balloons do not change: the revision import maps them in the same batch with
+    /// [`Command::TransferBalloons`] and [`Command::UpdateFields`] (`sources`,
+    /// `revision_state`, `origin`).
+    ///
+    /// The project session refuses the command while the drawing file of the revision is not
+    /// stored with the project (`ProjectSession::insert_drawing`).
+    AddRevision {
+        /// The revision, as built by the drawing import.
+        revision: Box<DrawingRevision>,
+        /// Whether it becomes the current revision.
+        make_current: bool,
+    },
+    /// Makes another revision the current one (FR-RVC-01). Nothing else changes.
+    SetCurrentRevision {
+        /// The revision.
+        revision: RevisionId,
+    },
+    /// Removes a drawing revision that nothing refers to: not the current one, no balloon,
+    /// source region or pending proposal on its sheets, no issued report made from it.
+    RemoveRevision {
+        /// The revision.
+        revision: RevisionId,
+    },
+    /// Moves balloons to a sheet with a new position and anchor (FR-RVC-03): the revision
+    /// import puts the balloons of carried over characteristics on the sheets of the new
+    /// revision. [`Command::MoveBalloons`] moves on the same sheet only.
+    TransferBalloons {
+        /// One entry per balloon.
+        moves: Vec<BalloonTransfer>,
+    },
+    /// Applies a customer profile to the project and keeps it as the project's profile
+    /// snapshot, as one undo step (FR-SET-01). Sets what
+    /// [`Profile::apply_to`] names; limits of existing characteristics do not change. While
+    /// unlocked, a change of multi-instance numbering renumbers as in
+    /// [`Command::SetNumberingSettings`].
+    ///
+    /// `dimo-core` does not know tolerance tables, so the caller resolves the profile's
+    /// `tolerance.default_general` text (such as `ISO 2768-mK`) with the tolerance engine and
+    /// passes the result.
+    ApplyProfile {
+        /// The profile.
+        profile: Box<Profile>,
+        /// General tolerance for sizes and angles from the profile; `null` keeps the
+        /// project's setting.
+        general: Option<TableClass>,
+        /// General geometric tolerance from the profile; `null` keeps the project's setting.
+        general_geometric: Option<TableClass>,
+    },
+    /// Removes the profile snapshot of the project. Settings stay as they are.
+    ClearProfile,
     /// Several commands as one undo step. If one fails, none is applied.
     Batch {
         /// Commands in order.
@@ -390,6 +576,32 @@ pub enum CommandError {
     /// holds the table files.
     #[error("custom tolerance table {0} is not stored in the project")]
     MissingTable(String),
+    /// No pending proposal with this ID.
+    #[error("unknown proposal {0}")]
+    UnknownProposal(ProposalId),
+    /// A proposal that breaks [`Proposal::validate`].
+    #[error("invalid proposal: {0}")]
+    InvalidProposal(&'static str),
+    /// A parent or flag note link that names nothing, names the item itself, or would nest
+    /// composite characteristics deeper than one level (FR-CHR-03, FR-CHR-06).
+    #[error("invalid link: {0}")]
+    InvalidLink(&'static str),
+    /// A drawing revision that cannot be added: IDs in use, no sheets, wrong sheet numbers.
+    #[error("invalid drawing revision: {0}")]
+    InvalidRevision(&'static str),
+    /// The revision is the current one or something still refers to it.
+    #[error("drawing revision {0} is in use")]
+    RevisionInUse(RevisionId),
+    /// A profile that breaks [`Profile::validate`].
+    #[error("invalid profile: {0}")]
+    InvalidProfile(&'static str),
+    /// A result import with a bad file name, sample position or row, or an empty value.
+    #[error("invalid result import: {0}")]
+    InvalidImport(&'static str),
+    /// The command adds a drawing revision whose file is not stored with the project; the
+    /// project could not be saved. Checked by the project session, which holds the files.
+    #[error("drawing {0} is not stored in the project")]
+    MissingDrawing(Sha256Hex),
     /// Undo with an empty undo history.
     #[error("nothing to undo")]
     NothingToUndo,
@@ -443,6 +655,7 @@ pub fn execute(
 }
 
 /// Sends each command to its handler. Handlers live in one submodule per area.
+#[allow(clippy::too_many_lines, reason = "one arm per command")]
 fn run(tx: &mut Tx<'_>, command: &Command, env: &mut dyn Environment) -> Result<(), CommandError> {
     use Command as C;
     match command {
@@ -509,6 +722,45 @@ fn run(tx: &mut Tx<'_>, command: &Command, env: &mut dyn Environment) -> Result<
             format,
             output_sha256,
         } => reports::record_issued_report(tx, *kind, template, *format, output_sha256, env),
+        C::SetStatus { ids, status } => {
+            characteristics::update_fields(tx, ids, &[FieldValue::Status(*status)])
+        }
+        C::AddProposals { proposals, links } => proposals::add(tx, proposals, links, env),
+        C::UpdateProposal {
+            id,
+            values,
+            source,
+            placement,
+        } => proposals::update(tx, *id, values, source.as_ref(), *placement),
+        C::AcceptPending { ids, insert_after } => {
+            proposals::accept_pending(tx, ids, *insert_after, env)
+        }
+        C::SetProposalsRejected { ids, rejected } => proposals::set_rejected(tx, ids, *rejected),
+        C::DiscardProposals { ids } => proposals::discard(tx, ids),
+        C::SetTitleBlock { sheet, title_block } => {
+            sheets::set_title_block(tx, *sheet, title_block.as_deref())
+        }
+        C::UpdateTitleBlock { sheet, values } => sheets::update_title_block(tx, *sheet, values),
+        C::IgnoreRegions { sheet, regions } => sheets::ignore_regions(tx, *sheet, regions),
+        C::UnignoreRegions { sheet, regions } => sheets::unignore_regions(tx, *sheet, regions),
+        C::ImportResults {
+            file_name,
+            samples,
+            results,
+        } => measurement::import_results(tx, file_name, samples, results, env),
+        C::AddRevision {
+            revision,
+            make_current,
+        } => revisions::add(tx, revision, *make_current),
+        C::SetCurrentRevision { revision } => revisions::set_current(tx, *revision),
+        C::RemoveRevision { revision } => revisions::remove(tx, *revision),
+        C::TransferBalloons { moves } => balloons::transfer(tx, moves),
+        C::ApplyProfile {
+            profile,
+            general,
+            general_geometric,
+        } => settings::apply_profile(tx, profile, general.as_ref(), general_geometric.as_ref()),
+        C::ClearProfile => settings::clear_profile(tx),
         C::Batch { commands } => commands.iter().try_for_each(|c| run(tx, c, env)),
     }
 }

@@ -132,14 +132,72 @@ impl ResultValue {
     }
 }
 
-/// Where a result came from (data model "Result source"). Serialized as `{ "type": "manual" }`
-/// so the import source of M7 (file and row) can be added without a format change.
+/// Where a result came from (data model "Result source", FR-MEA-04). Serialized as
+/// `{ "type": "manual" }` or `{ "type": "import", "file_name": "cmm.csv", "row": 12 }`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ResultSource {
     /// Typed or pasted by the user.
     Manual,
+    /// Read from a result file with
+    /// [`Command::ImportResults`](crate::command::Command::ImportResults) (FR-MEA-04).
+    Import {
+        /// File name at import, without directories.
+        file_name: String,
+        /// One based row of the file the value was read from (for a spreadsheet the row
+        /// number the user sees).
+        row: u32,
+    },
+}
+
+/// A sample created by [`Command::ImportResults`](crate::command::Command::ImportResults).
+/// Empty text means not set.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub struct ImportedSample {
+    /// Serial number: trimmed, not empty, unique within the project.
+    pub serial: String,
+    /// Measuring date as `YYYY-MM-DD`, or empty.
+    pub date: String,
+    /// Who measured the part, as the file says; stored as given, also when empty.
+    pub inspector: String,
+    /// Gauges and instruments used.
+    pub gauges: String,
+}
+
+/// The sample an imported result belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ImportSample {
+    /// A sample that is already in the project.
+    Existing {
+        /// The sample.
+        id: SampleId,
+    },
+    /// A sample the same command creates, by its zero based position in `samples`.
+    New {
+        /// Position in the command's `samples`.
+        index: u32,
+    },
+}
+
+/// One result of [`Command::ImportResults`](crate::command::Command::ImportResults).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub struct ImportedResult {
+    /// The sample (column).
+    pub sample: ImportSample,
+    /// The characteristic (row).
+    pub characteristic: CharId,
+    /// The value as text, parsed like typed text ([`parse_result`]). Must not be empty or
+    /// blank: an import never clears a cell.
+    pub text: String,
+    /// One based row of the file the value came from.
+    pub row: u32,
 }
 
 /// The result of one sample for one characteristic (data model `Result`, M3 decision 1).

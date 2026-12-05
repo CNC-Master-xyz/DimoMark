@@ -82,6 +82,12 @@ fn current_fixture_is_written_byte_identical() {
         "project.json".into(),
         "audit.jsonl".into(),
     ];
+    assert!(
+        dir.join("profile.toml").is_file(),
+        "the fixture has a profile"
+    );
+    names.push("profile.toml".into());
+    let fixed = names.len();
     for folder in ["drawings", "tolerances"] {
         let Ok(listing) = fs::read_dir(dir.join(folder)) else {
             continue;
@@ -101,7 +107,7 @@ fn current_fixture_is_written_byte_identical() {
         }
     }
     written_names.sort();
-    let mut expected_names: Vec<&String> = names.iter().skip(3).collect();
+    let mut expected_names: Vec<&String> = names.iter().skip(fixed).collect();
     expected_names.sort();
     assert_eq!(
         written_names.iter().collect::<Vec<_>>(),
@@ -162,10 +168,11 @@ fn older_versions_save_as_current_and_then_byte_identical() {
     }
 }
 
-/// A version 3 project opens and saves as version 4 (MF F1, R.19 acceptance): every revision
-/// becomes a PDF source, its drawing file keeps its bytes and is stored as `<sha256>.pdf`.
+/// A version 3 project opens and saves as the current version (MF F1, R.19 acceptance): every
+/// revision becomes a PDF source, its drawing file keeps its bytes and is stored as
+/// `<sha256>.pdf`.
 #[test]
-fn version_3_projects_open_and_save_as_version_4() {
+fn version_3_projects_open_and_save_as_the_current_version() {
     let opened = ProjectFile::from_folder(&fixture(3)).unwrap().file;
     assert_ne!(opened.project.revisions.len(), 0);
     for revision in &opened.project.revisions {
@@ -188,7 +195,57 @@ fn version_3_projects_open_and_save_as_version_4() {
     let manifest: serde_json::Value =
         serde_json::from_slice(&fs::read(fixture(3).join(MANIFEST)).unwrap()).unwrap();
     assert_eq!(manifest["schema_version"], 3, "the fixture is version 3");
-    assert_eq!(SCHEMA_VERSION, 4);
+}
+
+/// What the version 4 to 5 migration makes of the version 4 data (alpha task A.0): nothing is
+/// lost or invented. Every characteristic, sheet and setting keeps its values and gets the
+/// neutral value of each new field; the project has no proposals and no profile.
+#[test]
+fn version_4_migration_fills_the_new_fields() {
+    let v4: serde_json::Value =
+        serde_json::from_slice(&fs::read(fixture(4).join("project.json")).unwrap()).unwrap();
+    let loaded = ProjectFile::from_folder(&fixture(4)).unwrap();
+    assert_eq!(loaded.migrated_from(), Some(4));
+    let project = loaded.file.project;
+    assert!(project.proposals.is_empty());
+    assert_eq!(project.profile, None);
+    assert!(project.lock_on_issue());
+    assert_eq!(project.settings.tolerance.general_geometric, None);
+    assert_ne!(project.characteristics.len(), 0);
+    for c in &project.characteristics {
+        assert_eq!(c.role, dimo_core::DimensionRole::Normal);
+        assert_eq!(c.revision_state, dimo_core::RevisionState::Unchanged);
+        assert_eq!(
+            (&c.geometric, c.parent, c.flag_note, &c.confidence),
+            (&None, None, None, &None)
+        );
+    }
+    for sheet in project.revisions.iter().flat_map(|r| &r.sheets) {
+        assert!(sheet.title_block.is_none() && sheet.ignored_regions.is_empty());
+    }
+    // Every key and value of the version 4 file is still there, unchanged.
+    let now = serde_json::to_value(&project).unwrap();
+    fn kept(old: &serde_json::Value, new: &serde_json::Value, path: &str) {
+        match (old, new) {
+            (serde_json::Value::Object(old), serde_json::Value::Object(new)) => {
+                for (key, value) in old {
+                    let next = new
+                        .get(key)
+                        .unwrap_or_else(|| panic!("{path}.{key} is gone"));
+                    kept(value, next, &format!("{path}.{key}"));
+                }
+            }
+            (serde_json::Value::Array(old), serde_json::Value::Array(new)) => {
+                assert_eq!(old.len(), new.len(), "{path}");
+                for (i, (a, b)) in old.iter().zip(new).enumerate() {
+                    kept(a, b, &format!("{path}[{i}]"));
+                }
+            }
+            (old, new) => assert_eq!(old, new, "{path}"),
+        }
+    }
+    kept(&v4, &now, "project");
+    assert_eq!(SCHEMA_VERSION, 5);
 }
 
 /// What the version 2 to 3 migration makes of the version 2 data (T3.1): no samples, results

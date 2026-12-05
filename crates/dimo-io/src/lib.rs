@@ -11,4 +11,5 @@ pub mod autosave;
 pub mod export;
 pub mod journal;
 pub mod lock;
+pub mod profile;
 pub mod project;

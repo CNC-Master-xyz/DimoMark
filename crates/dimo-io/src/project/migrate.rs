@@ -39,6 +39,11 @@ pub const MIGRATIONS: &[Migration] = &[
         project: v3::project,
         audit_entry: v3::audit_entry,
     },
+    Migration {
+        from: 4,
+        project: v4::project,
+        audit_entry: v4::audit_entry,
+    },
 ];
 
 fn object<'a>(
@@ -61,6 +66,136 @@ fn field<'a>(
     key: &str,
 ) -> std::result::Result<&'a mut Value, String> {
     map.get_mut(key).ok_or_else(|| format!("missing {key}"))
+}
+
+/// Version 4 to 5 (alpha task A.0, ADR 0011): the data model of milestones M4 to M6 in one
+/// step.
+///
+/// - Characteristics get `role` (`normal`), `geometric`, `parent`, `flag_note`, `confidence`
+///   (all `null`) and `revision_state` (`unchanged`).
+/// - Sheets get `title_block` (`null`) and `ignored_regions` (empty).
+/// - Tolerance settings get `general_geometric` (`null`).
+/// - Proposals inside `accept_proposals` commands get `role` (`normal`), `classification`
+///   (`none`), `geometric`, `parent`, `flag_note` and `confidence` (all `null`).
+/// - The project gets `proposals` (empty) and `profile` (`null`).
+///
+/// Nothing is derived from old data: a version 4 project holds no information for the new
+/// fields. The result source `{"type": "manual"}` keeps its shape.
+mod v4 {
+    use serde_json::{Value, json};
+
+    use super::{array, field, object};
+
+    type Result = std::result::Result<(), String>;
+
+    fn characteristic(value: &mut Value) -> Result {
+        let c = object(value, "characteristic")?;
+        c.insert("role".into(), json!("normal"));
+        for key in ["geometric", "parent", "flag_note", "confidence"] {
+            c.insert(key.into(), Value::Null);
+        }
+        c.insert("revision_state".into(), json!("unchanged"));
+        Ok(())
+    }
+
+    fn sheet(value: &mut Value) -> Result {
+        let s = object(value, "sheet")?;
+        s.insert("title_block".into(), Value::Null);
+        s.insert("ignored_regions".into(), json!([]));
+        Ok(())
+    }
+
+    /// `value` is a tolerance settings object.
+    fn tolerance(value: &mut Value) -> Result {
+        object(value, "tolerance settings")?.insert("general_geometric".into(), Value::Null);
+        Ok(())
+    }
+
+    /// `value` is a project settings object.
+    fn settings(value: &mut Value) -> Result {
+        tolerance(field(object(value, "settings")?, "tolerance")?)
+    }
+
+    fn proposal(value: &mut Value) -> Result {
+        let p = object(value, "proposal")?;
+        p.insert("role".into(), json!("normal"));
+        p.insert("classification".into(), json!("none"));
+        for key in ["geometric", "parent", "flag_note", "confidence"] {
+            p.insert(key.into(), Value::Null);
+        }
+        Ok(())
+    }
+
+    pub(super) fn project(value: &mut Value) -> Result {
+        let p = object(value, "project")?;
+        for c in array(field(p, "characteristics")?, "characteristics")? {
+            characteristic(c)?;
+        }
+        for revision in array(field(p, "revisions")?, "revisions")? {
+            let revision = object(revision, "revision")?;
+            for s in array(field(revision, "sheets")?, "sheets")? {
+                sheet(s)?;
+            }
+        }
+        settings(field(p, "settings")?)?;
+        p.insert("proposals".into(), json!([]));
+        p.insert("profile".into(), Value::Null);
+        Ok(())
+    }
+
+    /// Commands that hold proposals or tolerance settings, also inside batches.
+    fn command(value: &mut Value) -> Result {
+        let c = object(value, "command")?;
+        match c.get("type").and_then(Value::as_str) {
+            Some("accept_proposals") => {
+                for p in array(field(c, "proposals")?, "proposals")? {
+                    proposal(p)?;
+                }
+            }
+            Some("set_tolerance_settings") => tolerance(field(c, "settings")?)?,
+            Some("batch") => {
+                for inner in array(field(c, "commands")?, "commands")? {
+                    command(inner)?;
+                }
+            }
+            Some(_) => {}
+            None => return Err("command without type".into()),
+        }
+        Ok(())
+    }
+
+    fn change(value: &mut Value) -> Result {
+        let c = object(value, "change")?;
+        let kind = c
+            .get("type")
+            .and_then(Value::as_str)
+            .ok_or("change without type")?
+            .to_owned();
+        let keys: &[&str] = match kind.as_str() {
+            "characteristic_inserted" | "characteristic_removed" => &["characteristic"],
+            "characteristic_changed" | "sheet_changed" | "settings_changed" => &["before", "after"],
+            _ => &[],
+        };
+        for key in keys {
+            let state = field(c, key)?;
+            match kind.as_str() {
+                "sheet_changed" => sheet(state)?,
+                "settings_changed" => settings(state)?,
+                _ => characteristic(state)?,
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn audit_entry(value: &mut Value) -> Result {
+        let entry = object(value, "audit entry")?;
+        let action = object(field(entry, "action")?, "action")?;
+        command(field(action, "command")?)?;
+        for c in array(field(entry, "changes")?, "changes")? {
+            change(c)?;
+        }
+        Ok(())
+    }
 }
 
 /// Version 3 to 4 (MF F1, ADR 0010; MF decision 1: F1 and F4 share this step). Drawing
@@ -625,6 +760,10 @@ mod tests {
             ]
         });
         (MIGRATIONS[1].audit_entry)(&mut entry).unwrap();
+        // The later steps bring it to the current types.
+        for step in &MIGRATIONS[2..] {
+            (step.audit_entry)(&mut entry).unwrap();
+        }
         let typed: dimo_core::AuditEntry =
             serde_json::from_value(entry.clone()).unwrap_or_else(|e| panic!("{e}\n{entry:#}"));
         assert_eq!(typed.changes.len(), 4);
@@ -796,6 +935,135 @@ mod tests {
                 "changes": [] });
             assert!((MIGRATIONS[2].audit_entry)(&mut entry).is_err(), "{entry}");
         }
+    }
+
+    /// Version 4 to 5: characteristics, sheets, tolerance settings and proposals get the new
+    /// keys, in the project and in every audit change and command that embeds them, also
+    /// nested in batches and in undo and redo entries.
+    #[test]
+    fn version_4_states_get_the_schema_5_fields() {
+        let mut v4_char = v1_characteristic(1, true);
+        {
+            let c = v4_char.as_object_mut().unwrap();
+            c.insert("number".into(), json!("1"));
+            c.insert("derivation".into(), Value::Null);
+            c.insert("shorter_leg".into(), Value::Null);
+            c.insert("result_type".into(), json!("auto"));
+        }
+        let mut v4_sheet = v1_sheet();
+        v4_sheet["zone_grid"] = Value::Null;
+        v4_sheet["views"] = json!([]);
+        let tolerance = json!({
+            "general": null, "drawing_rule": null, "decimal_rules": [],
+            "unit_rounding": { "mm_places": 3, "inch_places": 4 }, "custom_tables": []
+        });
+        let mut v4_settings = v1_settings();
+        v4_settings["numbering"] = json!({
+            "strategy": "manual", "multi_instance": "quantity", "insert_when_locked": "next_free"
+        });
+        v4_settings["tolerance"] = tolerance.clone();
+        let v4_proposal = json!({
+            "kind": "diameter", "requirement_text": "Ø8", "nominal": "8", "unit": "mm",
+            "upper_dev": null, "lower_dev": null, "upper_limit": null, "lower_limit": null,
+            "fit": null, "derivation": null, "quantity": 1, "inspect": true,
+            "source": { "sheet": "00000000-0000-0000-0000-000000000002",
+                "region": { "center": { "x": 1.0, "y": 1.0 },
+                    "size": { "width": 2.0, "height": 2.0 }, "angle": 0.0 },
+                "text_source": { "type": "pdf_text" }, "raw_text": "Ø8" },
+            "origin": "box_select",
+            "placement": { "position": { "x": 5.0, "y": 5.0 }, "anchor": { "x": 1.0, "y": 1.0 } },
+            "parse_error": null, "parse_hints": [], "job_id": 1, "engines": [],
+            "shorter_leg": null
+        });
+        let old_command = json!({ "type": "batch", "commands": [
+            { "type": "accept_proposals", "proposals": [v4_proposal.clone()],
+              "insert_after": null },
+            { "type": "batch", "commands": [
+                { "type": "set_tolerance_settings", "settings": tolerance.clone() }
+            ]},
+            { "type": "unlock_numbering" }
+        ]});
+        let changes = json!([
+            { "type": "characteristic_inserted", "index": 0, "characteristic": v4_char.clone() },
+            { "type": "characteristic_changed", "before": v4_char.clone(),
+              "after": v4_char.clone() },
+            { "type": "characteristic_removed", "index": 0, "characteristic": v4_char.clone() },
+            { "type": "sheet_changed", "before": v4_sheet.clone(), "after": v4_sheet.clone() },
+            { "type": "settings_changed", "before": v4_settings.clone(),
+              "after": v4_settings.clone() },
+            { "type": "order_changed", "before": [], "after": [] }
+        ]);
+        for action in ["command", "undo", "redo"] {
+            let mut entry = json!({
+                "timestamp": "2026-03-01T08:00:00Z", "user": "t",
+                "action": { "type": action, "command": old_command.clone() },
+                "changes": changes.clone()
+            });
+            (MIGRATIONS[3].audit_entry)(&mut entry).unwrap();
+            let typed: dimo_core::AuditEntry = serde_json::from_value(entry.clone())
+                .unwrap_or_else(|e| panic!("{action}: {e}\n{entry:#}"));
+            assert_eq!(typed.changes.len(), 6);
+            // The typed entry writes exactly what the migration made: no key is missing and
+            // none is left over.
+            assert_eq!(serde_json::to_value(&typed).unwrap(), entry, "{action}");
+            let proposal = &entry["action"]["command"]["commands"][0]["proposals"][0];
+            assert_eq!(proposal["role"], "normal");
+            assert_eq!(proposal["classification"], "none");
+            assert!(proposal["confidence"].is_null() && proposal["parent"].is_null());
+            let nested = &entry["action"]["command"]["commands"][1]["commands"][0];
+            assert!(nested["settings"]["general_geometric"].is_null());
+            assert!(
+                nested["settings"]
+                    .as_object()
+                    .unwrap()
+                    .contains_key("general_geometric")
+            );
+            for state in [
+                &entry["changes"][0]["characteristic"],
+                &entry["changes"][1]["before"],
+                &entry["changes"][1]["after"],
+                &entry["changes"][2]["characteristic"],
+            ] {
+                assert_eq!(state["role"], "normal");
+                assert_eq!(state["revision_state"], "unchanged");
+                for key in ["geometric", "parent", "flag_note", "confidence"] {
+                    assert!(state.as_object().unwrap().contains_key(key), "{key}");
+                }
+            }
+            assert_eq!(entry["changes"][3]["after"]["ignored_regions"], json!([]));
+            assert!(entry["changes"][3]["before"]["title_block"].is_null());
+            assert!(entry["changes"][4]["after"]["tolerance"]["general_geometric"].is_null());
+        }
+
+        let mut project = json!({
+            "characteristics": [v4_char],
+            "revisions": [{ "sheets": [v4_sheet] }],
+            "settings": v4_settings
+        });
+        (MIGRATIONS[3].project)(&mut project).unwrap();
+        assert_eq!(project["proposals"], json!([]));
+        assert!(project["profile"].is_null());
+        assert_eq!(project["characteristics"][0]["role"], "normal");
+        assert_eq!(
+            project["revisions"][0]["sheets"][0]["ignored_regions"],
+            json!([])
+        );
+        assert!(project["settings"]["tolerance"]["general_geometric"].is_null());
+
+        for broken in [
+            json!({ "action": { "type": "command", "command": { "commands": [] } },
+                "changes": [] }),
+            json!({ "action": { "type": "command", "command": { "type": "accept_proposals" } },
+                "changes": [] }),
+            json!({ "action": { "type": "command", "command": { "type": "unlock_numbering" } },
+                "changes": [{ "index": 0 }] }),
+            json!({ "action": { "type": "command", "command": { "type": "unlock_numbering" } },
+                "changes": [{ "type": "settings_changed", "before": {}, "after": {} }] }),
+        ] {
+            let mut entry = broken;
+            assert!((MIGRATIONS[3].audit_entry)(&mut entry).is_err(), "{entry}");
+        }
+        assert!((MIGRATIONS[3].project)(&mut json!({ "characteristics": [] })).is_err());
     }
 
     #[test]

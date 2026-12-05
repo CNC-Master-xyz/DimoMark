@@ -31,6 +31,12 @@ fn fresh() -> (Document, FixedEnvironment) {
 fn proposal(doc: &Document, text: &str, x: f64) -> Proposal {
     let at = Point { x, y: 300.0 };
     Proposal {
+        role: dimo_core::DimensionRole::Normal,
+        classification: dimo_core::Classification::None,
+        geometric: None,
+        parent: None,
+        flag_note: None,
+        confidence: None,
         kind: CharacteristicKind::Diameter,
         requirement_text: text.into(),
         nominal: dec("30"),

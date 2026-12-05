@@ -23,7 +23,7 @@ fn id<T: serde::de::DeserializeOwned>(text: &str) -> T {
 
 const SCAN: &[u8] = b"\x89PNG\r\n\x1a\n stand-in scan, never decoded";
 
-/// The sample project with a second revision: a one page PNG scan.
+/// The sample project with one more revision at the end: a one page PNG scan.
 fn with_scan() -> (ProjectFile, RevisionId) {
     let mut file = common::sample();
     let mut scan = file.project.revisions[0].clone();
@@ -80,7 +80,7 @@ fn an_image_revision_saves_loads_and_keeps_its_edit() {
     let loaded = ProjectFile::load(&file_path).unwrap().file;
     assert_eq!(loaded.project, *session.project());
     assert_eq!(loaded.drawing(&sha256(SCAN)), Some(SCAN));
-    let source = &loaded.project.revisions[1].source;
+    let source = &loaded.project.revision(scan).unwrap().source;
     assert_eq!(source.image_pages().unwrap(), [edit]);
     let last = loaded.audit.last().unwrap();
     assert!(matches!(last.changes[..], [Change::RevisionChanged { .. }]));
@@ -112,7 +112,7 @@ fn an_image_revision_saves_loads_and_keeps_its_edit() {
 #[test]
 fn one_file_cannot_be_two_kinds_of_source() {
     let (mut file, _) = with_scan();
-    let mut twin = file.project.revisions[1].clone();
+    let mut twin = file.project.revisions.last().unwrap().clone();
     twin.id = id("00000000-0000-0000-0000-0000000000a3");
     twin.source = DrawingSource::Pdf;
     file.project.revisions.push(twin);
@@ -129,7 +129,12 @@ fn one_file_cannot_be_two_kinds_of_source() {
     let project_json = folder.join(PROJECT);
     let mut value: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&project_json).unwrap()).unwrap();
-    let mut twin = value["revisions"][1].clone();
+    let mut twin = value["revisions"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()
+        .clone();
     twin["id"] = serde_json::json!("00000000-0000-0000-0000-0000000000ff");
     twin["source"] = serde_json::json!({ "type": "pdf" });
     value["revisions"].as_array_mut().unwrap().push(twin);

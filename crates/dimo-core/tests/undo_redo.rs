@@ -404,6 +404,12 @@ fn proposals(project: &Project, sheet: usize, count: usize, x: i16, valid: bool)
                 y: 50.0,
             };
             Proposal {
+                role: dimo_core::DimensionRole::Normal,
+                classification: dimo_core::Classification::None,
+                geometric: None,
+                parent: None,
+                flag_note: None,
+                confidence: None,
                 kind: CharacteristicKind::Diameter,
                 requirement_text: format!(" Ø{i} H7 "),
                 nominal: Some(Decimal::new(i64::try_from(i).unwrap() + 8, 0)),
@@ -554,6 +560,7 @@ fn command(project: &Project, op: &Op) -> Command {
             rounding,
         } => Command::SetToleranceSettings {
             settings: ToleranceSettings {
+                general_geometric: None,
                 general: class.map(|c| TableClass {
                     table: table_ref("iso-2768-1"),
                     class: ["f", "m", "c"][usize::from(c)].into(),

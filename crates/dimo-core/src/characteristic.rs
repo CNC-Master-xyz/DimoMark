@@ -1,4 +1,5 @@
-//! Characteristics (data model 07, FR-CHR-01, FR-CHR-02, FR-CHR-09).
+//! Characteristics (data model 07, FR-CHR-01, FR-CHR-02, FR-CHR-03, FR-CHR-06, FR-CHR-08,
+//! FR-CHR-09).
 //!
 //! The enums [`CharacteristicKind`], [`Unit`] and [`ToleranceRule`] are shared with the corpus
 //! truth format (T0.10). [`Characteristic`] is the entity stored in `project.json`.
@@ -7,8 +8,10 @@ use rust_decimal::Decimal;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::confidence::Confidence;
 use crate::decimal::{OptionalDecimal, decimal_option_schema, decimal_schema};
 use crate::derivation::ToleranceDerivation;
+use crate::geometric::GeometricFrame;
 use crate::geometry::OrientedBox;
 use crate::id::{CharId, SheetId};
 use crate::measurement::ResultType;
@@ -184,7 +187,64 @@ pub enum Classification {
     None,
 }
 
-/// Review state of a characteristic (data model `status`).
+/// Whether a dimension is toleranced, basic or for reference (FR-CHR-08, D-25).
+///
+/// Independent of the kind: a diameter can be basic. Recognition sets it from the frame around
+/// a basic dimension or the parentheses of a reference dimension, together with
+/// `inspect = false`; the user may switch `inspect` back on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum DimensionRole {
+    /// An ordinary requirement with a tolerance of its own or a general one. Also the value
+    /// for notes and everything that is not a dimension.
+    #[default]
+    Normal,
+    /// Basic (theoretically exact) dimension: no tolerance of its own, the tolerance is in a
+    /// feature control frame.
+    Basic,
+    /// Reference dimension: for information, no tolerance.
+    Reference,
+}
+
+impl DimensionRole {
+    /// The role a tolerance derivation states with its reference or basic hint (D-25);
+    /// `normal` without a derivation or hint.
+    pub fn of(derivation: Option<&ToleranceDerivation>) -> Self {
+        use crate::derivation::DerivationHint as H;
+        let hints = derivation.map_or(&[][..], |d| d.hints.as_slice());
+        if hints.contains(&H::BasicDimension) {
+            Self::Basic
+        } else if hints.contains(&H::ReferenceDimension) {
+            Self::Reference
+        } else {
+            Self::Normal
+        }
+    }
+}
+
+/// What a new drawing revision did to a characteristic (FR-RVC-03).
+///
+/// Set by the revision import when it maps the characteristics of the old revision onto the
+/// new one, and cleared back to `unchanged` by the user after review. In a project with one
+/// revision every characteristic is `unchanged`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "snake_case")]
+pub enum RevisionState {
+    /// Found unchanged on the current revision, or never compared.
+    #[default]
+    Unchanged,
+    /// Found on the current revision with a different requirement; to be reviewed.
+    Changed,
+    /// Not found on the current revision. The characteristic is kept with its number and
+    /// results; its balloons stay on the sheets of the old revision.
+    Removed,
+    /// First seen on the current revision.
+    New,
+}
+
+/// Review state of a characteristic (data model `status`, FR-REV-01).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
@@ -210,7 +270,7 @@ pub enum Origin {
     BoxSelect,
     /// Accepted from automatic detection (M4).
     AutoDetect,
-    /// Carried over from an earlier drawing revision (M6).
+    /// Carried over from an earlier drawing revision by the revision import (M6, FR-RVC-03).
     CarriedOver,
 }
 
@@ -336,6 +396,23 @@ pub struct Characteristic {
     /// How the characteristic is measured (FR-MEA-06, M3 decision 4). Changed only with
     /// [`Command::SetResultType`](crate::command::Command::SetResultType).
     pub result_type: ResultType,
+    /// Toleranced, basic or reference dimension (FR-CHR-08, D-25).
+    pub role: DimensionRole,
+    /// The feature control frame of a geometric tolerance (FR-REC-06, FR-CHR-03); `null` for
+    /// everything else.
+    pub geometric: Option<GeometricFrame>,
+    /// The characteristic this one is a part of (FR-CHR-03), for example the dimension a
+    /// feature control frame is attached to. One level only: a parent has no parent. Cleared
+    /// when the parent is deleted.
+    pub parent: Option<CharId>,
+    /// The flag note this characteristic carries the flag of (FR-CHR-06), normally a
+    /// characteristic of kind `flag_note`, on any sheet. Cleared when the note is deleted.
+    pub flag_note: Option<CharId>,
+    /// Confidence of recognition, overall and per field (FR-REC-10); `null` for
+    /// characteristics made by hand.
+    pub confidence: Option<Confidence>,
+    /// What the current drawing revision did to the characteristic (FR-RVC-03).
+    pub revision_state: RevisionState,
 }
 
 impl Characteristic {
@@ -365,6 +442,12 @@ impl Characteristic {
             comment: String::new(),
             shorter_leg: None,
             result_type: ResultType::Auto,
+            role: DimensionRole::Normal,
+            geometric: None,
+            parent: None,
+            flag_note: None,
+            confidence: None,
+            revision_state: RevisionState::Unchanged,
         }
     }
 
@@ -428,6 +511,24 @@ impl Characteristic {
                 FieldValue::Derivation(derivation) => {
                     (self.derivation, derivation_set) = (derivation.clone(), true);
                 }
+                FieldValue::Role(role) => self.role = *role,
+                FieldValue::Geometric(frame) => {
+                    if let Some(frame) = frame {
+                        frame.validate().map_err(FieldError::InvalidGeometric)?;
+                    }
+                    self.geometric.clone_from(frame);
+                }
+                FieldValue::Parent(parent) => self.parent = *parent,
+                FieldValue::FlagNote(note) => self.flag_note = *note,
+                FieldValue::Confidence(confidence) => {
+                    if confidence.as_ref().is_some_and(|c| !c.is_valid()) {
+                        return Err(FieldError::InvalidConfidence);
+                    }
+                    self.confidence.clone_from(confidence);
+                }
+                FieldValue::RevisionState(state) => self.revision_state = *state,
+                FieldValue::Origin(origin) => self.origin = *origin,
+                FieldValue::Sources(sources) => self.sources.clone_from(sources),
             }
         }
         if (nominal_touched || deviation_touched) && !limit_touched {
@@ -504,6 +605,30 @@ pub enum FieldValue {
     Derivation(Option<ToleranceDerivation>),
     /// Shorter leg of an angle (T2.9a), set together with the limits it gives.
     ShorterLeg(Option<Length>),
+    /// Toleranced, basic or reference dimension (FR-CHR-08). Does not change `inspect`; set
+    /// both in one command.
+    Role(DimensionRole),
+    /// Feature control frame (FR-REC-06); `null` removes it. Checked with
+    /// [`GeometricFrame::validate`].
+    Geometric(Option<GeometricFrame>),
+    /// Parent of a composite characteristic (FR-CHR-03); `null` removes the link. The command
+    /// checks that the parent exists, is another characteristic and has no parent itself, and
+    /// that this characteristic is no parent of others.
+    Parent(Option<CharId>),
+    /// Flag note the characteristic carries the flag of (FR-CHR-06); `null` removes the link.
+    /// The command checks that it exists and is another characteristic.
+    FlagNote(Option<CharId>),
+    /// Confidence of recognition (FR-REC-10); `null` removes it.
+    Confidence(Option<Confidence>),
+    /// What the current drawing revision did to the characteristic (FR-RVC-03).
+    RevisionState(RevisionState),
+    /// How the characteristic came into the project. For the revision import, which marks
+    /// what it carried over as `carried_over` (FR-RVC-03).
+    Origin(Origin),
+    /// The regions the characteristic was read from, replaced as a whole (FR-CHR-09). For
+    /// the revision import, which moves a characteristic to the sheets of the new revision.
+    /// The command checks that every sheet exists and every region is valid.
+    Sources(Vec<SourceRegion>),
 }
 
 /// A field value that cannot be stored.
@@ -512,6 +637,17 @@ pub enum FieldError {
     /// Quantity 0.
     #[error("quantity must be at least 1")]
     ZeroQuantity,
+    /// A feature control frame that breaks the rules of
+    /// [`GeometricFrame::validate`](crate::geometric::GeometricFrame::validate).
+    #[error("invalid feature control frame: {0}")]
+    InvalidGeometric(&'static str),
+    /// A confidence whose fields are not sorted or not unique.
+    #[error("confidence fields must be sorted, one entry per field")]
+    InvalidConfidence,
+    /// A field that proposals do not have, in
+    /// [`Command::UpdateProposal`](crate::command::Command::UpdateProposal).
+    #[error("proposals have no such field")]
+    NotOnProposal,
 }
 
 #[cfg(test)]

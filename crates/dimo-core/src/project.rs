@@ -11,9 +11,11 @@ use crate::characteristic::Characteristic;
 use crate::decimal::decimal_schema;
 use crate::derivation::TableRef;
 use crate::env::Timestamp;
-use crate::id::{BalloonId, CharId, RevisionId, SampleId, SheetId};
+use crate::id::{BalloonId, CharId, ProposalId, RevisionId, SampleId, SheetId};
 use crate::measurement::{MAX_SAMPLES, MeasurementResult, ResultCell, Sample};
 use crate::number::DisplayNumber;
+use crate::profile::Profile;
+use crate::proposal::{LinkTarget, PendingProposal};
 use crate::report::{IssuedReport, ReportInfo};
 use crate::sheet::{DrawingRevision, Sha256Hex, Sheet};
 
@@ -245,6 +247,10 @@ pub struct ToleranceSettings {
     pub unit_rounding: UnitRounding,
     /// Custom tables stored in the project, sorted by id, ids unique (M2 decision 4).
     pub custom_tables: Vec<CustomTable>,
+    /// General geometric tolerance standard and class, such as ISO 2768-2 class `K`
+    /// (FR-TOL-03); `null` if the drawing declares none. `general` holds the standard for
+    /// sizes and angles, which may also be a welding or cutting standard (FR-TOL-05).
+    pub general_geometric: Option<TableClass>,
 }
 
 impl ToleranceSettings {
@@ -284,7 +290,10 @@ impl ToleranceSettings {
         if hashes.len() != self.custom_tables.len() {
             return Err("two custom tables cannot have the same file");
         }
-        for class in [&self.general, &self.drawing_rule].into_iter().flatten() {
+        for class in [&self.general, &self.drawing_rule, &self.general_geometric]
+            .into_iter()
+            .flatten()
+        {
             if !is_table_id(&class.table.id) || class.class.trim().is_empty() {
                 return Err("a table setting needs a table id and a class");
             }
@@ -317,6 +326,8 @@ pub enum ToleranceField {
     MmPlaces(u32),
     /// Decimal places of values converted to inch.
     InchPlaces(u32),
+    /// General geometric tolerance standard and class (FR-TOL-03); `null` removes it.
+    GeneralGeometric(Option<TableClass>),
 }
 
 impl ToleranceSettings {
@@ -327,6 +338,7 @@ impl ToleranceSettings {
             ToleranceField::DrawingRule(v) => self.drawing_rule.clone_from(v),
             ToleranceField::MmPlaces(v) => self.unit_rounding.mm_places = *v,
             ToleranceField::InchPlaces(v) => self.unit_rounding.inch_places = *v,
+            ToleranceField::GeneralGeometric(v) => self.general_geometric.clone_from(v),
         }
     }
 
@@ -394,9 +406,15 @@ pub struct Numbering {
 pub struct Project {
     /// Part and order data.
     pub info: ProjectInfo,
-    /// Imported drawing files, oldest first. Old revisions stay for traceability.
+    /// Imported drawing files, oldest first. Old revisions stay for comparison and
+    /// traceability (FR-RVC-01).
     pub revisions: Vec<DrawingRevision>,
-    /// The revision that is ballooned.
+    /// The revision that is ballooned, shown and exported (FR-RVC-01). Balloons and source
+    /// regions name a sheet, and every sheet belongs to one revision: what is on a sheet of
+    /// the current revision is on the current drawing ([`Project::is_current_sheet`]). After a
+    /// revision import, the balloons of characteristics that were not found on the new
+    /// revision stay on the sheets of the old one, and the characteristic is marked
+    /// [`RevisionState::Removed`](crate::characteristic::RevisionState::Removed).
     pub current_revision: RevisionId,
     /// Characteristics in placement order (D-21).
     pub characteristics: Vec<Characteristic>,
@@ -415,6 +433,13 @@ pub struct Project {
     pub report_info: ReportInfo,
     /// Reports exported as issued, oldest first (D-23, M3 decision 17).
     pub issued_reports: Vec<IssuedReport>,
+    /// Proposals of detection jobs that the user has not accepted or discarded yet, in the
+    /// order they were added (data model `PROJECT ||--o{ PROPOSAL`, ADR 0006). The review
+    /// queue sorts them itself (FR-REV-02).
+    pub proposals: Vec<PendingProposal>,
+    /// Snapshot of the customer profile last applied to the project (FR-SET-01); `null` if
+    /// none was. Also written to the container as `profile.toml`.
+    pub profile: Option<Profile>,
 }
 
 impl Project {
@@ -433,6 +458,113 @@ impl Project {
             results: Vec::new(),
             report_info: ReportInfo::default(),
             issued_reports: Vec::new(),
+            proposals: Vec::new(),
+            profile: None,
+        }
+    }
+
+    /// The pending proposal with this ID.
+    pub fn proposal(&self, id: ProposalId) -> Option<&PendingProposal> {
+        self.proposals.iter().find(|p| p.id == id)
+    }
+
+    /// The revision with this ID.
+    pub fn revision(&self, id: RevisionId) -> Option<&DrawingRevision> {
+        self.revisions.iter().find(|r| r.id == id)
+    }
+
+    /// The revision a sheet belongs to.
+    pub fn revision_of_sheet(&self, sheet: SheetId) -> Option<&DrawingRevision> {
+        self.revisions
+            .iter()
+            .find(|r| r.sheets.iter().any(|s| s.id == sheet))
+    }
+
+    /// True if the sheet belongs to the current revision.
+    pub fn is_current_sheet(&self, sheet: SheetId) -> bool {
+        self.revision_of_sheet(sheet)
+            .is_some_and(|r| r.id == self.current_revision)
+    }
+
+    /// Characteristics that have `id` as their parent (FR-CHR-03), in placement order.
+    pub fn children_of(&self, id: CharId) -> impl Iterator<Item = &Characteristic> {
+        self.characteristics
+            .iter()
+            .filter(move |c| c.parent == Some(id))
+    }
+
+    /// Characteristics that carry the flag of the note `id` (FR-CHR-06), in placement order.
+    pub fn flagged_by(&self, id: CharId) -> impl Iterator<Item = &Characteristic> {
+        self.characteristics
+            .iter()
+            .filter(move |c| c.flag_note == Some(id))
+    }
+
+    /// Whether exporting a report as issued locks the numbering (D-23): what the profile of
+    /// the project says, `true` without a profile.
+    pub fn lock_on_issue(&self) -> bool {
+        self.profile
+            .as_ref()
+            .is_none_or(|p| p.numbering.lock_on_issue)
+    }
+
+    /// Checks the references added with schema 5, for a project read from a file: the current
+    /// revision exists, sheet, revision and proposal IDs are unique, proposals sit on existing
+    /// sheets, `parent` and `flag_note` of characteristics name other existing
+    /// characteristics, links of proposals name existing characteristics or proposals,
+    /// feature control frames and confidences keep their rules, pending proposals pass
+    /// [`Proposal::validate`](crate::proposal::Proposal::validate), and a profile snapshot is
+    /// valid. Returns what is wrong.
+    pub fn check_references(&self) -> Result<(), &'static str> {
+        if self.current_revision().is_none() {
+            return Err("the current revision does not exist");
+        }
+        let mut revisions = BTreeSet::new();
+        let mut sheets = BTreeSet::new();
+        for r in &self.revisions {
+            if !revisions.insert(r.id) || !r.sheets.iter().all(|s| sheets.insert(s.id)) {
+                return Err("a revision or sheet ID is used twice");
+            }
+        }
+        let chars: BTreeSet<CharId> = self.characteristics.iter().map(|c| c.id).collect();
+        for c in &self.characteristics {
+            for link in [c.parent, c.flag_note].into_iter().flatten() {
+                if link == c.id || !chars.contains(&link) {
+                    return Err("a parent or flag note link names no other characteristic");
+                }
+            }
+            if let Some(frame) = &c.geometric {
+                frame.validate()?;
+            }
+            if c.confidence.as_ref().is_some_and(|c| !c.is_valid()) {
+                return Err("confidence fields must be sorted, one entry per field");
+            }
+        }
+        let mut proposals = BTreeSet::new();
+        if !self.proposals.iter().all(|p| proposals.insert(p.id)) {
+            return Err("a proposal ID is used twice");
+        }
+        for p in &self.proposals {
+            if !sheets.contains(&p.proposal.source.sheet) {
+                return Err("a proposal sits on an unknown sheet");
+            }
+            p.proposal.validate()?;
+            for link in [p.proposal.parent, p.proposal.flag_note]
+                .into_iter()
+                .flatten()
+            {
+                let known = match link {
+                    LinkTarget::Characteristic { id } => chars.contains(&id),
+                    LinkTarget::Proposal { id } => id != p.id && proposals.contains(&id),
+                };
+                if !known {
+                    return Err("a proposal link names nothing in the project");
+                }
+            }
+        }
+        match &self.profile {
+            Some(profile) => profile.validate(),
+            None => Ok(()),
         }
     }
 
@@ -599,6 +731,7 @@ mod tests {
             ],
             unit_rounding: UnitRounding::default(),
             custom_tables: vec![table("a"), table("shop")],
+            general_geometric: None,
         };
         assert_eq!(ok.validate(), Ok(()));
         let broken: [fn(&mut ToleranceSettings); 8] = [

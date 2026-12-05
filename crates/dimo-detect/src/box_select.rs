@@ -22,7 +22,9 @@
 //! Nothing here changes the project: the result are proposals that only an accept command
 //! turns into characteristics (ADR 0006).
 
-use dimo_core::characteristic::{Origin, SourceRegion, TextSource, Unit};
+use dimo_core::characteristic::{
+    Classification, DimensionRole, Origin, SourceRegion, TextSource, Unit,
+};
 use dimo_core::geometry::{OrientedBox, Point, Size};
 use dimo_core::id::SheetId;
 use dimo_core::proposal::{BalloonPlacement, ParseHint, Proposal};
@@ -130,6 +132,12 @@ pub fn box_select_with_notes(
                 parse_hints.push(ParseHint::StackedLinesJoined);
             }
             let proposal = Proposal {
+                role: DimensionRole::of(reading.derivation.as_ref()),
+                classification: Classification::None,
+                geometric: None,
+                parent: None,
+                flag_note: None,
+                confidence: None,
                 kind: reading.kind,
                 requirement_text: reading.requirement_text,
                 nominal: reading.nominal,

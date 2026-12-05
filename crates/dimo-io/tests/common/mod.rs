@@ -287,6 +287,7 @@ pub fn edit_v2(document: &mut impl Edits, env: &mut FixedEnvironment) {
     let commands = vec![
         Command::SetToleranceSettings {
             settings: ToleranceSettings {
+                general_geometric: None,
                 general: Some(TableClass {
                     table: table_ref("iso-2768-1"),
                     class: "m".into(),
@@ -342,6 +343,12 @@ pub fn edit_v2(document: &mut impl Edits, env: &mut FixedEnvironment) {
         },
         Command::AcceptProposals {
             proposals: vec![Proposal {
+                role: dimo_core::DimensionRole::Normal,
+                classification: dimo_core::Classification::None,
+                geometric: None,
+                parent: None,
+                flag_note: None,
+                confidence: None,
                 kind: CharacteristicKind::Diameter,
                 requirement_text: "Ø30 H7 +0.0203 0".into(),
                 nominal: parse_decimal("30"),
@@ -555,8 +562,356 @@ pub fn edit_v3(document: &mut impl Edits, env: &mut FixedEnvironment) {
     }
 }
 
-/// A project file after [`edit`], [`edit_v2`] and [`edit_v3`], with its audit log, drawing and
-/// custom table.
+/// Stand-in file of a second drawing revision, see [`DRAWING`].
+pub const DRAWING_B: &[u8] = b"%PDF-1.7\n% dimo-io test drawing, revision B\n%%EOF\n";
+
+/// Commands of data model version 5 (alpha task A.0), after [`edit_v3`]: pending proposals
+/// with confidence, a feature control frame and links (stored, edited, rejected, discarded and
+/// accepted), a review state, role and links of characteristics, title block, ignored regions
+/// and sheet kind, imported results and a profile. Runs on a document and on a session.
+#[allow(clippy::too_many_lines, reason = "one linear script of test commands")]
+pub fn edit_v5(document: &mut impl Edits, env: &mut FixedEnvironment) {
+    use dimo_core::{
+        CharacteristicStatus, Classification, Confidence, ConfidenceField, DatumReference,
+        DimensionRole, FieldConfidence, FrameKind, FrameSegment, GeometricFrame, GeometricSymbol,
+        IgnoredRegion, ImportSample, ImportedResult, ImportedSample, LinkKind, Permille, Profile,
+        ProfileDecimalRule, ProposalLink, SheetField, TitleBlock, TitleBlockField, TitleBlockKey,
+        ToleranceModifier, ZoneShape,
+    };
+    at(env, "2026-03-03T09:00:00Z");
+    let sheet = document.project().revisions[0].sheets[0].id;
+    let second_sheet = document.project().revisions[0].sheets[1].id;
+    let region = |x: f64, y: f64| OrientedBox {
+        center: Point { x, y },
+        size: Size {
+            width: 48.5,
+            height: 9.0,
+        },
+        angle: 0.0,
+    };
+    let permille = |value: u16| Permille::new(value).unwrap();
+    let proposal = |kind: CharacteristicKind, text: &str, x: f64| {
+        let mut p = Proposal::new(
+            SourceRegion {
+                sheet,
+                region: region(x, 520.0),
+                text_source: TextSource::PdfText,
+                raw_text: Some(text.into()),
+            },
+            Origin::AutoDetect,
+            BalloonPlacement {
+                position: Point { x, y: 490.0 },
+                anchor: Point { x, y: 515.5 },
+            },
+        );
+        p.kind = kind;
+        p.requirement_text = text.into();
+        p.job_id = Some(12);
+        p.engines = vec![
+            dimo_core::EngineVersion::new("dimo-detect", "0.2.0"),
+            dimo_core::EngineVersion::new("dimo-notation", "0.2.0"),
+        ];
+        p.confidence = Some(Confidence::new(
+            permille(870),
+            [
+                FieldConfidence {
+                    field: ConfidenceField::Tolerance,
+                    value: permille(640),
+                },
+                FieldConfidence {
+                    field: ConfidenceField::Kind,
+                    value: permille(990),
+                },
+            ],
+        ));
+        p
+    };
+    let datum = |label: &str| {
+        Some(DatumReference {
+            label: label.into(),
+            modifiers: Vec::new(),
+        })
+    };
+    let mut hole = proposal(CharacteristicKind::Diameter, "Ø12 H8", 150.0);
+    hole.nominal = parse_decimal("12");
+    hole.unit = Some(Unit::Mm);
+    hole.fit = Some("H8".into());
+    hole.upper_limit = parse_decimal("12.027");
+    hole.lower_limit = parse_decimal("12.000");
+    hole.upper_dev = parse_decimal("0.027");
+    hole.lower_dev = parse_decimal("0");
+    let mut position = proposal(CharacteristicKind::Geometric, "⌖ Ø0.1 Ⓜ A B", 230.0);
+    position.unit = Some(Unit::Mm);
+    position.upper_limit = parse_decimal("0.1");
+    position.lower_limit = parse_decimal("0");
+    position.geometric = Some(GeometricFrame::single(FrameSegment {
+        zone_shape: ZoneShape::Diameter,
+        modifiers: vec![ToleranceModifier::MaximumMaterial],
+        primary: datum("A"),
+        secondary: datum("B"),
+        ..FrameSegment::new(GeometricSymbol::Position, parse_decimal("0.1"))
+    }));
+    let mut note = proposal(CharacteristicKind::FlagNote, "1 DEBURR ALL EDGES", 310.0);
+    note.confidence = None;
+    let mut flatness = proposal(CharacteristicKind::Geometric, "⏥ 0.05 / ⏥ 0.02", 390.0);
+    flatness.classification = Classification::Major;
+    flatness.geometric = Some(GeometricFrame {
+        kind: FrameKind::Composite,
+        segments: vec![
+            FrameSegment::new(GeometricSymbol::Flatness, parse_decimal("0.05")),
+            FrameSegment {
+                extra: vec!["/25".into()],
+                ..FrameSegment::new(GeometricSymbol::Flatness, parse_decimal("0.02"))
+            },
+        ],
+    });
+    let mut basic = proposal(CharacteristicKind::Linear, "[40]", 470.0);
+    basic.nominal = parse_decimal("40");
+    basic.role = DimensionRole::Basic;
+    let noise = proposal(CharacteristicKind::Other, "SCALE 1:2", 550.0);
+    document
+        .execute(
+            Command::AddProposals {
+                proposals: vec![hole, position, note, flatness, basic, noise],
+                links: vec![
+                    ProposalLink {
+                        from: 1,
+                        to: 0,
+                        kind: LinkKind::Parent,
+                    },
+                    ProposalLink {
+                        from: 0,
+                        to: 2,
+                        kind: LinkKind::FlagNote,
+                    },
+                ],
+            },
+            env,
+        )
+        .unwrap();
+    let pending: Vec<_> = document.project().proposals.iter().map(|p| p.id).collect();
+    let first = document.project().characteristics[0].id;
+    let commands = vec![
+        Command::UpdateProposal {
+            id: pending[0],
+            values: vec![
+                FieldValue::RequirementText("Ø12 H8 (+0.027 0)".into()),
+                FieldValue::Classification(Classification::Critical),
+            ],
+            source: None,
+            placement: Some(BalloonPlacement {
+                position: Point { x: 162.5, y: 480.0 },
+                anchor: Point { x: 150.0, y: 515.5 },
+            }),
+        },
+        Command::SetProposalsRejected {
+            ids: vec![pending[4]],
+            rejected: true,
+        },
+        Command::DiscardProposals {
+            ids: vec![pending[5]],
+        },
+        // The note first, so the hole keeps its flag note link; the position frame stays
+        // pending and its parent becomes the accepted hole.
+        Command::AcceptPending {
+            ids: vec![pending[2], pending[0], pending[3]],
+            insert_after: Some(first),
+        },
+        Command::SetStatus {
+            ids: vec![first],
+            status: CharacteristicStatus::Verified,
+        },
+    ];
+    for command in commands {
+        document.execute(command, env).unwrap();
+    }
+    at(env, "2026-03-03T09:20:00Z");
+    let hole_id = document
+        .project()
+        .characteristics
+        .iter()
+        .find(|c| c.fit.as_deref() == Some("H8"))
+        .unwrap()
+        .id;
+    let chars: Vec<_> = document
+        .project()
+        .characteristics
+        .iter()
+        .map(|c| c.id)
+        .collect();
+    let samples: Vec<_> = document.project().samples.iter().map(|s| s.id).collect();
+    let ignored = |x: f64, text: &str| IgnoredRegion {
+        region: region(x, 780.25),
+        text: text.into(),
+    };
+    let field = |key: TitleBlockKey, text: &str| TitleBlockField {
+        key,
+        text: text.into(),
+        region: None,
+        confidence: None,
+    };
+    let profile = |name: &str| {
+        let mut profile = Profile::named(name);
+        profile.numbering.strategy = NumberingStrategy::SheetZone;
+        profile.numbering.multi_instance = MultiInstance::SubNumber;
+        profile.numbering.insert_when_locked = InsertPolicy::LetterSuffix;
+        profile.numbering.lock_on_issue = false;
+        profile.balloon.size_mm = 6.5;
+        profile.tolerance.default_general = "ISO 2768-mK".into();
+        profile.tolerance.decimal_rules = vec![ProfileDecimalRule {
+            places: 2,
+            tol: parse_decimal("0.05").unwrap(),
+        }];
+        profile.classification.critical_markers = vec!["CC".into(), "<C>".into()];
+        profile.export.templates = vec!["dimo-default".into()];
+        profile
+    };
+    let commands = vec![
+        Command::UpdateFields {
+            ids: vec![chars[0]],
+            values: vec![
+                FieldValue::Parent(Some(hole_id)),
+                FieldValue::Role(DimensionRole::Reference),
+                FieldValue::Confidence(Some(Confidence::new(permille(1000), []))),
+            ],
+        },
+        Command::SetTitleBlock {
+            sheet,
+            title_block: Some(Box::new(TitleBlock {
+                region: Some(rect(800.0, 700.0, 370.55, 121.89)),
+                fields: vec![
+                    TitleBlockField {
+                        region: Some(rect(810.0, 710.0, 120.0, 12.5)),
+                        confidence: Some(permille(930)),
+                        ..field(TitleBlockKey::PartNumber, "P-100")
+                    },
+                    field(TitleBlockKey::GeneralTolerance, "ISO 2768-mK"),
+                    field(TitleBlockKey::Scale, "1:2"),
+                ],
+            })),
+        },
+        Command::UpdateTitleBlock {
+            sheet,
+            values: vec![
+                field(TitleBlockKey::Material, "EN AW-6082 T6"),
+                field(TitleBlockKey::Scale, ""),
+            ],
+        },
+        Command::IgnoreRegions {
+            sheet,
+            regions: vec![ignored(60.0, "SCALE 1:2"), ignored(140.0, "")],
+        },
+        Command::UnignoreRegions {
+            sheet,
+            regions: vec![ignored(140.0, "")],
+        },
+        Command::UpdateSheet {
+            sheet: second_sheet,
+            values: vec![SheetField::Kind(SheetKind::VectorOutlined)],
+        },
+        Command::ImportResults {
+            file_name: "cmm-2026-03-03.csv".into(),
+            samples: vec![ImportedSample {
+                serial: "SN-0100".into(),
+                date: "2026-03-03".into(),
+                inspector: "tester".into(),
+                gauges: "CMM".into(),
+            }],
+            results: vec![
+                ImportedResult {
+                    sample: ImportSample::Existing { id: samples[1] },
+                    characteristic: chars[0],
+                    text: "8.03".into(),
+                    row: 2,
+                },
+                ImportedResult {
+                    sample: ImportSample::New { index: 0 },
+                    characteristic: chars[0],
+                    text: "7,98".into(),
+                    row: 3,
+                },
+                ImportedResult {
+                    sample: ImportSample::New { index: 0 },
+                    characteristic: hole_id,
+                    text: "12.010".into(),
+                    row: 4,
+                },
+            ],
+        },
+        Command::ApplyProfile {
+            profile: Box::new(profile("Draft customer")),
+            general: None,
+            general_geometric: None,
+        },
+        Command::ClearProfile,
+        Command::ApplyProfile {
+            profile: Box::new(profile("Example customer")),
+            general: None,
+            general_geometric: Some(TableClass {
+                table: table_ref("iso-2768-2"),
+                class: "K".into(),
+            }),
+        },
+    ];
+    for command in commands {
+        document.execute(command, env).unwrap();
+    }
+}
+
+/// The revision part of data model version 5, after [`edit_v5`]: a second revision is added
+/// and kept, the current revision changes and changes back, and a third revision is added and
+/// removed. The project needs the bytes [`DRAWING_B`] afterwards. Not for sessions without
+/// that drawing: they refuse `AddRevision` (the journal carries no drawing files).
+pub fn edit_v5_revisions(document: &mut impl Edits, env: &mut FixedEnvironment) {
+    at(env, "2026-03-04T10:00:00Z");
+    let sheets = [SheetInfo {
+        size: Size {
+            width: 1190.55,
+            height: 841.89,
+        },
+        kind: SheetKind::VectorText,
+        raster_dpi: None,
+    }];
+    let mut import = || {
+        import_drawing(
+            DRAWING_B.to_vec(),
+            "part-100-b.pdf",
+            dimo_core::DrawingSource::Pdf,
+            &sha256(DRAWING_B),
+            &sheets,
+            env,
+        )
+        .unwrap()
+        .revision
+    };
+    let (kept, dropped) = (import(), import());
+    let (kept_id, dropped_id) = (kept.id, dropped.id);
+    let current = document.project().current_revision;
+    let commands = vec![
+        Command::AddRevision {
+            revision: Box::new(kept),
+            make_current: true,
+        },
+        Command::SetCurrentRevision { revision: current },
+        Command::UpdateRevisionLabel {
+            revision: kept_id,
+            label: "C".into(),
+        },
+        Command::AddRevision {
+            revision: Box::new(dropped),
+            make_current: false,
+        },
+        Command::RemoveRevision {
+            revision: dropped_id,
+        },
+    ];
+    for command in commands {
+        document.execute(command, env).unwrap();
+    }
+}
+
+/// A project file after [`edit`], [`edit_v2`], [`edit_v3`], [`edit_v5`] and
+/// [`edit_v5_revisions`], with its audit log, both drawings and the custom table.
 pub fn sample() -> ProjectFile {
     let mut env = env();
     let drawing = drawing(&mut env);
@@ -564,9 +919,12 @@ pub fn sample() -> ProjectFile {
     edit(&mut document, &mut env);
     edit_v2(&mut document, &mut env);
     edit_v3(&mut document, &mut env);
+    edit_v5(&mut document, &mut env);
+    edit_v5_revisions(&mut document, &mut env);
     let mut file = ProjectFile::new(document.project().clone(), drawing.revision.imported_at);
     file.audit = document.take_audit();
     file.insert_drawing(drawing.bytes);
+    file.insert_drawing(DRAWING_B.to_vec());
     file.insert_table(TABLE.to_vec());
     file
 }

@@ -20,6 +20,9 @@ serde.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 tempfile.workspace = true
 thiserror.workspace = true
+# Profile files (FR-SET-02). `display` is the writer of the same crate (toml_writer is already
+# in the lock through Tauri); the workspace entry stays parser only for the table crates.
+toml = { workspace = true, features = ["display"] }
 tracing.workspace = true
 zip.workspace = true
 
