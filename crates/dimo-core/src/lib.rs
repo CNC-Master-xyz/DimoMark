@@ -39,6 +39,7 @@ pub mod profile;
 pub mod project;
 pub mod proposal;
 pub mod report;
+pub mod review;
 pub mod sheet;
 pub mod sheet_map;
 pub mod source;
@@ -104,6 +105,10 @@ pub use proposal::{
 };
 pub use report::{
     IssuedReport, ReportFormat, ReportInfo, ReportInfoField, ReportKind, TemplateRef,
+};
+pub use review::{
+    ReviewBacklog, ReviewBatch, ReviewCounts, ReviewEntry, ReviewFilter, ReviewItem, ReviewQueue,
+    ReviewStateFilter, review_backlog, review_queue,
 };
 pub use sheet::{
     DrawingRevision, IgnoredRegion, Rotation, Scale, Sha256Hex, Sheet, SheetField, SheetKind,
