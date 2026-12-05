@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use clap::Parser;
-use dimo_synth::{Options, generate_stress, generate_with};
+use dimo_synth::{Options, generate_annotated, generate_stress, generate_with};
 
 /// Generate a synthetic dimensioned drawing and its ground truth from a seed.
 #[derive(Debug, Parser)]
@@ -21,6 +21,11 @@ struct Cli {
     /// `synth_layout_<seed>`.
     #[arg(long, conflicts_with = "stress")]
     layout: bool,
+    /// Write a document of two sheets with feature control frames, basic dimensions, a note
+    /// list and flag notes instead of a dimensioned drawing (A.3): `<out>/synth_annotated_<seed>.pdf`
+    /// and its truth `<out>/synth_annotated_<seed>.annotations.json`. `--count` is ignored.
+    #[arg(long, conflicts_with_all = ["stress", "layout"])]
+    annotated: bool,
     /// Write a stress document for the performance harness (T0.9) instead of a dimensioned
     /// drawing: `--sheets` A0 sheets of dense line work and text in `<out>/stress_<seed>_<sheets>.pdf`.
     /// No truth file. `--count` is ignored.
@@ -43,6 +48,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .join(format!("stress_{}_{}.pdf", cli.seed, cli.sheets));
         std::fs::write(&pdf, generate_stress(cli.seed, cli.sheets))?;
         println!("{}", pdf.display());
+        return Ok(());
+    }
+    if cli.annotated {
+        std::fs::create_dir_all(&cli.out)?;
+        let drawing = generate_annotated(cli.seed);
+        let pdf = cli.out.join(format!("{}.pdf", drawing.name));
+        let truth = cli.out.join(format!("{}.annotations.json", drawing.name));
+        std::fs::write(&pdf, &drawing.pdf)?;
+        std::fs::write(&truth, &drawing.truth_json)?;
+        println!("{}\n{}", pdf.display(), truth.display());
         return Ok(());
     }
     let drawing = generate_with(cli.seed, cli.count, Options { layout: cli.layout })?;
