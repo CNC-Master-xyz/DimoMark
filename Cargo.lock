@@ -1201,6 +1201,7 @@ dependencies = [
  "image",
  "insta",
  "proptest",
+ "roxmltree 0.21.1",
  "rust_decimal",
  "rust_xlsxwriter",
  "serde",
