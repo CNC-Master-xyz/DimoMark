@@ -22,6 +22,7 @@ use dimo_core::{
 use dimo_pdf::{Opened, PdfError, RasterOpener, RasterSource};
 
 use super::Limits;
+use super::ProjectFile;
 use super::error::ProjectError;
 use super::import::{ImportedDrawing, SheetInfo, import_drawing};
 use super::session::{CreateOptions, ProjectSession};
@@ -196,6 +197,38 @@ pub fn create_from_drawing(
             Err(error)
         }
     }
+}
+
+/// Opens project content that has no file as an unsaved project, like a new one: it needs
+/// "save as", and with an autosave folder its state is written to a new locked autosave base
+/// file, so later changes are journaled (NFR-REL-01). The undo history starts empty and the
+/// project counts as not modified. An autosave failure does not stop it; the error is handed
+/// back. For the sample project (A.7), which opens as a copy.
+pub fn open_unsaved(
+    file: ProjectFile,
+    autosave: Option<AutosaveTarget>,
+    env: &mut dyn Environment,
+) -> (ProjectSession, Option<ProjectError>) {
+    let mut autosave_error = None;
+    if let Some(target) = autosave {
+        let autosaved = (|| {
+            fs::create_dir_all(&target.dir).map_err(|e| ProjectError::io(&target.dir, e))?;
+            let base = autosave::base_path(&target.dir, &env.new_uuid().to_string());
+            let lock = ProjectLock::acquire(&base, &target.owner)?;
+            let mut session = ProjectSession::from_file(file.clone(), None);
+            session.start_autosave(base)?;
+            session.hold(lock);
+            Ok::<_, ProjectError>(session)
+        })();
+        match autosaved {
+            Ok(session) => return (session, None),
+            Err(error) => {
+                tracing::warn!("unsaved project without autosave: {error}");
+                autosave_error = Some(error);
+            }
+        }
+    }
+    (ProjectSession::from_file(file, None), autosave_error)
 }
 
 /// What the reader finds on each sheet.

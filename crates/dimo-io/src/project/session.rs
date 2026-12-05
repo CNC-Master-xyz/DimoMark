@@ -102,10 +102,27 @@ impl ProjectSession {
         file.insert_drawing(drawing.bytes);
         let mut session = Self::from_file(file, None);
         if let Some(base) = autosave_base {
-            session.file.save(&base, Layout::Zip)?;
-            session.autosave = Some(base);
+            session.start_autosave(base)?;
         }
         Ok(session)
+    }
+
+    /// Writes the saved state to the autosave base file `base` and journals against it from
+    /// now on (NFR-REL-01). For a project without a location.
+    pub(crate) fn start_autosave(&mut self, base: PathBuf) -> Result<(), ProjectError> {
+        self.file.save(&base, Layout::Zip)?;
+        self.autosave = Some(base);
+        Ok(())
+    }
+
+    /// Everything a save would write now: the project as it is, the audit log with the entries
+    /// not journaled yet, drawings and tables. Nothing is written and the session stays as it
+    /// is. For project content that is built in memory (the sample project, A.7).
+    pub fn to_file(&self) -> ProjectFile {
+        let mut file = self.file.clone();
+        file.project = self.document.project().clone();
+        file.audit.extend_from_slice(self.document.audit());
+        file
     }
 
     /// Restores an unsaved project from its autosave base file and journal. The project has no
