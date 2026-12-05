@@ -32,6 +32,8 @@
 //!   drawing" (T3.17).
 //! - `DIMO_DEV_IMPORT_TABLE=<path>`: "import custom table" skips the open dialog and reads this
 //!   table file (T2.8).
+//! - `DIMO_DEV_IMPORT_RESULTS=<path>[;<path>...]`: "import results" skips the open dialog and
+//!   reads these files, one per pick in this order, the last one again after that (A.4).
 //! - `DIMO_DEV_HOME=<dir>`: the cache, data, config and log folders of the app (tiles,
 //!   autosave, `settings.json`, `dimo.log`) are `cache`, `data`, `config` and `logs` below this
 //!   folder instead of the user's, so a scripted run neither reads nor changes the settings of
@@ -117,6 +119,22 @@ pub fn dev_import_table() -> Option<PathBuf> {
     } else {
         None
     }
+}
+
+/// Debug builds started with `DIMO_DEV_IMPORT_RESULTS`: the result file of the next import,
+/// skipping the open dialog. A list separated by `;` is used in turn, the last file again after
+/// the list (A.4).
+pub fn dev_import_results() -> Option<PathBuf> {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    if !cfg!(debug_assertions) {
+        return None;
+    }
+    let list = var("DIMO_DEV_IMPORT_RESULTS")?;
+    let paths: Vec<&str> = list.split(';').filter(|p| !p.is_empty()).collect();
+    let at = NEXT
+        .fetch_add(1, Ordering::Relaxed)
+        .min(paths.len().checked_sub(1)?);
+    paths.get(at).map(PathBuf::from)
 }
 
 /// The folder for `kind` (`cache`, `data` or `config`) below `DIMO_DEV_HOME` in debug builds,

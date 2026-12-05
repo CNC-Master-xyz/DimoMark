@@ -28,6 +28,7 @@ import { documentStore } from "$lib/stores/document.svelte";
 import { exportStore } from "$lib/stores/export.svelte";
 import { guideStore } from "$lib/stores/guide.svelte";
 import { imageEditor } from "$lib/stores/image-editor.svelte";
+import { resultImport } from "$lib/stores/result-import.svelte";
 import { numberingStore } from "$lib/stores/numbering.svelte";
 import { projectStore } from "$lib/stores/project.svelte";
 import { selection } from "$lib/stores/selection.svelte";
@@ -511,6 +512,13 @@ export const COMMANDS = {
     shortcut: "grid_clear",
     disabled: needCell,
     run: () => measureUi.clear(),
+  },
+  import_results: {
+    label: () => m.cmd_import_results(),
+    icon: icons.importResults,
+    description: () => m.cmd_import_results_desc(),
+    disabled: needIdle,
+    run: () => resultImport.start(),
   },
   only_missing: {
     label: () => m.cmd_only_missing(),

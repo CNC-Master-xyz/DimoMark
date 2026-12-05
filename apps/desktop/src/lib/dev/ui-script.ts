@@ -82,6 +82,7 @@ import { documentStore } from "$lib/stores/document.svelte";
 import { EXPORT_FORMATS, REPORT_FORMATS, exportStore } from "$lib/stores/export.svelte";
 import { guideStore } from "$lib/stores/guide.svelte";
 import { numberingStore } from "$lib/stores/numbering.svelte";
+import { resultImport } from "$lib/stores/result-import.svelte";
 import { projectStore } from "$lib/stores/project.svelte";
 import { selection } from "$lib/stores/selection.svelte";
 import { settingsStore } from "$lib/stores/settings.svelte";
@@ -345,6 +346,24 @@ function gather(): SmokeReport {
               mean: times.reduce((sum, t) => sum + t, 0) / times.length,
               max: Math.max(...times),
             },
+    },
+    // The result import dialog (A.4): what Rust's preview says and what the last import did.
+    import: {
+      open: resultImport.open,
+      file: resultImport.file?.name ?? null,
+      profile: resultImport.profile,
+      policy: resultImport.policy,
+      problem: resultImport.preview?.problem ?? null,
+      matched: resultImport.preview?.matched_rows ?? 0,
+      unmatched: resultImport.preview?.unmatched_rows ?? 0,
+      invalid: resultImport.preview?.invalid_values ?? 0,
+      conflicts: resultImport.preview?.conflicts ?? 0,
+      unchanged: resultImport.preview?.unchanged ?? 0,
+      results: resultImport.preview?.results ?? 0,
+      new_parts: resultImport.preview?.new_parts ?? [],
+      done: resultImport.done
+        ? { results: resultImport.done.results, new_parts: resultImport.done.newParts }
+        : null,
     },
     // The open proposal card of box select (T2.6): text, limits and rule of each proposal.
     card: {

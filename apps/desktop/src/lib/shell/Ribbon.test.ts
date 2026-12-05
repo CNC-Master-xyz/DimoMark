@@ -86,7 +86,7 @@ describe("tab bar and ribbon (ADR 0007, T3.15)", () => {
     tab("measure").click();
     flushSync();
     expect(view.current).toBe("measure");
-    expect(groups()).toEqual(["parts", "values", "row", "show"]);
+    expect(groups()).toEqual(["parts", "values", "import", "row", "show"]);
     tab("report").click();
     flushSync();
     expect(view.current).toBe("export");

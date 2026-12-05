@@ -69,6 +69,12 @@
   </div>
 {/snippet}
 
+{#snippet importGroup()}
+  <div class="flex flex-col gap-0.5">
+    <CommandButton id="import_results" size="large" />
+  </div>
+{/snippet}
+
 {#snippet rowGroup()}
   <label class={RIBBON_LABEL_CLASS} title={fieldTitle(m.field_row_result_desc(), rowReason)}>
     {m.field_row_result()}
@@ -106,6 +112,7 @@
   groups={[
     { id: "parts", label: m.ribbon_group_parts(), content: partsGroup },
     { id: "values", label: m.ribbon_group_values(), content: values },
+    { id: "import", label: m.ribbon_group_import(), content: importGroup },
     { id: "row", label: m.ribbon_group_row(), content: rowGroup },
     { id: "show", label: m.ribbon_group_show(), content: show },
   ]}

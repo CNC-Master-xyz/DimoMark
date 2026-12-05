@@ -13,6 +13,7 @@ dimo-core.workspace = true
 # Drawing sources for project creation (MF F1, ADR 0010).
 dimo-pdf.workspace = true
 csv.workspace = true
+roxmltree.workspace = true
 rust_decimal.workspace = true
 rust_xlsxwriter.workspace = true
 serde.workspace = true

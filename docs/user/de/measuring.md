@@ -106,6 +106,85 @@ Eine leere Zelle im Bereich löscht das Ergebnis in dieser Zelle. Passt ein Wert
 eingefügt. Reicht der Bereich über das letzte Merkmal oder das letzte Teil hinaus, sagt DimoMark das
 und fügt nichts ein; füge zuerst Teile hinzu.
 
+## Ergebnisse aus einer Datei importieren
+
+Eine Messmaschine oder eine Tabellenkalkulation hat die Werte oft schon. Wähle im Reiter Messen
+**Ergebnisse importieren…**, such eine CSV-Datei oder eine Excel-Datei (`.xlsx`, gelesen wird das
+erste Blatt) aus und prüfe den Dialog. Das Projekt ändert sich erst, wenn du auf **Importieren**
+klickst, und der ganze Import ist ein Schritt: ⌘Z nimmt ihn zurück, auch die angelegten Teile.
+
+DimoMark liest die Datei so, wie sie ist. Eine Textdatei darf Semikolons, Tabulatoren oder Kommas
+zwischen den Zellen haben, als UTF-8 (mit oder ohne Byte-Order-Mark), UTF-16 oder als Windows-Text
+gespeichert sein und Dezimalstellen mit Punkt oder Komma schreiben. Eine Zeile wird einem Merkmal
+über seine Nummer im Ballon zugeordnet (`12`, `12.1`, `12A`), ein Wert einem Teil über dessen
+Seriennummer. Eine Seriennummer, die es im Projekt nicht gibt, legt ein neues Teil an.
+
+### Die zwei Aufbauten
+
+**Eine Zeile pro Merkmal, eine Spalte pro Teil.** Die Kopfzeile enthält die Seriennummern der
+Teile, die erste Spalte die Merkmalsnummern. Spalten, die das Merkmal beschreiben (Nennmaß,
+Toleranz, Einheit), stehen links von den Spalten der Teile und werden nicht importiert.
+
+```
+Merkmal-Nr.;Nennmaß;Toleranz;1;3;4
+1;7,9;±0,1;7,895;7,912;7,887
+2;7,98;±0,05;7,985;7,985;7,974
+24;i.O.;;ok;ok;n
+```
+
+**Eine Zeile pro Wert.** Jede Zeile nennt Teil, Merkmal und Wert, in beliebiger Spaltenfolge. So
+schreiben die meisten Messprogramme.
+
+```
+Part,No,Value
+5,1,7.91
+5,2,7.97
+6,1,7.90
+```
+
+DimoMark schlägt Aufbau und Spalten anhand der Wörter in der Kopfzeile vor (Englisch und Deutsch,
+zum Beispiel `No`, `Merkmal-Nr.`, `Serial`, `Teil`, `Value`, `Messwert`). Ändere sie im Dialog,
+wenn der Vorschlag nicht stimmt.
+
+### Was die Vorschau zeigt
+
+| Anzahl | Bedeutung |
+|---|---|
+| Passende Zeilen | Die Merkmalsnummer gehört zu einem gemessenen Merkmal des Projekts |
+| Nicht gefunden | Kein Merkmal mit dieser Nummer, oder eines, das nicht geprüft wird |
+| Nicht lesbare Werte | Keine Zahl bei einem Messwert, kein i.O.- oder n.i.O.-Wort bei einem i.O. / n.i.O.-Ergebnis |
+| Anderes Ergebnis | In der Zelle steht schon ein anderes Ergebnis |
+| Gleicher Wert | In der Zelle steht schon dieser Wert; es passiert nichts |
+
+Ausgelassene Zeilen und Werte werden mit Zeile und Spalte der Datei aufgelistet. Ein Wert, der in
+der Datei leer ist, wird ebenfalls ausgelassen: ein Import leert nie eine Zelle.
+
+### Schon vorhandene Ergebnisse
+
+DimoMark überschreibt kein Ergebnis, ohne zu fragen. Bei Zellen mit einem anderen Ergebnis wählst
+du **Ergebnis im Projekt behalten** oder **Durch den Wert der Datei ersetzen**. Die Vorschau
+listet die ersten Unterschiede mit beiden Werten auf.
+
+Jedes importierte Ergebnis merkt sich den Dateinamen und die Zeile, aus der es kommt. Tippst du
+einen neuen Wert darüber, ist es wieder ein von Hand eingegebenes Ergebnis.
+
+### Gespeicherte Zuordnungen
+
+Gib einen Namen ein und wähle **Zuordnung speichern**, um Aufbau und Spalten für die nächste
+Datei derselben Art zu behalten, zum Beispiel die Ausgabe einer Messmaschine. Beim nächsten Mal
+wählst du sie in der Liste **Gespeicherte Zuordnung**. Gespeicherte Zuordnungen gehören dir und
+stehen nicht im Projekt; sie liegen in `result-import-profiles.json` neben der Liste der letzten
+Projekte.
+
+### Grenzen
+
+- Dateien bis 16 MiB und 100000 Zeilen. Alte Excel-Dateien (`.xls`) werden nicht gelesen:
+  speichere sie als `.xlsx` oder CSV.
+- Eine Excel-Zelle enthält die Zahl, nicht die angezeigten Stellen. Eine Zelle, die `10,00`
+  anzeigt, wird als `10` gelesen. Um die Stellen zu behalten, formatiere die Spalte vor dem
+  Tippen als Text oder exportiere eine CSV-Datei.
+- Eine Datumsspalte, ein Kommentar oder ein Prüfername in der Datei wird nicht gelesen.
+
 ## Markierungen
 
 Jede Bewertung hat ihre eigene Form, so lässt sich die Tabelle auch ohne Farben und auf einem

@@ -215,6 +215,15 @@ sentence and buttons that are registry commands, or a tab to switch to for plain
   `explain_characteristic` and `characteristic_history` feed the detail panel
   (`CharacteristicDetail.svelte`). Markers of a derivation are drawn by `ToleranceBadges.svelte`
   only, each with its own shape.
+- Result import (A.4, `stores/result-import.svelte.ts`, `measure/ImportResultsDialog.svelte`):
+  "Import results" on the Measure tab. `open_result_file` opens the file dialog in Rust
+  (`DIMO_DEV_IMPORT_RESULTS` skips it in debug builds), reads CSV or `.xlsx` and returns the
+  first rows, the delimiter and a mapping suggested from the header row. Every change of the
+  mapping or of the policy for cells that hold a result calls `preview_result_import`; Rust
+  matches rows to characteristics, reads the numbers and lists what is left out and what would
+  be overwritten. `apply_result_import` plans again and runs one `import_results` command (one
+  undo step). Saved mappings are per user (`result-import-profiles.json` next to the recent
+  projects), never in the project. The frontend only shows the preview and holds the mapping.
 - Verdicts (T3.3): `measurement_state` returns the verdict of every cell (`pass`, `fail`,
   `not_evaluated`, `missing`), the effective result type and draft mark per row, and counts with
   a `pass`, `fail` or `open` verdict per row, per sample and for the report. Rows are the

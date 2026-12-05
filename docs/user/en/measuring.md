@@ -102,6 +102,83 @@ in that cell. If one value does not fit, nothing is pasted.
 If the block reaches past the last characteristic or the last part, DimoMark says so and pastes
 nothing; add parts first.
 
+## Importing results from a file
+
+A measuring machine or a spreadsheet often has the values already. On the Measure tab choose
+**Import results…**, pick a CSV file or an Excel file (`.xlsx`, the first sheet is read) and
+check the dialog. The project changes only when you press **Import**, and the whole import is
+one step: ⌘Z takes it back, including the parts it created.
+
+DimoMark reads the file as it is. A text file may use semicolons, tabs or commas between the
+cells, may be saved as UTF-8 (with or without a byte order mark), UTF-16 or Windows text, and
+may write decimals with a point or a comma. A cell is matched to a characteristic by its number
+as shown in the balloon (`12`, `12.1`, `12A`), and to a part by its serial number. A serial
+number that is not in the project creates a new part.
+
+### The two layouts
+
+**One row per characteristic, one column per part.** The header row holds the serial numbers of
+the parts, the first column the characteristic numbers. Columns that describe the characteristic
+(nominal, tolerance, unit) stay left of the part columns and are not imported.
+
+```
+Merkmal-Nr.;Nennmaß;Toleranz;1;3;4
+1;7,9;±0,1;7,895;7,912;7,887
+2;7,98;±0,05;7,985;7,985;7,974
+24;i.O.;;ok;ok;n
+```
+
+**One row per value.** Each row names the part, the characteristic and the value, in any column
+order. This is what most measuring programs write.
+
+```
+Part,No,Value
+5,1,7.91
+5,2,7.97
+6,1,7.90
+```
+
+DimoMark suggests the layout and the columns from the words in the header row (English and
+German, for example `No`, `Merkmal-Nr.`, `Serial`, `Teil`, `Value`, `Messwert`). Change them in
+the dialog if the suggestion is wrong.
+
+### What the preview shows
+
+| Count | Meaning |
+|---|---|
+| Rows that match | The characteristic number is a measured characteristic of the project |
+| Not found | No characteristic with this number, or one that is not inspected |
+| Values not readable | Not a number for a measured value, not an OK or not OK word for an OK / not OK result |
+| Different result | The cell holds another result already |
+| Same value | The cell holds this value already; nothing is done |
+
+Rows and values that are left out are listed with their row and column in the file. A value
+that is empty in the file is left out too: an import never clears a cell.
+
+### Results that exist already
+
+DimoMark never overwrites a result without asking. For cells that hold a different result you
+choose **Keep the result in the project** or **Replace it with the value of the file**. The
+preview lists the first differences with both values.
+
+Every imported result remembers the file name and the row it came from. Typing a new value over
+it makes it a manual result again.
+
+### Saved mappings
+
+Type a name and choose **Save mapping** to keep the layout and the columns for the next file of
+the same kind, for example the output of one measuring machine. Choose it in the list **Saved
+mapping** the next time. Saved mappings belong to you and are not stored in the project; they
+are kept in `result-import-profiles.json` next to the list of recent projects.
+
+### Limits
+
+- Files up to 16 MiB and 100000 rows. Old Excel files (`.xls`) are not read: save them as
+  `.xlsx` or CSV.
+- An Excel cell holds the number, not the digits shown. A cell shown as `10.00` is read as `10`.
+  To keep the digits, format the column as text before typing, or export a CSV.
+- A date column, a comment or an inspector name in the file is not read.
+
 ## Marks
 
 Every verdict has its own shape, so the grid can be read without colors and on a black and white

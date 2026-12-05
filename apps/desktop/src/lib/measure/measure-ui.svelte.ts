@@ -69,6 +69,11 @@ export class MeasureUiStore {
     grid.focus();
   }
 
+  /** Shows a line above the grid, for example what an import did; nothing without a grid. */
+  notify(text: string): void {
+    this.#grid?.notify(text);
+  }
+
   async clear(): Promise<void> {
     await this.#grid?.clear();
     this.#grid?.focus();

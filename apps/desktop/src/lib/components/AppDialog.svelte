@@ -23,8 +23,8 @@
     closeLabel: string;
     /** A question that must be answered: no closing by a click outside. */
     alert?: boolean;
-    /** Width of the frame; `editor` is a large frame for the image editor (R.20). */
-    width?: "narrow" | "wide" | "editor";
+    /** Width of the frame; `import` is a large frame for the result import (A.4), `editor` for the image editor (R.20). */
+    width?: "narrow" | "wide" | "import" | "editor";
     testid?: string;
     /** Keys pressed inside the dialog, for example `?` closing the cheat sheet. */
     onkeydown?: (event: KeyboardEvent) => void;
@@ -53,6 +53,7 @@
   const FRAME = {
     narrow: "w-96 max-w-[90vw] overflow-y-auto",
     wide: "w-[36rem] max-w-[92vw] overflow-y-auto",
+    import: "w-[60rem] max-w-[94vw] overflow-y-auto",
     editor: "h-[88vh] max-h-[88vh] w-[72rem] max-w-[94vw] overflow-hidden",
   } as const;
 

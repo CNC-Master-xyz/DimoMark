@@ -17,6 +17,7 @@
   import { icons } from "$lib/icons";
   import MeasureView from "$lib/measure/MeasureView.svelte";
   import FilePage from "$lib/shell/FilePage.svelte";
+  import ImportResultsDialog from "$lib/measure/ImportResultsDialog.svelte";
   import ProjectSettingsDialog from "$lib/shell/ProjectSettingsDialog.svelte";
   import StatusBar from "$lib/shell/StatusBar.svelte";
   import TabBar from "$lib/shell/TabBar.svelte";
@@ -160,5 +161,6 @@
 <UnsavedChangesDialog />
 <DeleteCharacteristicsDialog />
 <ProjectSettingsDialog />
+<ImportResultsDialog />
 <ImageEditor />
 <FirstRunDialog />

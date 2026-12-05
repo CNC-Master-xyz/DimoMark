@@ -5,7 +5,9 @@
 #![cfg(feature = "specta")]
 #![allow(clippy::unwrap_used)] // Helpers of a test crate; rust.md allows unwrap in tests.
 
-use dimo_core::{AuditEntry, Command, MeasurementState, Patch, Project};
+use dimo_core::{
+    AuditEntry, Command, ImportPreview, ImportProfile, MeasurementState, Patch, Project,
+};
 
 fn export() -> String {
     let types = specta::Types::default()
@@ -13,7 +15,9 @@ fn export() -> String {
         .register::<Patch>()
         .register::<Project>()
         .register::<AuditEntry>()
-        .register::<MeasurementState>();
+        .register::<MeasurementState>()
+        .register::<ImportPreview>()
+        .register::<ImportProfile>();
     // The unified format fails if a type would need separate serialize and deserialize shapes.
     specta_typescript::Typescript::default()
         .export(&types, specta_serde::Format)
@@ -34,6 +38,7 @@ fn domain_types_export_to_typescript() {
         "\"field\": \"nominal\"",
         "export type MeasurementState =",
         "export type Verdict =",
+        "export type ImportMapping =",
     ] {
         assert!(ts.contains(expected), "missing {expected:?} in:\n{ts}");
     }
