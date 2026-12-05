@@ -91,6 +91,37 @@ Bei einer Zeichnung mit PDF-Text liest DimoMark den Text für dich.
 - Der Rahmen wird als Quellbereich beim Merkmal gespeichert, so findest du später, woher der
   Wert stammt. Ein einfacher Klick speichert keinen Bereich.
 
+## Toleranzrahmen
+
+Eine geometrische Toleranz steht in einem Toleranzrahmen: Symbol, Toleranzwert und
+Bezugsbuchstaben in einer Reihe von Feldern. DimoMark liest einen solchen Rahmen als Text, getippt
+in das Wertfeld oder aus einer Rahmenauswahl um einen einzeiligen Toleranzrahmen, dessen Symbol
+PDF-Text ist.
+
+- Tippe die Felder der Reihe nach, getrennt durch Leerzeichen oder `|`: `⌖ Ø0.1 Ⓜ A B` oder
+  `|⌖|Ø0.1 Ⓜ|A|B|`.
+- Ohne die Sonderzeichen: `POSITION DIA 0.1 (M) A B`. Für das Symbol stehen die deutschen Namen
+  (`EBENHEIT`, `RECHTWINKLIGKEIT`, `PARALLELITÄT`), die englischen Namen (`POSITION`, `FLATNESS`,
+  `PERPENDICULARITY`, `TOTAL RUNOUT`) und Kurzformen wie `POS`, `FLAT`, `PERP`. `DIA` steht für
+  `Ø`, und `(M)`, `(L)`, `(P)` stehen für die eingekreisten Buchstaben.
+- Ein Rahmen mit mehreren Zeilen: Trenne die Zeilen mit `;`. Eine weitere Zeile mit eigenem
+  Symbol ergibt einen mehrzeiligen Rahmen (`⌖ 0.2 A ; ⟂ 0.05 A`), eine weitere Zeile ohne Symbol
+  teilt das Symbol der ersten Zeile und ergibt einen zusammengesetzten Rahmen
+  (`⌖ Ø0.5 A B ; Ø0.1 A`).
+- Nimm `|`, wenn ein Wort im Toleranzfeld wie ein Bezugsbuchstabe aussieht.
+
+Das Merkmal erhält die Art **Geometrische Toleranz**, den Rahmen mit Symbol, Zone, Modifikatoren
+und Bezügen, die Toleranz der ersten Zeile als obere Grenze und `0` als untere Grenze, mit der
+Regel **Explizit**. Seine Einheit ist die Einheit des Blatts.
+
+Grenzen dieser Version:
+
+- Eine Rahmenauswahl um einen Toleranzrahmen mit mehreren Zeilen wird als ein Text gelesen und
+  nicht als Rahmen. Tippe ihn mit `;`.
+- Ein Symbol, das die Zeichnung als Linien zeichnet und nicht als Text, wird nicht gelesen. Tippe
+  den Rahmen.
+- Text, der weder ein Maß noch ein vollständiger Rahmen ist, bleibt wie bisher ein Hinweis.
+
 ## Ballonnummern
 
 Solange die Nummerierung nicht gesperrt ist, werden die Ballons ohne Lücken mit 1, 2, 3 und so
