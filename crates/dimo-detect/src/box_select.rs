@@ -137,7 +137,7 @@ pub fn box_select_with_notes(
             let proposal = Proposal {
                 role: DimensionRole::of(reading.derivation.as_ref()),
                 classification: Classification::None,
-                geometric: None,
+                geometric: reading.geometric,
                 parent: None,
                 flag_note: None,
                 confidence: None,

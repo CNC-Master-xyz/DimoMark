@@ -3,15 +3,24 @@
 //! Box select and text typed into the value field (M2 decision 5) both go through
 //! [`read_callout`], so a typed `Ø30 H7 +0.0203 -0` gives the same values as a box around the
 //! printed one.
+//!
+//! A.3: a text that is no callout but a feature control frame (`⌖ Ø0.1 Ⓜ A B`, or with cell
+//! bars and ASCII names: `|POSITION|DIA 0.1 (M)|A|B|`) is read by [`read_frame`]: kind
+//! `geometric` with the frame in [`Reading::geometric`] (FR-REC-06). The two grammars never
+//! both accept a text, so the order of trying them does not matter.
+
+use std::sync::OnceLock;
 
 use dimo_core::characteristic::{CharacteristicKind, FieldValue, Length, Unit};
-use dimo_core::derivation::ToleranceDerivation;
+use dimo_core::derivation::{DerivationRule, ToleranceDerivation};
+use dimo_core::geometric::GeometricFrame;
 use dimo_core::proposal::{EngineVersion, ParseHint, ParseIssue};
-use dimo_notation::{Callout, parse_callout};
+use dimo_notation::{Callout, parse_callout, parse_frame};
 use dimo_tolerance::Measures;
 use rust_decimal::Decimal;
 
 use crate::interpret::Interpreter;
+use crate::symbols::SymbolSets;
 
 /// Engine name of the callout parser, stored on proposals.
 pub const PARSER_ENGINE: &str = "dimo-notation";
@@ -58,12 +67,58 @@ pub struct Reading {
     /// with a written tolerance), so a leg the user entered is never dropped by retyping the
     /// text; whether it was used shows in the derivation's range and the explanation.
     pub shorter_leg: Option<Length>,
+    /// The feature control frame, if the text is one (FR-REC-06). Then the kind is `geometric`,
+    /// the upper limit is the tolerance of the first segment and the lower limit is zero.
+    pub geometric: Option<GeometricFrame>,
+}
+
+/// The shipped symbol sets, read once.
+fn shipped_symbols() -> &'static SymbolSets {
+    static SETS: OnceLock<SymbolSets> = OnceLock::new();
+    SETS.get_or_init(SymbolSets::shipped)
+}
+
+/// Reads `text` as a feature control frame (FR-REC-06): cells divided by `|` or spaces,
+/// segments by `;` or a line break, symbols as Unicode characters, ASCII names or the tokens
+/// of `symbols` (FR-REC-12). `None` if the text is no complete frame.
+///
+/// The reading has kind `geometric`, the frame in `geometric`, the tolerance of the first
+/// segment as upper limit, zero as lower limit, `drawing_unit` as unit and an explicit
+/// derivation. A frame whose first tolerance is not read (`?`) has no limits.
+pub fn read_frame(text: &str, drawing_unit: Unit, symbols: &SymbolSets) -> Option<Reading> {
+    let text = text.trim();
+    let frame = parse_frame(&symbols.replace_tokens(text)).ok()?;
+    frame.validate().ok()?;
+    let tolerance = frame.segments.first().and_then(|s| s.tolerance);
+    Some(Reading {
+        kind: CharacteristicKind::Geometric,
+        requirement_text: text.to_owned(),
+        nominal: None,
+        unit: Some(drawing_unit),
+        upper_dev: None,
+        lower_dev: None,
+        upper_limit: tolerance,
+        lower_limit: tolerance.map(|_| Decimal::ZERO),
+        fit: None,
+        derivation: tolerance.map(|_| ToleranceDerivation::new(DerivationRule::Explicit)),
+        quantity: 1,
+        inspect: true,
+        parse_error: None,
+        parse_hints: Vec::new(),
+        engines: vec![EngineVersion::new(PARSER_ENGINE, env!("CARGO_PKG_VERSION"))],
+        notes: Vec::new(),
+        shorter_leg: None,
+        geometric: Some(frame),
+    })
 }
 
 /// Parses and interprets one callout text (FR-REC-02, ADR 0006: a reading changes nothing in
 /// the project). `basic_frame` is true when the PDF draws a basic dimension frame around the
 /// text (M2 decision 6). `drawing_unit` is the unit of the sheet (D-20). `measures` holds what
 /// the user entered besides the text, such as the shorter leg of an angle (T2.9a).
+///
+/// A text that is no callout but a feature control frame is read with [`read_frame`] and the
+/// shipped symbol sets.
 pub fn read_callout(
     text: &str,
     basic_frame: bool,
@@ -76,6 +131,10 @@ pub fn read_callout(
     let mut callout = match parse_callout(text) {
         Ok(callout) => callout,
         Err(error) => {
+            if let Some(mut frame) = read_frame(text, drawing_unit, shipped_symbols()) {
+                frame.shorter_leg = measures.shorter_leg;
+                return frame;
+            }
             return Reading {
                 kind: if has_word(text) {
                     CharacteristicKind::Note
@@ -101,6 +160,7 @@ pub fn read_callout(
                 engines,
                 notes: Vec::new(),
                 shorter_leg: measures.shorter_leg,
+                geometric: None,
             };
         }
     };
@@ -125,13 +185,15 @@ pub fn read_callout(
         engines,
         notes: interpretation.notes,
         shorter_leg: measures.shorter_leg,
+        geometric: None,
     }
 }
 
 impl Reading {
     /// The fields to set on a characteristic for this reading, as one `update_fields` or
     /// `add_characteristic` command (M2 decision 5). A text that does not parse sets only the
-    /// requirement text, as before T2.6. The shorter leg is set with the limits it gives.
+    /// requirement text, as before T2.6. The shorter leg is set with the limits it gives. The
+    /// frame is always set: retyping a frame into a dimension removes the frame.
     pub fn field_values(&self) -> Vec<FieldValue> {
         let mut values = vec![FieldValue::RequirementText(self.requirement_text.clone())];
         if self.parse_error.is_some() {
@@ -150,6 +212,7 @@ impl Reading {
             FieldValue::Inspect(self.inspect),
             FieldValue::Derivation(self.derivation.clone()),
             FieldValue::ShorterLeg(self.shorter_leg),
+            FieldValue::Geometric(self.geometric.clone()),
         ]);
         values
     }
@@ -248,13 +311,76 @@ mod tests {
     #[test]
     fn field_values_set_every_interpreted_field() {
         let values = read("Ø30 H7 +0.0203 -0").field_values();
-        assert_eq!(values.len(), 13);
+        // 13 fields until A.3, which added the feature control frame as the last one.
+        assert_eq!(values.len(), 14);
         assert_eq!(
             values[0],
             FieldValue::RequirementText("Ø30 H7 +0.0203 -0".into())
         );
         assert!(values.contains(&FieldValue::UpperLimit(d("30.0203").into())));
         assert!(values.contains(&FieldValue::Fit(Some("H7".into()))));
-        assert_eq!(values.last(), Some(&FieldValue::ShorterLeg(None)));
+        assert_eq!(values[12], FieldValue::ShorterLeg(None));
+        assert_eq!(values.last(), Some(&FieldValue::Geometric(None)));
+    }
+
+    // FR-REC-06: a typed feature control frame fills `geometric`.
+    #[test]
+    fn a_typed_frame_is_a_geometric_characteristic() {
+        use dimo_core::geometric::{FrameKind, GeometricSymbol};
+        for text in [
+            "⌖ Ø0.1 Ⓜ A B",
+            "|⌖|Ø0.1 Ⓜ|A|B|",
+            "POSITION DIA 0.1 (M) A B",
+            "Position Ø0,1 Ⓜ A B",
+        ] {
+            let r = read(text);
+            assert_eq!(r.kind, CharacteristicKind::Geometric, "{text}");
+            assert_eq!(r.requirement_text, text);
+            assert_eq!(
+                (r.nominal, r.upper_limit, r.lower_limit),
+                (None, d("0.1"), d("0"))
+            );
+            assert_eq!(r.unit, Some(Unit::Mm));
+            assert_eq!(
+                r.derivation.as_ref().map(|d| &d.rule),
+                Some(&DerivationRule::Explicit)
+            );
+            assert!(r.inspect && r.parse_error.is_none());
+            let frame = r.geometric.as_ref().unwrap_or_else(|| panic!("{text}"));
+            assert_eq!(frame.kind, FrameKind::Single);
+            assert_eq!(frame.segments[0].symbol, GeometricSymbol::Position);
+            assert_eq!(
+                frame.segments[0].primary.as_ref().map(|d| d.label.as_str()),
+                Some("A")
+            );
+            assert_eq!(dimo_notation::frame_to_canonical(frame), "⌖|Ø0.1 Ⓜ|A|B");
+            assert_eq!(
+                r.field_values().last(),
+                Some(&FieldValue::Geometric(r.geometric.clone()))
+            );
+        }
+        // Words of another language come from the symbol sets (FR-REC-12).
+        let r = read("EBENHEIT 0,05");
+        assert_eq!(
+            r.geometric.map(|f| f.segments[0].symbol),
+            Some(GeometricSymbol::Flatness)
+        );
+        // A composite frame: the second segment has no symbol of its own.
+        let r = read("⌖ Ø0.5 A B C ; Ø0.1 A");
+        assert_eq!(
+            r.geometric.map(|f| (f.kind, f.segments.len())),
+            Some((FrameKind::Composite, 2))
+        );
+        // No frame: a note stays a note, a broken callout stays unparsed.
+        assert_eq!(read("FLAT WITHIN 0.05").geometric, None);
+        assert_eq!(read("BREAK ALL SHARP EDGES").kind, CharacteristicKind::Note);
+        assert_eq!(read("Ø30 +").geometric, None);
+        // An unread tolerance gives the frame without limits.
+        let r = read("⌖ ? A");
+        assert!(r.geometric.is_some());
+        assert_eq!(
+            (r.upper_limit, r.lower_limit, r.derivation),
+            (None, None, None)
+        );
     }
 }
