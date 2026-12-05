@@ -149,11 +149,15 @@ fn var(name: &str) -> Option<String> {
 ///   { "execute": { "type": "add_characteristic", "sheet": "$SHEET0", "position": {"x": 1, "y": 2},
 ///                  "anchor": {"x": 3, "y": 4}, "region": null, "values": [] } },
 ///   "undo", "redo",
-///   { "save_as": "/tmp/part.dimo" }, "close", { "open": "/tmp/part.dimo" }
+///   { "save_as": "/tmp/part.dimo" }, "close", { "open": "/tmp/part.dimo" },
+///   { "fill_review": 24 }
 /// ]
 /// ```
 ///
 /// `$SHEET<n>` is replaced by the ID of sheet `n` of the current drawing revision.
+/// `fill_review` adds this many pending proposals to a project on the demo drawing, read by box
+/// select over its truth regions with varied confidences, until automatic detection fills the
+/// review queue in the app (A.10, [`crate::review::fill_review`]).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DevStep {
@@ -171,6 +175,8 @@ pub enum DevStep {
     Close,
     /// Opens this project, discarding unsaved changes of the open one.
     Open(PathBuf),
+    /// Adds this many pending proposals on the demo drawing (A.10).
+    FillReview(u32),
 }
 
 /// Replaces `$SHEET<n>` in a script with the sheet IDs of the current revision. Higher indexes
@@ -467,6 +473,18 @@ fn run_step(
             emit(app, &l);
             format!("opened {}, notice {:?}", path.display(), l.notice)
         }
+        DevStep::FillReview(count) => {
+            let p = crate::review::fill_review(
+                session,
+                tiles,
+                usize::try_from(count).unwrap_or(usize::MAX),
+            )?;
+            emit(app, &p);
+            format!(
+                "{} pending proposals",
+                session.project().map_or(0, |p| p.proposals.len())
+            )
+        }
     };
     Ok(summary.replace("{count}", &count(session).to_string()))
 }
@@ -545,10 +563,12 @@ mod tests {
     fn script_steps_parse() {
         let steps: Vec<DevStep> = serde_json::from_str(
             r#"["undo", "redo", "save", "close", {"save_as": "/tmp/a.dimo"},
-                {"open": "/tmp/a.dimo"}, {"execute": {"type": "unlock_numbering"}}]"#,
+                {"open": "/tmp/a.dimo"}, {"execute": {"type": "unlock_numbering"}},
+                {"fill_review": 24}]"#,
         )
         .unwrap();
-        assert_eq!(steps.len(), 7);
+        assert_eq!(steps.len(), 8);
+        assert_eq!(steps[7], DevStep::FillReview(24));
         assert_eq!(steps[4], DevStep::SaveAs("/tmp/a.dimo".into()));
         assert_eq!(
             steps[6],

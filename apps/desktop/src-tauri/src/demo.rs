@@ -37,7 +37,8 @@ use crate::tiles::TileState;
 pub const DEMO_DRAWING: &[u8] = include_bytes!("../../../../corpus/drawings/test_drawing_1.pdf");
 
 /// The corpus truth of the demo drawing: callout texts and their regions.
-const DEMO_TRUTH: &str = include_str!("../../../../corpus/truth/test_drawing_1.truth.json");
+pub(crate) const DEMO_TRUTH: &str =
+    include_str!("../../../../corpus/truth/test_drawing_1.truth.json");
 
 /// File name of the demo drawing in a project; the suggested project file name follows it.
 pub const DEMO_FILE_NAME: &str = "demo-drawing.pdf";
@@ -133,7 +134,7 @@ fn time(text: &str) -> Result<Timestamp, SampleError> {
 
 /// Where the balloon of a callout goes in the sample: up and to the left of its text, with
 /// the leader on the left edge of the text, kept on the sheet.
-fn placement(c: &TruthCharacteristic, sheet: Size) -> BalloonPlacement {
+pub(crate) fn placement(c: &TruthCharacteristic, sheet: Size) -> BalloonPlacement {
     const OFFSET: f64 = 26.0;
     const MARGIN: f64 = 14.0;
     let anchor = Point {
