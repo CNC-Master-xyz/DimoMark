@@ -129,6 +129,14 @@ class FakeRust implements ProjectCommands {
     this.calls.push(`open_recent(${path},${String(discard)})`);
     return Promise.resolve({ status: "ok" as const, data: true });
   }
+  openDemoDrawing(discard: boolean) {
+    this.calls.push(`open_demo(${String(discard)})`);
+    return Promise.resolve({ status: "ok" as const, data: null });
+  }
+  openSampleProject(discard: boolean) {
+    this.calls.push(`open_sample(${String(discard)})`);
+    return Promise.resolve({ status: "ok" as const, data: null });
+  }
   execute(command: Command) {
     return this.next(command.type === "add_characteristic" ? "execute" : command.type);
   }

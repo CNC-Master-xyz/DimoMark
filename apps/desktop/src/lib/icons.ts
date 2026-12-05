@@ -9,6 +9,7 @@ import type { Component } from "svelte";
 
 import ArrowLeft from "@lucide/svelte/icons/arrow-left";
 import BadgeInfo from "@lucide/svelte/icons/badge-info";
+import Check from "@lucide/svelte/icons/check";
 import ChevronDown from "@lucide/svelte/icons/chevron-down";
 import ChevronLeft from "@lucide/svelte/icons/chevron-left";
 import CircleDot from "@lucide/svelte/icons/circle-dot";
@@ -31,6 +32,7 @@ import FileCheck from "@lucide/svelte/icons/file-check";
 import FileOutput from "@lucide/svelte/icons/file-output";
 import FileText from "@lucide/svelte/icons/file-text";
 import FilePlus from "@lucide/svelte/icons/file-plus";
+import FolderCheck from "@lucide/svelte/icons/folder-check";
 import FolderOpen from "@lucide/svelte/icons/folder-open";
 import Grid3x3 from "@lucide/svelte/icons/grid-3x3";
 import Hash from "@lucide/svelte/icons/hash";
@@ -45,6 +47,7 @@ import Palette from "@lucide/svelte/icons/palette";
 import PanelBottom from "@lucide/svelte/icons/panel-bottom";
 import PanelRight from "@lucide/svelte/icons/panel-right";
 import Pencil from "@lucide/svelte/icons/pencil";
+import PencilRuler from "@lucide/svelte/icons/pencil-ruler";
 import Plus from "@lucide/svelte/icons/plus";
 import Redo2 from "@lucide/svelte/icons/redo-2";
 import RefreshCw from "@lucide/svelte/icons/refresh-cw";
@@ -55,6 +58,7 @@ import Save from "@lucide/svelte/icons/save";
 import SaveAll from "@lucide/svelte/icons/save-all";
 import ScanSearch from "@lucide/svelte/icons/scan-search";
 import Settings from "@lucide/svelte/icons/settings";
+import Signpost from "@lucide/svelte/icons/signpost";
 import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
 import SquareDashed from "@lucide/svelte/icons/square-dashed";
 import Stamp from "@lucide/svelte/icons/stamp";
@@ -88,6 +92,7 @@ export const icons = {
   drawView: SquareDashed,
   editValue: Pencil,
   fit: Maximize,
+  guide: Signpost,
   help: CircleHelp,
   inspectionReport: FileCheck,
   issueReport: Stamp,
@@ -99,6 +104,8 @@ export const icons = {
   onlyFailed: CircleX,
   onlyMissing: CircleDashed,
   openAfter: ExternalLink,
+  openDemo: PencilRuler,
+  openSample: FolderCheck,
   openProject: FolderOpen,
   paste: ClipboardPaste,
   place: CirclePlus,
@@ -118,6 +125,7 @@ export const icons = {
   selectHint: MousePointerClick,
   setupChecklist: ListChecks,
   sidePanel: PanelRight,
+  stepDone: Check,
   table: PanelBottom,
   themeDark: Moon,
   themeLight: Sun,

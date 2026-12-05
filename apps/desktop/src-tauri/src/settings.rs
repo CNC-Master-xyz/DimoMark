@@ -105,6 +105,12 @@ pub struct AppSettings {
     pub company_name: String,
     /// Export options used last.
     pub export: ExportPreferences,
+    /// Whether the first run dialog was answered or skipped (R.8). It is shown once per user;
+    /// what it asks stays changeable in File > Options.
+    pub first_run_done: bool,
+    /// Whether the guided example is shown (R.8). The user closes it with Skip and opens it
+    /// again from Help or the File page.
+    pub guide_open: bool,
 }
 
 impl AppSettings {
@@ -145,6 +151,15 @@ pub struct SettingsView {
     pub settings: AppSettings,
     /// The operating system user name, used when `user_name` is empty (D-27).
     pub os_user_name: String,
+    /// Whether to show the first run dialog now (R.8): it was not answered or skipped yet.
+    /// Rust decides, the frontend only shows the dialog.
+    pub first_run_pending: bool,
+}
+
+/// Whether the first run dialog is due for `settings` (R.8). `suppressed` is true in scripted
+/// development runs, which must not be stopped by it ([`crate::dev::first_run_suppressed`]).
+pub fn first_run_pending(settings: &AppSettings, suppressed: bool) -> bool {
+    !settings.first_run_done && !suppressed
 }
 
 /// The settings of the running app and where they are stored.
@@ -180,8 +195,10 @@ impl SettingsState {
     }
 
     fn view(&self) -> SettingsView {
+        let settings = self.get();
         SettingsView {
-            settings: self.get(),
+            first_run_pending: first_run_pending(&settings, crate::dev::first_run_suppressed()),
+            settings,
             os_user_name: os_user_name(),
         }
     }
@@ -272,6 +289,8 @@ mod tests {
                 inspection_report_format: ReportFormat::Pdf,
                 open_after_export: true,
             },
+            first_run_done: true,
+            guide_open: true,
         };
         save_json(&path, &settings).unwrap();
         assert_eq!(load(&path), settings);
@@ -284,6 +303,8 @@ mod tests {
         std::fs::write(&path, r#"{"theme": "light", "future": 1}"#).unwrap();
         let loaded = load(&path);
         assert_eq!(loaded.theme, Theme::Light);
+        assert!(!loaded.first_run_done, "older files have not seen it");
+        assert!(!loaded.guide_open);
         assert_eq!(loaded.locale, None);
         assert_eq!(loaded.export, ExportPreferences::default());
         std::fs::write(&path, r#"{"export": {"language": "de"}}"#).unwrap();
@@ -325,6 +346,43 @@ mod tests {
             };
             assert_eq!(s.normalized().locale, None, "{bad:?}");
         }
+    }
+
+    /// R.8: the first run dialog is due once per user, until it is answered or skipped, and
+    /// the answer is in the settings file for the next start.
+    #[test]
+    fn first_run_is_pending_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(SETTINGS_FILE);
+        let state = SettingsState::load(Some(path.clone()));
+        assert!(first_run_pending(&state.get(), false));
+        assert!(!first_run_pending(&state.get(), true), "scripted runs");
+        let stored = state
+            .set(AppSettings {
+                first_run_done: true,
+                user_name: " Anna ".into(),
+                company_name: "Muster GmbH".into(),
+                locale: Some("de".into()),
+                ..state.get()
+            })
+            .unwrap();
+        assert_eq!(stored.user_name, "Anna");
+        assert!(!first_run_pending(&state.get(), false));
+        // The next start.
+        let again = SettingsState::load(Some(path));
+        assert!(!first_run_pending(&again.get(), false));
+        assert_eq!(again.get().company_name, "Muster GmbH");
+        assert_eq!(again.get().locale.as_deref(), Some("de"));
+        // Every choice stays changeable (File > Options), the dialog does not come back.
+        again
+            .set(AppSettings {
+                user_name: "Berta".into(),
+                guide_open: true,
+                ..again.get()
+            })
+            .unwrap();
+        assert!(again.get().first_run_done);
+        assert!(again.get().guide_open);
     }
 
     #[test]

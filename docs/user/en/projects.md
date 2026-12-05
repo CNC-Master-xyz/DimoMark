@@ -23,7 +23,8 @@ until you save it; the title bar shows "Untitled". The first save asks for a fil
 when you open a project again.
 
 Without an open project DimoMark shows the start screen with **New project from drawing**,
-**Open project** and the five most recent projects; one click on a recent project opens it. Right after a new project is created, the pane **Set up this drawing** asks for
+**Open project**, **Open demo drawing**, **Open sample project**
+([First start, demo drawing and guided example](first-steps.md)) and the five most recent projects; one click on a recent project opens it. Right after a new project is created, the pane **Set up this drawing** asks for
 the general tolerance, unit and scale, part number and customer; **Skip** closes it, and
 **Set up drawing** on the **Drawing** tab opens it again. Opened projects do not show it. Views
 and panes without content (no characteristics, no parts, no measured values) say what is missing

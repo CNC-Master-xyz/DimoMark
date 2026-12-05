@@ -51,7 +51,7 @@ pub use container::Limits;
 pub(crate) use container::write_atomic;
 pub use create::{
     AutosaveTarget, CreateError, CreatedProject, DrawingType, NewProject, create_from_drawing,
-    create_from_drawing_file, open_drawing, sniff,
+    create_from_drawing_file, open_drawing, open_unsaved, sniff,
 };
 pub use error::ProjectError;
 pub use image_edit::{ImageEditPlan, plan_image_edit};

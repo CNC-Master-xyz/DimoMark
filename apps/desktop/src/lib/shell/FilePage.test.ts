@@ -86,10 +86,15 @@ describe("Options (M3 decision 21)", () => {
   it("holds only personal settings and stores them as settings of the user", async () => {
     const sent: AppSettings[] = [];
     const store = new SettingsStore({
-      get: () => Promise.resolve({ settings: DEFAULT_SETTINGS, os_user_name: "anna" }),
+      get: () =>
+        Promise.resolve({
+          settings: DEFAULT_SETTINGS,
+          os_user_name: "anna",
+          first_run_pending: false,
+        }),
       set: (settings) => {
         sent.push(settings);
-        const data: SettingsView = { settings, os_user_name: "anna" };
+        const data: SettingsView = { settings, os_user_name: "anna", first_run_pending: false };
         return Promise.resolve({ status: "ok", data });
       },
     });

@@ -24,6 +24,7 @@ pub mod document;
 pub mod env;
 pub mod evaluation;
 pub mod geometry;
+pub mod guide;
 pub mod hash;
 pub mod history;
 pub mod id;
@@ -63,6 +64,7 @@ pub use evaluation::{
     evaluate, limit_position, measured_characteristics, measurement_state,
 };
 pub use geometry::{OrientedBox, Point, Rect, Size};
+pub use guide::{GuideProgress, GuideStep, GuideStepState, guide_progress};
 pub use history::{
     ChangeSource, CharacteristicField, HistoryAction, HistoryEntry, changed_since_issued_report,
     characteristic_history,

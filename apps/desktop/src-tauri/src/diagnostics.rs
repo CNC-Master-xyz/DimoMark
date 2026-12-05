@@ -290,7 +290,16 @@ mod tests {
         keys.sort_unstable();
         assert_eq!(
             keys,
-            ["company_name", "export", "locale", "theme", "user_name"],
+            [
+                "company_name",
+                "export",
+                // Two switches (R.8), no personal data.
+                "first_run_done",
+                "guide_open",
+                "locale",
+                "theme",
+                "user_name"
+            ],
             "check the new field for personal data in settings_line"
         );
         let mut export: Vec<&str> = value["export"]

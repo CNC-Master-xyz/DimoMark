@@ -7,6 +7,8 @@
   import DeleteCharacteristicsDialog from "$lib/components/DeleteCharacteristicsDialog.svelte";
   import ImageEditor from "$lib/components/ImageEditor.svelte";
   import EmptyState from "$lib/components/EmptyState.svelte";
+  import FirstRunDialog from "$lib/components/FirstRunDialog.svelte";
+  import GuidePane from "$lib/components/GuidePane.svelte";
   import SetupPane from "$lib/components/SetupPane.svelte";
   import StartScreen from "$lib/components/StartScreen.svelte";
   import UnsavedChangesDialog from "$lib/components/UnsavedChangesDialog.svelte";
@@ -92,56 +94,66 @@
   <TitleBar />
   <TabBar />
   <ProjectMessages />
-  <!-- The drawing stays mounted while another area is shown, so tiles, zoom and table
+  <!-- The work area, and on its right the guided example while it is shown (R.8). It stays
+       next to every area but the File page, so its steps on the Measure and Report tabs can be
+       followed. -->
+  <div class="flex min-h-0 flex-1">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+      <!-- The drawing stays mounted while another area is shown, so tiles, zoom and table
        scrolling are kept. Hidden panes stay mounted for the same reason. Without a project the
        start screen covers it (T3.17); the drawing keeps its size underneath. -->
-  <div
-    class="relative flex min-h-0 flex-1"
-    style:display={view.current === "drawing" ? null : "none"}
-  >
-    {#if !projectStore.isOpen}
-      <div class="absolute inset-0 z-40 flex">
-        <StartScreen />
+      <div
+        class="relative flex min-h-0 flex-1"
+        style:display={view.current === "drawing" ? null : "none"}
+      >
+        {#if !projectStore.isOpen}
+          <div class="absolute inset-0 z-40 flex">
+            <StartScreen />
+          </div>
+        {/if}
+        <div class="relative flex min-w-0 flex-1 flex-col" inert={!projectStore.isOpen}>
+          <GeneralToleranceOffer
+            class="absolute top-14 left-1/2 z-30 w-[min(40rem,calc(100%-2rem))] -translate-x-1/2 shadow-lg"
+            confirmation={false}
+          />
+          <Viewport />
+          <div class="contents" style:display={view.showTable ? null : "none"}>
+            <TablePanel />
+          </div>
+        </div>
+        <!-- The setup pane of a new project takes the place of the properties pane (decision 23). -->
+        <SetupPane sheetCount={projectStore.sheets.length} />
+        <div
+          class="contents"
+          style:display={view.showSidePanel && !setupStore.visible ? null : "none"}
+          inert={!projectStore.isOpen}
+        >
+          <PropertiesPane />
+        </div>
       </div>
+      {#if view.current === "measure"}
+        <MeasureView />
+      {:else if view.current === "export"}
+        <ReportView />
+      {:else if view.current === "file"}
+        <FilePage />
+      {:else if view.current === "review"}
+        <section class="flex flex-1 overflow-auto bg-bg" aria-label={m.tab_review()}>
+          <EmptyState
+            icon={icons.review}
+            title={m.review_title()}
+            text={m.review_text()}
+            actions={projectStore.isOpen
+              ? [{ command: "place_tool" }]
+              : [{ command: "new_project" }, { command: "open_project" }]}
+          />
+        </section>
+      {/if}
+    </div>
+    {#if view.current !== "file"}
+      <GuidePane />
     {/if}
-    <div class="relative flex min-w-0 flex-1 flex-col" inert={!projectStore.isOpen}>
-      <GeneralToleranceOffer
-        class="absolute top-14 left-1/2 z-30 w-[min(40rem,calc(100%-2rem))] -translate-x-1/2 shadow-lg"
-        confirmation={false}
-      />
-      <Viewport />
-      <div class="contents" style:display={view.showTable ? null : "none"}>
-        <TablePanel />
-      </div>
-    </div>
-    <!-- The setup pane of a new project takes the place of the properties pane (decision 23). -->
-    <SetupPane sheetCount={projectStore.sheets.length} />
-    <div
-      class="contents"
-      style:display={view.showSidePanel && !setupStore.visible ? null : "none"}
-      inert={!projectStore.isOpen}
-    >
-      <PropertiesPane />
-    </div>
   </div>
-  {#if view.current === "measure"}
-    <MeasureView />
-  {:else if view.current === "export"}
-    <ReportView />
-  {:else if view.current === "file"}
-    <FilePage />
-  {:else if view.current === "review"}
-    <section class="flex flex-1 overflow-auto bg-bg" aria-label={m.tab_review()}>
-      <EmptyState
-        icon={icons.review}
-        title={m.review_title()}
-        text={m.review_text()}
-        actions={projectStore.isOpen
-          ? [{ command: "place_tool" }]
-          : [{ command: "new_project" }, { command: "open_project" }]}
-      />
-    </section>
-  {/if}
   <StatusBar />
 </div>
 <Shortcuts />
@@ -149,3 +161,4 @@
 <DeleteCharacteristicsDialog />
 <ProjectSettingsDialog />
 <ImageEditor />
+<FirstRunDialog />

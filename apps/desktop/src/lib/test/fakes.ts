@@ -58,6 +58,8 @@ export function fakeProjectApi(
     confirmClose: () => ok(null),
     closeProject: () => ok(null),
     openRecentProject: () => ok(true),
+    openDemoDrawing: () => ok(null),
+    openSampleProject: () => ok(null),
     execute: (command) => {
       commands.push(command);
       return Promise.resolve(reply(command));

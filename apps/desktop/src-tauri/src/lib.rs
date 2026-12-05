@@ -3,6 +3,7 @@
 //! Commands and events are registered once in [`specta_builder`]. The same builder drives the Tauri
 //! invoke handler and the generated TypeScript bindings, so both always agree (NFR-MNT-03).
 
+pub mod demo;
 pub mod dev;
 pub mod diagnostics;
 pub mod dialogs;
@@ -62,6 +63,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             recent::recent_projects,
             recent::remove_recent_project,
             recent::open_recent_project,
+            demo::open_demo_drawing,
+            demo::open_sample_project,
+            demo::guide_progress,
             project::execute,
             project::undo,
             project::redo,

@@ -21,6 +21,7 @@ use dimo_io::project::{
     AutosaveTarget, CreateError, Layout, NewProject, ProjectError, ProjectFile, ProjectSession,
     create_from_drawing, create_from_drawing_file, open_drawing,
 };
+use dimo_io::project::{CreateOptions, open_unsaved};
 use dimo_pdf::{Opened, PdfEngine, PdfError, RasterOpener, RasterSource, RgbaImage, SourceKind};
 
 /// A source with fixed sheets, as a reader would report them.
@@ -391,4 +392,41 @@ fn test_drawing_1_creates_saves_and_reopens() {
     );
     let source = open_drawing(&reopened, &engine).unwrap().source;
     assert_eq!(source.sheet_sizes().unwrap(), [revision.sheets[0].size]);
+}
+
+/// Project content built in memory opens as an unsaved copy (A.7): not modified, no undo
+/// history, no file, autosaved against a base file that goes away when it is closed.
+#[test]
+fn project_content_opens_as_an_unsaved_copy() {
+    let mut env = common::env();
+    let mut built =
+        ProjectSession::create(common::drawing(&mut env), CreateOptions::default()).unwrap();
+    common::edit(&mut built, &mut env);
+    let file = built.to_file();
+    assert_eq!(&file.project, built.project());
+    assert!(file.audit.len() > 1);
+    assert_eq!(file.to_zip().unwrap(), built.to_file().to_zip().unwrap());
+
+    let dir = tempfile::tempdir().unwrap();
+    let target = AutosaveTarget {
+        dir: dir.path().join("autosave"),
+        owner: common::owner(),
+    };
+    let (mut session, error) = open_unsaved(file.clone(), Some(target), &mut env);
+    assert!(error.is_none(), "{error:?}");
+    assert!(!session.is_modified());
+    assert!(!session.document().can_undo());
+    assert!(session.location().is_none());
+    assert_eq!(session.project(), &file.project);
+    assert_eq!(session.audit(), file.audit.as_slice());
+    let base = session.autosave_path().unwrap().to_owned();
+    assert_eq!(ProjectFile::load(&base).unwrap().file, file);
+    session.discard_journal().unwrap();
+    assert!(!base.exists());
+
+    // Without an autosave folder the copy still opens.
+    let (plain, error) = open_unsaved(file.clone(), None, &mut env);
+    assert!(error.is_none());
+    assert!(plain.autosave_path().is_none());
+    assert_eq!(plain.to_file(), file);
 }

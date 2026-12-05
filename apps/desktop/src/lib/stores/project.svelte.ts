@@ -32,6 +32,8 @@ export interface ProjectCommands {
   confirmClose(discard: boolean): Promise<Result<null>>;
   closeProject(discard: boolean): Promise<Result<null>>;
   openRecentProject(path: string, discard: boolean): Promise<Result<boolean>>;
+  openDemoDrawing(discard: boolean): Promise<Result<null>>;
+  openSampleProject(discard: boolean): Promise<Result<null>>;
   execute(command: Command): Promise<Result<ProjectPatched>>;
   undo(): Promise<Result<ProjectPatched>>;
   redo(): Promise<Result<ProjectPatched>>;
@@ -336,6 +338,32 @@ export class ProjectStore {
       const { proceed, discard } = await this.#settleUnsaved();
       if (proceed) {
         await this.#call(() => this.#api.openProject(discard));
+      }
+    });
+  }
+
+  /**
+   * New project from a copy of the demo drawing shipped with the app (R.7). No file dialog;
+   * resolves to whether the project was created. The setup pane stays closed: the guided
+   * example leads through this drawing.
+   */
+  async openDemo(): Promise<boolean> {
+    const opened = await this.#busy(async () => {
+      const { proceed, discard } = await this.#settleUnsaved();
+      if (!proceed) {
+        return false;
+      }
+      return (await this.#call(() => this.#api.openDemoDrawing(discard))) !== undefined;
+    });
+    return opened === true;
+  }
+
+  /** Opens the sample project shipped with the app as an unsaved copy (R.7). */
+  async openSample(): Promise<void> {
+    await this.#busy(async () => {
+      const { proceed, discard } = await this.#settleUnsaved();
+      if (proceed) {
+        await this.#call(() => this.#api.openSampleProject(discard));
       }
     });
   }

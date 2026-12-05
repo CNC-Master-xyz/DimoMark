@@ -37,6 +37,10 @@
 //!   folder instead of the user's, so a scripted run neither reads nor changes the settings of
 //!   the person running it (T1.10).
 //!
+//! - `DIMO_DEV_FIRST_RUN=1`: show the first run dialog (R.8) also in a scripted run. Without
+//!   it a debug build started with `DIMO_DEV_UI_SCRIPT` or `DIMO_DEV_OPEN` never shows it, so
+//!   the scripts start on the window they expect.
+//!
 //! While `DIMO_DEV_OPEN` is set, a debug build does not restore unsaved projects at startup, so
 //! a crashed autosave of real work is left for the next normal start.
 //!
@@ -124,6 +128,14 @@ pub fn dev_folder(kind: &str, default: Option<PathBuf>) -> Option<PathBuf> {
         return Some(PathBuf::from(home).join(kind));
     }
     default
+}
+
+/// Debug builds in a scripted run (`DIMO_DEV_UI_SCRIPT` or `DIMO_DEV_OPEN`) do not show the
+/// first run dialog unless `DIMO_DEV_FIRST_RUN` asks for it. Always false in release builds.
+pub fn first_run_suppressed() -> bool {
+    cfg!(debug_assertions)
+        && (var("DIMO_DEV_UI_SCRIPT").is_some() || var("DIMO_DEV_OPEN").is_some())
+        && var("DIMO_DEV_FIRST_RUN").is_none_or(|v| v == "0")
 }
 
 fn var(name: &str) -> Option<String> {

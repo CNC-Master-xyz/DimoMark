@@ -26,6 +26,8 @@ function setup(list: RecentProject[]) {
       calls.push(`open ${path} ${String(discard)}`);
       return ok(true);
     },
+    openDemoDrawing: () => ok(null),
+    openSampleProject: () => ok(null),
     execute: () => Promise.reject(new Error("not used")),
     undo: () => Promise.reject(new Error("not used")),
     redo: () => Promise.reject(new Error("not used")),

@@ -1,0 +1,55 @@
+[
+  { "mark": "first run start" },
+  { "until": { "guide": { "first_run": true, "shown": false } } },
+  { "report": "first run" },
+  { "fill": ["User name", "Anna Muster"] },
+  { "fill": ["Company name", "Muster GmbH"] },
+  { "button": "Continue" },
+  { "until": { "guide": { "first_run": false } } },
+  { "report": "answered" },
+
+  { "button": "Open demo drawing" },
+  { "until": { "guide": { "shown": true, "done": ["open_demo"] } } },
+  { "report": "demo open" },
+
+  { "key": "b" },
+  { "click": [413.6, 159] },
+  { "type": "Ø8 f7" },
+  { "key": "Enter" },
+  { "until": { "guide": { "done": ["open_demo", "place_balloon", "tolerance"] } } },
+  {
+    "drag": [
+      [548, 144],
+      [641, 174]
+    ]
+  },
+  { "wait": 600 },
+  { "key": "Enter" },
+  { "until": { "guide": { "done": ["open_demo", "place_balloon", "box_select", "tolerance"] } } },
+  { "report": "ballooned" },
+
+  { "key": "3", "mod": true },
+  { "wait": 600 },
+  { "fill": ["Number", "2"] },
+  { "button": "Add parts" },
+  { "wait": 500 },
+  { "cell": [1, 1] },
+  { "keys": "7.98\n" },
+  {
+    "until": {
+      "guide": { "done": ["open_demo", "place_balloon", "box_select", "tolerance", "measure"] }
+    }
+  },
+  { "report": "measured" },
+
+  { "show": "export" },
+  { "wait": 400 },
+  { "button": "Save copy (not issued)" },
+  { "until": { "guide": { "complete": true } } },
+  { "wait": 1500 },
+  { "report": "guide complete" },
+
+  { "button": "Close" },
+  { "until": { "guide": { "shown": false } } },
+  { "report": "final" }
+]

@@ -62,6 +62,22 @@ export const commands = {
 	 */
 	openRecentProject: (path: string, discard: boolean) => typedError<boolean, CommandError>(__TAURI_INVOKE("open_recent_project", { path, discard })),
 	/**
+	 *  Creates a new, unsaved project from a copy of the demo drawing shipped with the app (R.7).
+	 *  No file dialog: the project asks for a place when it is saved. Unsaved changes of the open
+	 *  project are refused with `unsaved_changes` unless `discard` is set; ask the user first.
+	 */
+	openDemoDrawing: (discard: boolean) => typedError<null, CommandError>(__TAURI_INVOKE("open_demo_drawing", { discard })),
+	/**
+	 *  Opens the sample project as an unsaved copy (R.7): the demo drawing with balloons, limits,
+	 *  two measured parts and one issued report. `discard` as for [`open_demo_drawing`].
+	 */
+	openSampleProject: (discard: boolean) => typedError<null, CommandError>(__TAURI_INVOKE("open_sample_project", { discard })),
+	/**
+	 *  The steps of the guided example and which of them the open project shows as done (R.8).
+	 *  Without a project, or on another drawing than the demo drawing, no step is done.
+	 */
+	guideProgress: () => typedError<GuideProgress, CommandError>(__TAURI_INVOKE("guide_progress")),
+	/**
 	 *  Executes a document command as one undo step (05 Architecture, principle 1). The result is
 	 *  also sent as `project-patched`; the store applies whichever arrives first (same revision).
 	 *  A command that changes nothing returns an empty patch with the unchanged revision.
@@ -312,6 +328,16 @@ export type AppSettings = {
 	company_name: string,
 	/**  Export options used last. */
 	export: ExportPreferences,
+	/**
+	 *  Whether the first run dialog was answered or skipped (R.8). It is shown once per user;
+	 *  what it asks stays changeable in File > Options.
+	 */
+	first_run_done: boolean,
+	/**
+	 *  Whether the guided example is shown (R.8). The user closes it with Skip and opens it
+	 *  again from Help or the File page.
+	 */
+	guide_open: boolean,
 };
 
 /**  Which argument of a command is malformed. */
@@ -1504,6 +1530,39 @@ export type GeneralOffer = {
 	count: number,
 	/**  True if the general tolerance was removed, so the update removes limits. */
 	removing: boolean,
+};
+
+/**  The steps of the guided example with their state. */
+export type GuideProgress = {
+	/**  Whether the open project is on the demo drawing. The other steps count only then. */
+	on_demo: boolean,
+	/**  Every step in order. */
+	steps: GuideStepState[],
+	/**  Whether every step is done. */
+	complete: boolean,
+};
+
+/**  One step of the guided example, in the order they are shown. */
+export type GuideStep = 
+/**  Open the demo drawing as a new project. */
+"open_demo" | 
+/**  Place a balloon by hand. */
+"place_balloon" | 
+/**  Draw a box around a dimension and accept the proposal. */
+"box_select" | 
+/**  See where limits come from: a characteristic has limits and their rule. */
+"tolerance" | 
+/**  Enter a measured value for a part. */
+"measure" | 
+/**  Export a report. */
+"report";
+
+/**  A step and whether the project shows it as done. */
+export type GuideStepState = {
+	/**  The step. */
+	step: GuideStep,
+	/**  Whether it is done. */
+	done: boolean,
 };
 
 /**  Whether the entry is a command, an undo or a redo. */
@@ -2723,6 +2782,11 @@ export type SettingsView = {
 	settings: AppSettings,
 	/**  The operating system user name, used when `user_name` is empty (D-27). */
 	os_user_name: string,
+	/**
+	 *  Whether to show the first run dialog now (R.8): it was not answered or skipped yet.
+	 *  Rust decides, the frontend only shows the dialog.
+	 */
+	first_run_pending: boolean,
 };
 
 /**  SHA-256 of a file, written as 64 lowercase hex digits (FR-DOC-07). */

@@ -58,7 +58,9 @@ Konfigurationsordner von DimoMark deines Benutzerkontos. Nichts verlässt deinen
 Öffne **Optionen** unten auf der Datei-Seite oder mit ⌘, (Strg+, unter Windows und Linux).
 Änderungen gelten sofort und bleiben für den nächsten Start erhalten. Diese Einstellungen gehören
 dir, nicht einem Projekt: Sie gelten für jedes Projekt und liegen in einer kleinen
-Einstellungsdatei im Konfigurationsordner von DimoMark deines Benutzerkontos.
+Einstellungsdatei im Konfigurationsordner von DimoMark deines Benutzerkontos. Sprache,
+Benutzername und Firmenname sind die drei Dinge, nach denen der Dialog beim ersten Start fragt
+([Erster Start, Beispielzeichnung und geführtes Beispiel](first-steps.md)).
 
 ### Darstellung
 
