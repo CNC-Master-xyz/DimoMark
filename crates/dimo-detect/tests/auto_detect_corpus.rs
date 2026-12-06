@@ -1,8 +1,9 @@
 //! Auto detect on the corpus drawing `test_drawing_1` (A.2, FR-REC-03, FR-REC-09, FR-REC-10):
 //! every dimension of the truth is proposed once with the right values, nothing of the title
 //! block or the zone labels is proposed, a second run with the first run's regions proposes
-//! nothing, and a view scope gives the callouts of that view. The synthetic drawings join in
-//! `dimo-cli` (only the CLI may depend on the generator).
+//! nothing, and a view scope gives the callouts of that view. Since A.3w the note in the title
+//! block is proposed too (the annotation stage). The synthetic drawings join in `dimo-cli`
+//! (only the CLI may depend on the generator).
 //!
 //! The truth of `test_drawing_1` is not yet reviewed by the owner, so a pass here means
 //! "agrees with the draft truth".
@@ -14,12 +15,12 @@
 
 use std::path::PathBuf;
 
-use dimo_core::characteristic::{Origin, SourceRegion, Unit};
+use dimo_core::characteristic::{CharacteristicKind, Origin, SourceRegion, Unit};
 use dimo_core::id::SheetId;
 use dimo_core::truth::TruthFile;
 use dimo_core::{Environment as _, FixedEnvironment};
 use dimo_detect::evaluation::engine_for;
-use dimo_detect::pipeline::evaluation::{AutoEvaluation, evaluate_drawing};
+use dimo_detect::pipeline::evaluation::{AutoEvaluation, Stages, evaluate_drawing};
 use dimo_detect::{DetectContext, DetectScope, UncoveredReason, detect_sheet};
 use dimo_pdf::{Document, PdfEngine, PdfError};
 
@@ -62,7 +63,15 @@ fn every_dimension_of_the_corpus_drawing_is_proposed_once() {
     let (doc, truth) = open(&engine);
     let interpreter = engine_for(&truth).unwrap();
     let evaluation = AutoEvaluation {
-        sheets: evaluate_drawing(&doc, &truth, "test_drawing_1", "corpus", &interpreter).unwrap(),
+        sheets: evaluate_drawing(
+            &doc,
+            &truth,
+            "test_drawing_1",
+            "corpus",
+            &interpreter,
+            Stages::Dimensions,
+        )
+        .unwrap(),
     };
     let report = evaluation.report(|_| true);
     eprintln!("{report}");
@@ -83,6 +92,34 @@ fn every_dimension_of_the_corpus_drawing_is_proposed_once() {
     assert_eq!(missed, ["c24"], "{report}");
 }
 
+// A.3w: the full pipeline of a detection job (annotations, then dimensions) finds the note
+// c24 in the title block as well, and proposes nothing else.
+#[test]
+fn the_full_pipeline_finds_every_truth_characteristic() {
+    let Some(engine) = engine() else { return };
+    let (doc, truth) = open(&engine);
+    let interpreter = engine_for(&truth).unwrap();
+    let evaluation = AutoEvaluation {
+        sheets: evaluate_drawing(
+            &doc,
+            &truth,
+            "test_drawing_1",
+            "corpus",
+            &interpreter,
+            Stages::Full,
+        )
+        .unwrap(),
+    };
+    let report = evaluation.report(|_| true);
+    eprintln!("{report}");
+    let m = evaluation.set("corpus");
+    assert_eq!((m.recall.correct, m.recall.count), (24, 24), "{report}");
+    assert_eq!(m.dimension_recall.correct, 23, "{report}");
+    assert_eq!(m.all_fields.correct, 23, "{report}");
+    assert_eq!(m.precision.correct, m.precision.count, "{report}");
+    assert_eq!(m.precision.count, 24, "{report}");
+}
+
 #[test]
 fn proposals_carry_what_the_review_queue_needs() {
     let Some(engine) = engine() else { return };
@@ -93,9 +130,20 @@ fn proposals_carry_what_the_review_queue_needs() {
     let detection = detect_sheet(&doc, 0, &context, &DetectScope::Sheet).unwrap();
     let result = &detection.result;
     assert_eq!(result.runs, 72);
-    assert_eq!(result.proposals.len(), 23);
+    // A.3w: the note in the title block (c24) first, then the 23 dimensions.
+    assert_eq!(result.proposals.len(), 24);
     assert_eq!(result.links.len(), 0);
-    for p in &result.proposals {
+    let note = &result.proposals[0].proposal;
+    assert_eq!(note.kind, CharacteristicKind::Note);
+    assert!(
+        note.requirement_text
+            .starts_with("BREAK ALL SHARP EDGES AND"),
+        "{}",
+        note.requirement_text
+    );
+    assert_eq!(note.origin, Origin::AutoDetect);
+    assert!(note.validate().is_ok());
+    for p in &result.proposals[1..] {
         let p = &p.proposal;
         assert_eq!(p.origin, Origin::AutoDetect, "{}", p.requirement_text);
         assert_eq!(p.job_id, Some(12));
@@ -129,7 +177,7 @@ fn proposals_carry_what_the_review_queue_needs() {
     assert_eq!(texts.iter().filter(|t| t.starts_with("Ø8 f7")).count(), 3);
 
     // Every run is either in a proposal or reported: the title block and the zone labels as
-    // layout regions, nothing else on this sheet.
+    // layout regions, nothing else on this sheet. The note is in a proposal now.
     assert!(
         result
             .uncovered
@@ -139,10 +187,10 @@ fn proposals_carry_what_the_review_queue_needs() {
         result.uncovered
     );
     assert!(
-        result
+        !result
             .uncovered
             .iter()
-            .any(|u| u.text == "BREAK ALL SHARP EDGES AND")
+            .any(|u| u.text.starts_with("BREAK ALL SHARP EDGES"))
     );
     assert!(detection.layout.title_block.is_some());
 
@@ -163,13 +211,13 @@ fn proposals_carry_what_the_review_queue_needs() {
     )
     .unwrap();
     assert_eq!(again.result.proposals.len(), 0);
-    assert_eq!(again.result.skipped_existing, 23);
+    assert_eq!(again.result.skipped_existing, 24);
 
     // One view of the layout as scope: only callouts inside it, fewer than on the sheet.
     let view = detection.layout.views.first().unwrap().rect;
     let scoped = detect_sheet(&doc, 0, &context, &DetectScope::View(view)).unwrap();
     let count = scoped.result.proposals.len();
-    assert!(count > 0 && count < 23, "{count}");
+    assert!(count > 0 && count < 24, "{count}");
     for p in &scoped.result.proposals {
         let c = p.proposal.source.region.center;
         assert!(c.x >= view.origin.x && c.x <= view.origin.x + view.size.width);

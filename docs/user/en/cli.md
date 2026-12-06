@@ -23,7 +23,7 @@ dimo export --help      # the options of one command
 | `dimo list <project.dimo>` | Prints the characteristic list: a table, CSV or JSON. |
 | `dimo export <project.dimo> ...` | Writes the ballooned PDF and the list as CSV, XLSX or JSON. |
 | `dimo report <project.dimo> ...` | Writes the check sheet or the inspection report. |
-| `dimo detect <project.dimo or drawing.pdf>` | Shows the layout and the proposals of the recognition. |
+| `dimo detect <project.dimo or drawing.pdf>` | Runs the recognition; a project gets the proposals for review. |
 | `dimo batch <folder> --out <folder>` | New, detect and export for every drawing of a folder. |
 
 **Exit codes** are the same for all commands: `0` done, `1` the work ran but a part of it failed
@@ -35,9 +35,11 @@ error, results to standard output, so `dimo list part.dimo --json > list.json` i
 variable `SOURCE_DATE_EPOCH` (seconds since 1970) to fix the time, and two runs on the same
 drawing make the same project file.
 
-No command changes a project file that exists: `new` and `batch` write new project files, and
-`list`, `export`, `report` and `detect` only read. A project that is open in the app is not
-touched, and changes of the open project that are not saved yet are not seen.
+Only `detect` changes a project file that exists: it adds the proposals of the recognition as
+pending proposals and saves the project. `new` and `batch` write new project files, and `list`,
+`export`, `report` and `detect --dry-run` only read. A project that is open in the app is not
+touched (`detect` stops with an error), and changes of the open project that are not saved yet
+are not seen.
 
 ### new
 
@@ -94,18 +96,27 @@ report from the command line is not available.
 ### detect
 
 ```sh
-dimo detect bracket.pdf                   # a summary for people
-dimo detect bracket.dimo --sheet 1 --json
+dimo detect bracket.pdf                   # a summary for people, nothing is written
+dimo detect bracket.dimo                  # stores the proposals in the project
+dimo detect bracket.dimo --sheet 1 --json --dry-run
 ```
 
-Reads a drawing or the drawing of a project and shows, per sheet: the kind of the sheet, the
-drawing frame, the zone grid, the title block fields, tables and views, the proposals of the
-recognition with their confidence, and the number of text runs inside the drawing area that no
-proposal covers. Proposals are only proposed: the command writes nothing. It reads PDF drawings;
-a photo or scan has no layout detection yet.
+Runs the recognition of the app on a drawing or on the drawing of a project and shows, per
+sheet: the kind of the sheet, the drawing frame, the zone grid, the title block fields, tables
+and views, the number of proposals per kind, and the number of text runs outside the title
+block, the tables and the zone labels that no proposal covers. The recognition proposes
+dimensions, feature control frames, basic dimensions, notes, flag notes and the material and
+surface statements of the title block, and links them: a frame to the dimension it belongs to,
+a dimension or a flag to its note, also on another sheet. A critical marker of the project's
+profile (such as `CC`) next to a dimension proposes it as critical. It reads PDF drawings; a
+photo or scan has no detection yet.
 
-In this version the recognition of whole sheets is not built into the tool yet: the layout is
-real, the list of proposals is empty and the report says `"detection": "not built in"`.
+For a project the proposals are stored as pending proposals, one undo step, and the project is
+saved. Review them in the app: the tool never accepts a proposal. A second run proposes nothing
+the project has already, as a characteristic or as a pending or rejected proposal. With
+`--dry-run` the project is only read. A drawing file is never changed; its proposals are only
+shown. If the tolerance tables of the project do not load, the command stops with exit code 2
+and stores nothing, because the proposals would have no limits.
 
 ### batch
 
@@ -218,8 +229,11 @@ the same bytes.
 ## The detect report
 
 `dimo detect --json` prints a document with `format` `dimo.detect` and `format_version` 1:
-`source` (`kind` `project` or `drawing`, `file`, `sha256`), `detection` (`not built in`, later
-`sheet`) and `sheets`. Each sheet has `sheet` (from 1), `sheet_id`, `layout`, `proposals` and
+`source` (`kind` `project` or `drawing`, `file`, `sha256`), `detection` (`sheet`), `sheets`,
+`links` and `stored`. `links` are the links between the proposals (`from`, `to`, `kind` `parent`
+or `flag_note`), by position in the proposals of all sheets in sheet order, counted from 0.
+`stored` is the number of proposals stored in the project (0 for a drawing and with
+`--dry-run`). Each sheet has `sheet` (from 1), `sheet_id`, `layout`, `proposals` and
 `uncovered_text`. `layout` has `kind` (`vector_text`, `vector_outlined`, `raster`), `frame`,
 `zone_grid`, `title_block` (with `fields`, each with `kind`, `text`, `value`, `region` and
 `confidence`), `loose_fields`, `tables` and `views`; parts that were not found are `null` or
@@ -230,5 +244,4 @@ empty. `proposals` are in the format of the pending proposals of the project fil
 
 `dimo batch --json` prints `format` `dimo.batch`, `format_version` 1, `folder`, `out`, `ok`,
 `failed` and `files`. Each file has `file`, `status` (`ok` or `failed`), `project`, `sheets`,
-`proposals` (stored in the project), `uncovered_text`, `detection` (`not built in`, `sheet` or
-`skipped`), `outputs` (`format`, `path`, `bytes`, `sha256` of each file written) and `errors`.
+`proposals` (stored in the project), `uncovered_text`, `detection` (`sheet` or `skipped`), `outputs` (`format`, `path`, `bytes`, `sha256` of each file written) and `errors`.

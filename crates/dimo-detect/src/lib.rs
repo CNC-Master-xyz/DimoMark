@@ -41,6 +41,11 @@
 //! line work and other balloons ([`place_balloons`]), and [`replace_balloons`] computes new
 //! positions for the balloons of existing characteristics, to be applied as one
 //! `Command::MoveBalloons`.
+//!
+//! A.3w joins both: [`pipeline::annotation::AnnotationStage`] is the special stage of auto
+//! detect, and [`detect_document`] is the one entry point of a detection job over a drawing:
+//! layout, annotations, dimensions and the links between them across sheets, ready for one
+//! `Command::AddProposals`.
 
 pub mod annotations;
 pub mod box_select;
@@ -79,6 +84,12 @@ pub use layout::{
     LayoutInput, LayoutOptions, LayoutWords, SheetLayout, analyze_layout, detect_layout,
 };
 pub use notes::NoteWords;
+pub use pipeline::annotation::AnnotationStage;
+pub use pipeline::document::{
+    DetectProgress, DetectStep, DocumentContext, DocumentDetection, DocumentError, DocumentSheet,
+    PreparedSheet, SheetOutcome, detect_document, detect_prepared, document_sheets,
+    existing_regions, prepare_sheet, read_sheet,
+};
 pub use pipeline::placement::{
     BalloonRequest, PlacedBalloon, PlacementContext, Placer, Scene, default_balloon_size,
     place_balloons,
@@ -88,7 +99,8 @@ pub use pipeline::{
     UncoveredReason, UncoveredText, detect_sheet, detect_sheet_with, detect_tokens,
 };
 pub use read::{
-    PARSER_ENGINE, Reading, read_callout, read_callout_marked, read_frame, strip_markers,
+    PARSER_ENGINE, Reading, is_marker_text, read_callout, read_callout_marked, read_frame,
+    strip_markers,
 };
 pub use reinterpret::{
     LegChange, LegOutcome, Reinterpretation, general_tolerance_update, reinterpret,

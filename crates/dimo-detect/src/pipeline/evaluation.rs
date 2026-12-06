@@ -1,13 +1,15 @@
 //! Auto detect evaluation (A.2, spec 08 Evaluation, NFR-REC-01, NFR-REC-03, NFR-REC-04).
 //!
-//! [`detect_sheet`] runs on every sheet of a drawing with a truth file, with nothing in the
-//! project yet, and the proposals are compared with the truth:
+//! Auto detect runs on every sheet of a drawing with a truth file, with nothing in the project
+//! yet, and the proposals are compared with the truth. [`Stages`] says which pipeline: the
+//! dimensions alone (task A.2, the special stage [`NoSpecial`]) or the full pipeline of a
+//! detection job ([`detect_document`]: annotations and dimensions, linked across sheets).
 //!
 //! - **Recall.** A truth characteristic is found when a proposal has the centre of its source
 //!   region inside the truth region (grown by [`MATCH_MARGIN`]). Each proposal counts for one
 //!   truth entry at most, the nearest pairs first. Recall is reported over all truth
-//!   characteristics and over the dimensions alone (entries with a nominal): notes and other
-//!   free text are not made into proposals by this pipeline (task A.3), so they are misses in
+//!   characteristics and over the dimensions alone (entries with a nominal). With
+//!   [`Stages::Dimensions`] notes and other free text are never proposed, so they are misses in
 //!   the first number and left out of the second.
 //! - **Precision.** The share of proposals that match a truth entry. A proposal that matches
 //!   none is a false positive.
@@ -39,7 +41,9 @@ use dimo_pdf::{Document, PdfError};
 use dimo_tolerance::Note;
 
 use super::confidence::{BANDS, HIGH_CONFIDENCE};
-use super::{DetectContext, DetectScope, box_contains, detect_sheet};
+use super::document::{DocumentContext, DocumentError, DocumentSheet, detect_document};
+use super::special::NoSpecial;
+use super::{DetectContext, DetectScope, DetectionResult, box_contains, detect_sheet};
 use crate::box_select::Proposed;
 use crate::evaluation::{Category, Tally, classify, compare, enter_shorter_leg};
 use crate::interpret::Interpreter;
@@ -168,33 +172,98 @@ fn overall(p: &Proposed) -> u16 {
         .map_or(0, |c| c.overall.get())
 }
 
+/// Which pipeline an evaluation runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Stages {
+    /// Plain dimensions only, sheet by sheet ([`detect_sheet`] with [`NoSpecial`]): auto detect
+    /// as task A.2 built it.
+    Dimensions,
+    /// The full pipeline of a detection job ([`detect_document`]): frames, basic dimensions,
+    /// notes, title block statements and flag notes, then the dimensions.
+    Full,
+}
+
+/// The detection results of the truth sheets, in truth order.
+fn detect_truth_sheets(
+    doc: &Document,
+    truth: &TruthFile,
+    interpreter: &dyn Interpreter,
+    stages: Stages,
+) -> Result<Vec<DetectionResult>, PdfError> {
+    let thickness = truth
+        .tolerance_settings
+        .as_ref()
+        .and_then(|settings| settings.thickness);
+    // Proposals are compared field by field; the sheet ids only keep the sheets apart.
+    let mut env = FixedEnvironment::new();
+    let ids: Vec<SheetId> = truth
+        .sheets
+        .iter()
+        .map(|_| SheetId::from_uuid(env.new_uuid()))
+        .collect();
+    match stages {
+        Stages::Dimensions => truth
+            .sheets
+            .iter()
+            .zip(&ids)
+            .map(|(sheet, &id)| {
+                let context = DetectContext {
+                    thickness,
+                    special: &NoSpecial,
+                    ..DetectContext::new(id, interpreter, Unit::Mm, 1)
+                };
+                detect_sheet(doc, sheet.index as usize, &context, &DetectScope::Sheet)
+                    .map(|d| d.result)
+            })
+            .collect(),
+        Stages::Full => {
+            let sheets: Vec<DocumentSheet> = truth
+                .sheets
+                .iter()
+                .zip(&ids)
+                .map(|(sheet, &id)| DocumentSheet {
+                    id,
+                    index: sheet.index as usize,
+                    unit: Unit::Mm,
+                    ignored: Vec::new(),
+                    scope: DetectScope::Sheet,
+                })
+                .collect();
+            let context = DocumentContext {
+                thickness,
+                ..DocumentContext::new(interpreter, 1)
+            };
+            match detect_document(doc, &sheets, &context, &mut |_| {}, &|| false) {
+                Ok(found) => Ok(found.sheets.into_iter().map(|s| s.result).collect()),
+                Err(DocumentError::Pdf { source, .. }) => Err(source),
+                // Not reached, nothing cancels this job. Should it happen, the evaluation
+                // fails instead of comparing the truth with no proposals.
+                Err(DocumentError::Cancelled) => {
+                    Err(PdfError::Render("detection job cancelled".to_owned()))
+                }
+            }
+        }
+    }
+}
+
 /// Auto detect on every sheet of `truth` in `doc`, interpreted by `interpreter`, compared with
-/// the truth. `drawing` names the drawing and `set` its report row.
-#[allow(
-    clippy::too_many_lines,
-    reason = "detect, match and compare one sheet in order"
-)]
+/// the truth. `drawing` names the drawing and `set` its report row; `stages` says which
+/// pipeline runs.
 pub fn evaluate_drawing(
     doc: &Document,
     truth: &TruthFile,
     drawing: &str,
     set: &str,
     interpreter: &dyn Interpreter,
+    stages: Stages,
 ) -> Result<Vec<SheetResult>, PdfError> {
-    // Proposals are compared field by field; the sheet id is never looked at.
-    let sheet_id = SheetId::from_uuid(FixedEnvironment::new().new_uuid());
     let thickness = truth
         .tolerance_settings
         .as_ref()
         .and_then(|settings| settings.thickness);
+    let results = detect_truth_sheets(doc, truth, interpreter, stages)?;
     let mut out = Vec::new();
-    for sheet in &truth.sheets {
-        let context = DetectContext {
-            thickness,
-            ..DetectContext::new(sheet_id, interpreter, Unit::Mm, 1)
-        };
-        let detection = detect_sheet(doc, sheet.index as usize, &context, &DetectScope::Sheet)?;
-        let result = detection.result;
+    for (sheet, result) in truth.sheets.iter().zip(results) {
         let truths: Vec<&TruthCharacteristic> = truth
             .characteristics
             .iter()

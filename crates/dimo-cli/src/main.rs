@@ -20,6 +20,7 @@ use dimo_cli::outputs::{self, OutputRequest};
 use dimo_cli::project::{self, NewOptions, parse_unit};
 use dimo_core::characteristic::Unit;
 use dimo_core::{Language, ReportFormat, ReportKind};
+use dimo_detect::pipeline::evaluation::Stages;
 use dimo_export::ExportFormat;
 use dimo_pdf::PdfEngine;
 
@@ -146,9 +147,10 @@ enum Command {
         #[arg(long, short)]
         out: PathBuf,
     },
-    /// Reads a drawing or a project and reports the layout (sheet kind, zone grid, title block
-    /// fields), the proposals with their confidence and the count of uncovered text. Never
-    /// changes the project.
+    /// Runs the recognition on a drawing or a project and reports the layout (sheet kind, zone
+    /// grid, title block fields), the proposals with their confidence and links, and the count
+    /// of uncovered text. A project gets the proposals as pending proposals for review in the
+    /// app (never accepted) and is saved.
     Detect {
         /// A project file (`.dimo`) or a drawing file (PDF).
         input: PathBuf,
@@ -158,6 +160,9 @@ enum Command {
         /// Print JSON (format `dimo.detect`) instead of text.
         #[arg(long)]
         json: bool,
+        /// Only report; do not store the proposals in the project.
+        #[arg(long)]
+        dry_run: bool,
     },
     /// Makes a project and its exports for every drawing of a folder: new, detect, export. A
     /// file that fails does not stop the run.
@@ -246,8 +251,9 @@ enum Eval {
     /// Auto detect with the tolerance engine on every sheet of the corpus and of synthetic
     /// drawings, compared with the truth: recall, precision, field accuracy and a calibration
     /// table per set and sheet kind, the misses and false positives of the corpus, and
-    /// timings (A.2). Exits with status 1 when the recall on vector sheets with text is below
-    /// 98 percent (NFR-REC-01).
+    /// timings (A.2). Runs the full pipeline (frames, notes, flag notes and dimensions, A.3w)
+    /// unless `--dimensions-only`. Exits with status 1 when the recall on vector sheets with
+    /// text is below 98 percent (NFR-REC-01).
     AutoDetect {
         /// The corpus directory (holds `truth/` and the drawings).
         #[arg(long, default_value = "corpus")]
@@ -258,6 +264,9 @@ enum Eval {
         /// List the misses, false positives and wrong fields of the synthetic drawings too.
         #[arg(long)]
         details: bool,
+        /// Run the dimension detection of A.2 alone, without frames, notes and flag notes.
+        #[arg(long)]
+        dimensions_only: bool,
         /// Skip the timing of the A0 stress sheet.
         #[arg(long)]
         no_stress: bool,
@@ -335,8 +344,19 @@ fn main() -> ExitCode {
                     seeds,
                     details,
                     no_stress,
+                    dimensions_only,
                 },
-        } => eval_auto_detect(&corpus, seeds, details, !no_stress),
+        } => eval_auto_detect(
+            &corpus,
+            seeds,
+            details,
+            !no_stress,
+            if dimensions_only {
+                Stages::Dimensions
+            } else {
+                Stages::Full
+            },
+        ),
         Command::Eval {
             what:
                 Eval::Frames {
@@ -436,7 +456,12 @@ fn main() -> ExitCode {
                 annotations: false,
             },
         )),
-        Command::Detect { input, sheet, json } => finish(command_detect(&input, sheet, json)),
+        Command::Detect {
+            input,
+            sheet,
+            json,
+            dry_run,
+        } => finish(command_detect(&input, sheet, json, dry_run)),
         Command::Batch {
             folder,
             out,
@@ -506,9 +531,14 @@ fn export_files(project: &Path, request: &OutputRequest) -> Result<Output, CliEr
     outputs::run(project, engine.as_ref(), request)
 }
 
-fn command_detect(input: &Path, sheet: Option<u32>, json: bool) -> Result<Output, CliError> {
+fn command_detect(
+    input: &Path,
+    sheet: Option<u32>,
+    json: bool,
+    dry_run: bool,
+) -> Result<Output, CliError> {
     let mut env = CliEnvironment::from_process();
-    detect::run(&engine()?, input, sheet, json, &mut env)
+    detect::run(&engine()?, input, sheet, json, dry_run, &mut env)
 }
 
 fn command_batch(
@@ -593,7 +623,13 @@ fn eval_layout(corpus: &Path, seeds: u64, details: bool, stress: bool) -> ExitCo
     }
 }
 
-fn eval_auto_detect(corpus: &Path, seeds: u64, details: bool, stress: bool) -> ExitCode {
+fn eval_auto_detect(
+    corpus: &Path,
+    seeds: u64,
+    details: bool,
+    stress: bool,
+    stages: Stages,
+) -> ExitCode {
     let engine = match PdfEngine::start() {
         Ok(engine) => engine,
         Err(e) => {
@@ -601,7 +637,7 @@ fn eval_auto_detect(corpus: &Path, seeds: u64, details: bool, stress: bool) -> E
             return ExitCode::from(2);
         }
     };
-    match dimo_cli::auto_evaluation::run(&engine, corpus, 1..=seeds, stress) {
+    match dimo_cli::auto_evaluation::run(&engine, corpus, 1..=seeds, stress, stages) {
         Ok(run) => {
             print!("{}", run.report(details));
             if run.evaluation.reaches_recall() {

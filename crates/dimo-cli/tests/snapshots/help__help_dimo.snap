@@ -11,7 +11,7 @@ Commands:
   list    Prints the characteristic list of a saved project: a table, CSV or JSON
   export  Exports a saved project through the same code as the desktop app (MF F2): ballooned PDF, characteristic list as CSV, XLSX or JSON, several files in one run. Never changes the project
   report  Writes the check sheet or the inspection report of a saved project, not issued: nothing is recorded in the project
-  detect  Reads a drawing or a project and reports the layout (sheet kind, zone grid, title block fields), the proposals with their confidence and the count of uncovered text. Never changes the project
+  detect  Runs the recognition on a drawing or a project and reports the layout (sheet kind, zone grid, title block fields), the proposals with their confidence and links, and the count of uncovered text. A project gets the proposals as pending proposals for review in the app (never accepted) and is saved
   batch   Makes a project and its exports for every drawing of a folder: new, detect, export. A file that fails does not stop the run
   eval    Evaluations of the recognition (spec 08 Evaluation)
   help    Print this message or the help of the given subcommand(s)

@@ -495,7 +495,8 @@ fn reports_need_a_date_and_render_the_same_bytes_twice() {
 }
 
 #[test]
-fn detect_reports_the_layout_of_a_drawing_and_of_a_project() {
+#[allow(clippy::too_many_lines, reason = "one scenario, read top to bottom")]
+fn detect_stores_pending_proposals_in_a_project() {
     if !pdfium() {
         return;
     }
@@ -509,7 +510,9 @@ fn detect_reports_the_layout_of_a_drawing_and_of_a_project() {
     assert_eq!(report["format"], "dimo.detect");
     assert_eq!(report["format_version"], 1);
     assert_eq!(report["source"]["kind"], "drawing");
-    assert_eq!(report["detection"], "not built in");
+    assert_eq!(report["detection"], "sheet");
+    assert_eq!(report["stored"], 0);
+    assert!(report["links"].is_array());
     let sheet = &report["sheets"][0];
     assert_eq!(sheet["sheet"], 1);
     assert_eq!(sheet["layout"]["kind"], "vector_text");
@@ -520,29 +523,25 @@ fn detect_reports_the_layout_of_a_drawing_and_of_a_project() {
             .as_array()
             .is_some_and(|f| !f.is_empty())
     );
-    assert_eq!(sheet["proposals"].as_array().unwrap().len(), 0);
-    assert!(sheet["uncovered_text"].as_u64().unwrap() > 0);
-
-    let from_project = dimo(&["detect", s(&project), "--sheet", "1", "--json"]);
-    assert_eq!(from_project.code, 0, "{}", from_project.stderr);
-    assert_eq!(from_project.json()["source"]["kind"], "project");
-    assert_eq!(from_project.json()["sheets"][0]["layout"], sheet["layout"]);
+    // The six callouts of the synthetic sheet, and what the title block states.
+    let proposals = sheet["proposals"].as_array().unwrap();
+    assert!(proposals.len() >= 6, "{report}");
+    assert!(proposals.iter().all(|p| p["origin"] == "auto_detect"));
     assert_eq!(
         dimo(&["detect", s(&drawing), "--json"]).stdout,
-        from_drawing.stdout
+        from_drawing.stdout,
+        "the same drawing gives the same report"
     );
 
     let text = dimo(&["detect", s(&drawing)]);
-    assert!(
-        text.text().contains("sheet 1 (vector_text): frame yes"),
-        "{}",
-        text.text()
-    );
-    assert!(
-        text.text().contains("detection: not built in"),
-        "{}",
-        text.text()
-    );
+    for line in [
+        "detection: sheet",
+        "sheet 1 (vector_text): frame yes",
+        "proposals: ",
+    ] {
+        assert!(text.text().contains(line), "{line}: {}", text.text());
+    }
+    assert!(!text.text().contains("stored"), "{}", text.text());
 
     let no_sheet = dimo(&["detect", s(&drawing), "--sheet", "2"]);
     assert_eq!(no_sheet.code, 2);
@@ -552,11 +551,74 @@ fn detect_reports_the_layout_of_a_drawing_and_of_a_project() {
         no_sheet.stderr
     );
 
-    // The corpus drawing reads too; detection never changes the project.
+    // A dry run reads the project and changes nothing.
     let before = fs::read(&project).unwrap();
+    let dry = dimo(&["detect", s(&project), "--sheet", "1", "--json", "--dry-run"]);
+    assert_eq!(dry.code, 0, "{}", dry.stderr);
+    assert_eq!(dry.json()["source"]["kind"], "project");
+    assert_eq!(dry.json()["stored"], 0);
+    assert_eq!(dry.json()["sheets"][0]["layout"], sheet["layout"]);
+    assert_eq!(fs::read(&project).unwrap(), before);
+
+    // A project that is open elsewhere is not touched.
+    let owner = LockOwner {
+        user: "tester".into(),
+        pid: 1,
+        since: Timestamp::parse("2026-10-09T14:03:21Z").unwrap(),
+    };
+    let open = ProjectSession::open(&project, &owner).unwrap();
+    let locked = dimo(&["detect", s(&project)]);
+    assert_eq!(locked.code, 2, "{}", locked.stderr);
+    assert!(
+        locked.stderr.contains("cannot open the project"),
+        "{}",
+        locked.stderr
+    );
+    drop(open);
+    assert_eq!(fs::read(&project).unwrap(), before);
+
+    // ADR 0006: the proposals become pending proposals of the project, nothing is accepted.
+    let stored = dimo(&["detect", s(&project), "--json"]);
+    assert_eq!(stored.code, 0, "{}", stored.stderr);
+    let report = stored.json();
+    let found = report["sheets"][0]["proposals"].as_array().unwrap().len();
+    assert!(found > 0, "{report}");
+    assert_eq!(report["stored"], found);
+    let saved = dimo_io::project::ProjectFile::load(&project)
+        .unwrap()
+        .file
+        .project;
+    assert_eq!(saved.characteristics.len(), 1, "nothing is accepted");
+    assert_eq!(saved.proposals.len(), found);
+    assert!(saved.proposals.iter().all(|p| !p.rejected));
+    assert!(saved.proposals.iter().all(
+        |p| p.proposal.origin == dimo_core::Origin::AutoDetect && p.proposal.job_id == Some(1)
+    ));
+
+    // A second run proposes nothing the project already has.
+    let again = dimo(&["detect", s(&project)]);
+    assert_eq!(again.code, 0, "{}", again.stderr);
+    assert!(
+        again.text().contains("stored as pending proposals: 0"),
+        "{}",
+        again.text()
+    );
+    let saved = dimo_io::project::ProjectFile::load(&project)
+        .unwrap()
+        .file
+        .project;
+    assert_eq!(saved.proposals.len(), found);
+
+    // The corpus drawing reads too: its 23 dimensions and the note in the title block.
     let corpus = dimo(&["detect", s(&corpus_drawing()), "--json"]);
     assert_eq!(corpus.code, 0, "{}", corpus.stderr);
-    assert_eq!(fs::read(&project).unwrap(), before);
+    assert_eq!(
+        corpus.json()["sheets"][0]["proposals"]
+            .as_array()
+            .unwrap()
+            .len(),
+        24
+    );
 }
 
 #[test]
@@ -610,7 +672,8 @@ fn batch_runs_a_folder_and_goes_on_after_a_failing_file() {
             "name order"
         );
         assert_eq!(files[0]["status"], "ok");
-        assert_eq!(files[0]["detection"], "not built in");
+        assert_eq!(files[0]["detection"], "sheet");
+        assert!(files[0]["proposals"].as_u64().unwrap() > 0);
         assert_eq!(files[0]["outputs"].as_array().unwrap().len(), 5);
         assert_eq!(files[2]["status"], "failed");
         assert!(out.join("a_synthetic.dimo").is_file());
