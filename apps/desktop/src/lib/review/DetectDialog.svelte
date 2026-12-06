@@ -33,6 +33,8 @@
   const done = $derived(current.state === "done" ? current.summary : null);
   const offer = $derived(done?.title_block ?? null);
   const taking = $derived(detection.takeOver);
+  /** Without a sheet on screen a run reads all sheets, whatever was chosen before. */
+  const allSheets = $derived(detection.scope === "all" || shown === undefined);
 </script>
 
 <AppDialog
@@ -53,7 +55,7 @@
           name="{uid}-scope"
           value="sheet"
           disabled={shown === undefined}
-          checked={detection.scope === "sheet"}
+          checked={!allSheets}
           onchange={() => {
             detection.scope = "sheet";
           }}
@@ -65,7 +67,7 @@
           type="radio"
           name="{uid}-scope"
           value="all"
-          checked={detection.scope === "all"}
+          checked={allSheets}
           onchange={() => {
             detection.scope = "all";
           }}

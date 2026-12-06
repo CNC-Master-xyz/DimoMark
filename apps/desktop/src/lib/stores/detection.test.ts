@@ -4,12 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { JobProgress } from "$lib/ipc/bindings";
-import {
-  fakeDetectionApi,
-  sheetResult,
-  summary,
-  titleBlockOffer,
-} from "$lib/review/detect-fixtures";
+import { fakeDetectionApi, sheetResult, summary, titleBlockOffer } from "$lib/test/detect-fakes";
 import { fakeProjectApi, ok } from "$lib/test/fakes";
 import { DetectionStore, type DetectionApi } from "./detection.svelte";
 import { loaded } from "./fixtures";
@@ -105,6 +100,27 @@ describe("detection store (A.12)", () => {
     expect(store.current.state).toBe("cancelled");
     await store.close();
     expect(store.current.state).toBe("closed");
+  });
+
+  it("cancels a job closed while it was starting", async () => {
+    let answer: (id: number) => void = () => undefined;
+    const { store, calls } = setup({
+      startDetection: () =>
+        new Promise((resolve) => {
+          answer = (id) => {
+            resolve({ status: "ok", data: id });
+          };
+        }),
+    });
+    await store.connect();
+    store.open();
+    const started = store.start(undefined);
+    expect(store.current.state).toBe("starting");
+    await store.close();
+    answer(7);
+    await started;
+    expect(calls).toContain("cancel 7");
+    expect(store.current).toMatchObject({ state: "running", cancelling: true });
   });
 
   it("shows a changed project and a failed run", async () => {

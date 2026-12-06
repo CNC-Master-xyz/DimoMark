@@ -93,6 +93,8 @@ export class DetectionStore {
   readonly #tolerance: GeneralOfferSink;
   /** The end of a job that came before `start` knew its ID. */
   #early: DetectionFinished | null = null;
+  /** Cancel was asked for before `start` knew the job ID. */
+  #cancelOnStart = false;
 
   constructor(
     api: DetectionApi = tauriApi,
@@ -175,6 +177,7 @@ export class DetectionStore {
         ? { scope: "sheet", sheet }
         : { scope: "all_sheets" };
     this.current = { state: "starting" };
+    this.#cancelOnStart = false;
     const result = await callCommand(() => this.#api.startDetection(scope));
     if (result.status === "error") {
       this.current = { state: "failed", error: result.error };
@@ -186,6 +189,8 @@ export class DetectionStore {
     this.#early = null;
     if (early?.id === result.data) {
       this.finished(early);
+    } else if (this.#cancelOnStart) {
+      await this.cancel();
     }
   }
 
@@ -198,14 +203,18 @@ export class DetectionStore {
     }
   }
 
-  /** Closes the dialog; a running job is cancelled. */
+  /**
+   * Closes the dialog. A running job is cancelled instead, and the dialog stays open until the
+   * job says it ended, so the user sees that nothing was added.
+   */
   async close(): Promise<void> {
     const current = this.current;
     if (current.state === "running") {
       await this.cancel();
-      return; // Closes when the job says it ended.
+      return;
     }
     if (current.state === "starting") {
+      this.#cancelOnStart = true; // Cancelled as soon as the job ID is known.
       return;
     }
     this.current = { state: "closed" };

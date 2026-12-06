@@ -12,7 +12,7 @@ import { ProjectStore } from "$lib/stores/project.svelte";
 import { view } from "$lib/stores/view.svelte";
 import { fakeProjectApi } from "$lib/test/fakes";
 import DetectDialog from "./DetectDialog.svelte";
-import { fakeDetectionApi, sheetResult, summary, titleBlockOffer } from "./detect-fixtures";
+import { fakeDetectionApi, sheetResult, summary, titleBlockOffer } from "$lib/test/detect-fakes";
 
 let component: ReturnType<typeof mount> | null = null;
 
