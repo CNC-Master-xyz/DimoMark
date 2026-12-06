@@ -47,6 +47,8 @@ pub const fn format_name(format: ExportFormat) -> &'static str {
         ExportFormat::CheckSheetXlsx => "check-sheet-xlsx",
         ExportFormat::InspectionReportPdf => "inspection-report-pdf",
         ExportFormat::InspectionReportXlsx => "inspection-report-xlsx",
+        ExportFormat::QifPlan => "qif-plan",
+        ExportFormat::QifResults => "qif-results",
     }
 }
 

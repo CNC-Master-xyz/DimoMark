@@ -4,7 +4,8 @@
 //! issued; MF D.4).
 //!
 //! Formats: ballooned PDF (FR-EXP-01, D-33), the characteristic list as CSV or XLSX
-//! (FR-EXP-09, D-32) or as JSON for other systems (FR-AUT-02), and the check sheet and inspection report as PDF or XLSX (FR-EXP-04).
+//! (FR-EXP-09, D-32) or as JSON for other systems (FR-AUT-02), and the check sheet and inspection report as PDF or XLSX (FR-EXP-04),
+//! and the plan, with or without results, as a QIF document (FR-EXP-10, A.26).
 //! The bytes depend only on the [`Source`] and the [`RenderOptions`]: dates written into the
 //! files come from the project, never from a clock (FR-EXP-11, rule 11).
 //!
@@ -20,6 +21,7 @@ use dimo_core::{
     DrawingSource, Language, Project, ReportFormat, ReportKind, TemplateRef, Timestamp,
 };
 use dimo_io::export::{CsvListExporter, ExportOptions, Exporter, XlsxListExporter};
+use dimo_io::qif::QifExporter;
 use dimo_pdf::{BalloonOutput, ImageSource, PdfDate, PdfEngine, PdfError, project_overlay};
 use dimo_report::{ReportError, ReportModel, ReportOptions, TemplateSet};
 use serde::{Deserialize, Serialize};
@@ -89,11 +91,15 @@ pub enum ExportFormat {
     InspectionReportPdf,
     /// The inspection report as an Excel workbook.
     InspectionReportXlsx,
+    /// The inspection plan as a QIF document (FR-EXP-10).
+    QifPlan,
+    /// The inspection plan and the measurement results as a QIF document (FR-EXP-10).
+    QifResults,
 }
 
 impl ExportFormat {
     /// Every format, in menu order.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 10] = [
         Self::BalloonedPdf,
         Self::Csv,
         Self::Xlsx,
@@ -102,6 +108,8 @@ impl ExportFormat {
         Self::CheckSheetXlsx,
         Self::InspectionReportPdf,
         Self::InspectionReportXlsx,
+        Self::QifPlan,
+        Self::QifResults,
     ];
 
     /// The export of report `kind` in file `format`.
@@ -117,7 +125,12 @@ impl ExportFormat {
     /// Report kind and file format, `None` for the drawing and list exports.
     pub const fn report(self) -> Option<(ReportKind, ReportFormat)> {
         match self {
-            Self::BalloonedPdf | Self::Csv | Self::Xlsx | Self::CharacteristicsJson => None,
+            Self::BalloonedPdf
+            | Self::Csv
+            | Self::Xlsx
+            | Self::CharacteristicsJson
+            | Self::QifPlan
+            | Self::QifResults => None,
             Self::CheckSheetPdf => Some((ReportKind::CheckSheet, ReportFormat::Pdf)),
             Self::CheckSheetXlsx => Some((ReportKind::CheckSheet, ReportFormat::Xlsx)),
             Self::InspectionReportPdf => Some((ReportKind::InspectionReport, ReportFormat::Pdf)),
@@ -136,6 +149,7 @@ impl ExportFormat {
             Self::BalloonedPdf | Self::CheckSheetPdf | Self::InspectionReportPdf => "pdf",
             Self::Csv => "csv",
             Self::CharacteristicsJson => "json",
+            Self::QifPlan | Self::QifResults => "qif",
             Self::Xlsx | Self::CheckSheetXlsx | Self::InspectionReportXlsx => "xlsx",
         }
     }
@@ -146,6 +160,7 @@ impl ExportFormat {
             Self::BalloonedPdf | Self::CheckSheetPdf | Self::InspectionReportPdf => "PDF",
             Self::Csv => "CSV",
             Self::CharacteristicsJson => "JSON",
+            Self::QifPlan | Self::QifResults => "QIF",
             Self::Xlsx | Self::CheckSheetXlsx | Self::InspectionReportXlsx => "Excel",
         }
     }
@@ -157,6 +172,8 @@ impl ExportFormat {
             Self::Csv | Self::Xlsx | Self::CharacteristicsJson => "characteristics",
             Self::CheckSheetPdf | Self::CheckSheetXlsx => "check-sheet",
             Self::InspectionReportPdf | Self::InspectionReportXlsx => "inspection-report",
+            Self::QifPlan => "qif-plan",
+            Self::QifResults => "qif-results",
         };
         format!("{stem}_{suffix}.{}", self.extension())
     }
@@ -313,6 +330,12 @@ impl Prepared {
                     .to_json()
                     .into_bytes();
             }
+            ExportFormat::QifPlan => {
+                QifExporter { results: false }.export(source.project, &list, &mut bytes)?;
+            }
+            ExportFormat::QifResults => {
+                QifExporter { results: true }.export(source.project, &list, &mut bytes)?;
+            }
             ExportFormat::BalloonedPdf => bytes = ballooned(source, options.balloons, pdf)?,
             ExportFormat::CheckSheetPdf
             | ExportFormat::CheckSheetXlsx
@@ -384,6 +407,8 @@ mod tests {
                 "part_check-sheet.xlsx",
                 "part_inspection-report.pdf",
                 "part_inspection-report.xlsx",
+                "part_qif-plan.qif",
+                "part_qif-results.qif",
             ]
         );
     }
