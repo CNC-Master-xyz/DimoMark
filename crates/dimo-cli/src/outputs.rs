@@ -12,10 +12,11 @@ use dimo_core::Language;
 use dimo_export::{BalloonMode, ExportFormat, RenderOptions};
 use dimo_io::project::{ProjectFile, sha256};
 use dimo_pdf::PdfEngine;
+use dimo_report::TemplateSet;
 use serde::Serialize;
 
 use crate::error::{CliError, OK, Output, PARTIAL};
-use crate::export::{check_date, export_file, format_name};
+use crate::export::{check_date, export_file_with, format_name};
 
 /// What to write.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,6 +31,8 @@ pub struct OutputRequest {
     pub date: Option<String>,
     /// Ballooned PDF: balloons as annotations.
     pub annotations: bool,
+    /// Report template set of the user in place of the bundled one (FR-EXP-07).
+    pub template: Option<TemplateSet>,
 }
 
 /// A file that was written.
@@ -97,13 +100,19 @@ pub fn produce(file: &ProjectFile, engine: Option<&PdfEngine>, request: &OutputR
             },
             blank_columns: request.blank_columns,
         };
-        let result = export_file(file, options, request.date.as_deref(), engine)
-            .map_err(|e| e.to_string())
-            .and_then(|bytes| {
-                std::fs::write(path, &bytes)
-                    .map_err(|e| format!("cannot write: {e}"))
-                    .map(|()| bytes)
-            });
+        let result = export_file_with(
+            file,
+            options,
+            request.template.as_ref(),
+            request.date.as_deref(),
+            engine,
+        )
+        .map_err(|e| e.to_string())
+        .and_then(|bytes| {
+            std::fs::write(path, &bytes)
+                .map_err(|e| format!("cannot write: {e}"))
+                .map(|()| bytes)
+        });
         match result {
             Ok(bytes) => outcome.written.push(Written {
                 format: format_name(*format).to_owned(),

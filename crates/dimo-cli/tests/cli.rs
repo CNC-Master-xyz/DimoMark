@@ -419,6 +419,67 @@ fn export_errors_have_exit_codes() {
     assert!(partial.stderr.contains("error:"), "{}", partial.stderr);
 }
 
+/// FR-EXP-07, FR-EXP-08: `--template-set` takes a template folder or a pack, gives the same
+/// bytes for both and says what is wrong with a set that cannot be used.
+#[test]
+fn reports_render_with_a_template_set_of_the_user() {
+    if !pdfium() {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let project = project_with_characteristics(dir.path(), &synthetic_drawing(dir.path()), 3);
+    let bundled = dimo_report::TemplateSet::bundled("dimo-default").unwrap();
+    let folder = dir.path().join("acme-copy");
+    for (path, bytes) in bundled.files() {
+        let target = folder.join(path);
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        let bytes = if path == "template.toml" {
+            String::from_utf8(bytes.clone())
+                .unwrap()
+                .replace("id = \"dimo-default\"", "id = \"acme-copy\"")
+                .into_bytes()
+        } else {
+            bytes.clone()
+        };
+        fs::write(target, bytes).unwrap();
+    }
+    let set = dimo_report::library::load_path(&folder).unwrap();
+    let pack = dir.path().join("acme-copy.dimopack");
+    fs::write(&pack, dimo_report::pack::write_pack(&[&set]).unwrap()).unwrap();
+
+    let render = |template_set: &Path, name: &str| {
+        let out = dir.path().join(name);
+        let run = dimo(&[
+            "report",
+            s(&project),
+            "--template",
+            "inspection-report",
+            "--template-set",
+            s(template_set),
+            "--date",
+            "2026-10-13",
+            "-o",
+            s(&out),
+        ]);
+        (run.code, run.stderr, fs::read(&out).ok())
+    };
+    let (code, stderr, from_folder) = render(&folder, "a.pdf");
+    assert_eq!(code, 0, "{stderr}");
+    let (code, stderr, from_pack) = render(&pack, "b.pdf");
+    assert_eq!(code, 0, "{stderr}");
+    assert_eq!(from_folder, from_pack);
+    assert!(from_folder.is_some_and(|bytes| bytes.starts_with(b"%PDF")));
+
+    // A set that cannot be used is a usage error that names the problem.
+    fs::write(folder.join("template.toml"), "id = \n").unwrap();
+    let (code, stderr, written) = render(&folder, "c.pdf");
+    assert_eq!(code, 2);
+    assert!(stderr.contains("template.toml"), "{stderr}");
+    assert!(written.is_none());
+    let (code, _, _) = render(&dir.path().join("missing"), "d.pdf");
+    assert_eq!(code, 2);
+}
+
 #[test]
 fn reports_need_a_date_and_render_the_same_bytes_twice() {
     if !pdfium() {

@@ -14,6 +14,7 @@ use dimo_core::Language;
 use dimo_export::{ExportError, ExportFormat, RenderOptions, Snapshot};
 use dimo_io::project::{ProjectError, ProjectFile};
 use dimo_pdf::PdfEngine;
+use dimo_report::TemplateSet;
 use dimo_report::issue::{IssueDefaults, report_date};
 
 /// Why an export of the command line tool failed.
@@ -107,6 +108,18 @@ pub fn export_file(
     today: Option<&str>,
     pdf: Option<&PdfEngine>,
 ) -> Result<Vec<u8>, CliExportError> {
+    export_file_with(file, options, None, today, pdf)
+}
+
+/// [`export_file`] with a report template set of the user (FR-EXP-07); `None` is the bundled
+/// set.
+pub fn export_file_with(
+    file: &ProjectFile,
+    options: RenderOptions,
+    template: Option<&TemplateSet>,
+    today: Option<&str>,
+    pdf: Option<&PdfEngine>,
+) -> Result<Vec<u8>, CliExportError> {
     check_date(today)?;
     let defaults = IssueDefaults {
         today: today.unwrap_or_default().to_owned(),
@@ -123,7 +136,12 @@ pub fn export_file(
     let snapshot = Snapshot::of_file(file, options.format.needs_drawing())
         .map_err(|_| CliExportError::NoDrawing)?
         .printed(options.format, &defaults);
-    Ok(dimo_export::render(&snapshot.source(), options, pdf)?)
+    Ok(dimo_export::render_with(
+        &snapshot.source(),
+        options,
+        template,
+        pdf,
+    )?)
 }
 
 #[cfg(test)]

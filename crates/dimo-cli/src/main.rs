@@ -145,6 +145,11 @@ enum Command {
         /// report date.
         #[arg(long)]
         date: Option<String>,
+        /// Render with your own report template set instead of the bundled one: a template
+        /// folder or a pack file (`.dimopack`) with one set. `--template` still names the
+        /// document, which the set must provide.
+        #[arg(long, value_name = "FOLDER_OR_PACK")]
+        template_set: Option<PathBuf>,
         /// The file to write.
         #[arg(long, short)]
         out: PathBuf,
@@ -440,6 +445,7 @@ fn main() -> ExitCode {
                     blank_columns,
                     date,
                     annotations,
+                    template: None,
                 },
             ))
         }
@@ -450,17 +456,21 @@ fn main() -> ExitCode {
             language,
             blank_columns,
             date,
+            template_set,
             out,
-        } => finish(export_files(
-            &project,
-            &OutputRequest {
-                files: vec![(ExportFormat::report_export(template, format), out)],
-                language,
-                blank_columns,
-                date,
-                annotations: false,
-            },
-        )),
+        } => finish(load_template_set(template_set.as_deref()).and_then(|set| {
+            export_files(
+                &project,
+                &OutputRequest {
+                    files: vec![(ExportFormat::report_export(template, format), out)],
+                    language,
+                    blank_columns,
+                    date,
+                    annotations: false,
+                    template: set,
+                },
+            )
+        })),
         Command::Detect {
             input,
             sheet,
@@ -525,6 +535,15 @@ fn command_new(
     } else {
         project::describe(&report)
     }))
+}
+
+/// The template set at `path` (`--template-set`), `None` without the option.
+fn load_template_set(path: Option<&Path>) -> Result<Option<dimo_report::TemplateSet>, CliError> {
+    path.map(|path| {
+        dimo_report::library::load_path(path)
+            .map_err(|e| CliError::usage(format!("template set {}: {e}", path.display())))
+    })
+    .transpose()
 }
 
 fn export_files(project: &Path, request: &OutputRequest) -> Result<Output, CliError> {

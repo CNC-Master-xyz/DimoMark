@@ -271,6 +271,7 @@ fn process(
         blank_columns: options.blank_columns,
         date: options.date.clone(),
         annotations: options.annotations,
+        template: None,
     };
     let outcome = produce(&file, Some(engine), &request);
     result.outputs = outcome.written;
