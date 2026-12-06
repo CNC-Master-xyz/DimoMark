@@ -15,6 +15,7 @@
 mod characteristics_json;
 mod plan;
 pub mod run;
+pub mod template;
 
 use dimo_core::{
     DrawingSource, Language, Project, ReportFormat, ReportKind, TemplateRef, Timestamp,

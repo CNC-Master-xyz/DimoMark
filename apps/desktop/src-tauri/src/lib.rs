@@ -26,6 +26,7 @@ pub mod report;
 pub mod result_import;
 pub mod session;
 pub mod settings;
+pub mod spreadsheet_template;
 pub mod tiles;
 pub mod tolerance;
 pub mod update;
@@ -118,6 +119,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             profiles::preview_profile,
             profiles::apply_profile,
             profiles::profile_report,
+            spreadsheet_template::open_spreadsheet_template,
+            spreadsheet_template::export_spreadsheet_template,
+            spreadsheet_template::close_spreadsheet_template,
             diagnostics::diagnostics,
             update::update_check_allowed,
             update::check_for_update,
@@ -224,6 +228,7 @@ pub fn run() -> tauri::Result<()> {
             app.manage(project::SessionState::new(autosave_dir));
             app.manage(job::JobRegistry::default());
             app.manage(report::PreviewState::default());
+            app.manage(spreadsheet_template::TemplateState::default());
             app.manage(image_edit::ImagePreviewState::default());
             // Settings of the user in the app config directory (T1.9).
             let settings_path = dev::dev_folder("config", app.path().app_config_dir().ok())

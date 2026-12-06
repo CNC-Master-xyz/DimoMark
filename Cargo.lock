@@ -1188,6 +1188,7 @@ dependencies = [
  "dimo-report",
  "image",
  "insta",
+ "roxmltree 0.21.1",
  "rust_decimal",
  "schemars 1.2.2",
  "serde",
@@ -1195,6 +1196,7 @@ dependencies = [
  "specta",
  "tempfile",
  "thiserror 2.0.21",
+ "zip",
 ]
 
 [[package]]

@@ -36,6 +36,9 @@
 //!   table file (T2.8).
 //! - `DIMO_DEV_IMPORT_RESULTS=<path>[;<path>...]`: "import results" skips the open dialog and
 //!   reads these files, one per pick in this order, the last one again after that (A.4).
+//! - `DIMO_DEV_TEMPLATE=<path>`: "choose template file" of the spreadsheet template card skips
+//!   the open dialog and reads this file (A.24). The filled copy is written into
+//!   `DIMO_DEV_EXPORT_DIR`.
 //! - `DIMO_DEV_HOME=<dir>`: the cache, data, config and log folders of the app (tiles,
 //!   autosave, `settings.json`, `dimo.log`) are `cache`, `data`, `config` and `logs` below this
 //!   folder instead of the user's, so a scripted run neither reads nor changes the settings of
@@ -147,6 +150,16 @@ pub fn dev_import_results() -> Option<PathBuf> {
         .fetch_add(1, Ordering::Relaxed)
         .min(paths.len().checked_sub(1)?);
     paths.get(at).map(PathBuf::from)
+}
+
+/// Debug builds started with `DIMO_DEV_TEMPLATE`: the spreadsheet template of the next pick,
+/// skipping the open dialog (A.24).
+pub fn dev_template() -> Option<PathBuf> {
+    if cfg!(debug_assertions) {
+        var("DIMO_DEV_TEMPLATE").map(PathBuf::from)
+    } else {
+        None
+    }
 }
 
 /// The folder for `kind` (`cache`, `data` or `config`) below `DIMO_DEV_HOME` in debug builds,

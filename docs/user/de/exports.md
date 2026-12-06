@@ -258,3 +258,9 @@ wann oder wo exportiert wird.
 Für andere Systeme gibt es dieselbe Liste als JSON, mit exakten Dezimalwerten, Toleranzregel,
 Toleranzrahmen, Zone und Ballonpositionen. Sie wird vom [Kommandozeilenwerkzeug](cli.md)
 erzeugt (`dimo export --json`), nicht von der App.
+
+## Eigene Tabellenvorlage
+
+Für ein Kundenformular oder dein eigenes Prüfblatt kannst du eine Excel-Datei mit Platzhaltern aus
+dem Projekt füllen: Karte **Tabellenvorlage ausfüllen** unter **Datei** > **Export**. Siehe
+[Tabellenvorlagen](spreadsheet-templates.md).

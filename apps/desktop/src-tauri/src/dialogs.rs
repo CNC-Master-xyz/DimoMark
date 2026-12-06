@@ -35,6 +35,8 @@ pub enum DevOverride {
     SaveAs,
     /// `DIMO_DEV_EXPORT_DIR`: the folder an export writes its suggested file name into.
     ExportDir,
+    /// `DIMO_DEV_TEMPLATE`: the spreadsheet template to fill.
+    SpreadsheetTemplate,
 }
 
 impl DevOverride {
@@ -47,6 +49,7 @@ impl DevOverride {
             Self::ImportResults => crate::dev::dev_import_results(),
             Self::ImportProfile => crate::dev::dev_import_profile(),
             Self::SaveAs => crate::dev::dev_save_as(),
+            Self::SpreadsheetTemplate => crate::dev::dev_template(),
             Self::ExportDir => crate::dev::dev_export_dir().map(|dir| {
                 let _ = std::fs::create_dir_all(&dir);
                 dir.join(suggested.unwrap_or_default())
