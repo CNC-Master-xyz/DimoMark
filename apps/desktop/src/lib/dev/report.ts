@@ -164,6 +164,30 @@ export interface SmokeReport {
     items: string[];
     states: { number: string; state: string; status: string }[];
   };
+  /**
+   * The spreadsheet template card (A.24): the template Rust read, what it found, what is wrong
+   * with it and the last export. JSON line only.
+   */
+  template: {
+    file: string | null;
+    /** Placeholder names in order of first appearance. */
+    placeholders: string[];
+    /** Names of the placeholders this version does not know. */
+    unknown: string[];
+    /** Repeated row groups as `sheet:first row+rows`. */
+    blocks: string[];
+    /** The `problem` kinds, one per problem. */
+    problems: string[];
+    blocked: boolean;
+    /** The reason of the last refusal of a file or an export, `null` for none. */
+    refused: string | null;
+    /** The written file of the last export, `null` before one. */
+    done: string | null;
+    /** Error kind of the last failed command, `null` if it worked. */
+    error: string | null;
+    /** True while the file dialog is open or a call runs. */
+    busy: boolean;
+  };
 }
 
 function limitsText(l: ReportedLimits): string {

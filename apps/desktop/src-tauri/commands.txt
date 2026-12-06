@@ -119,6 +119,11 @@ preview_profile
 apply_profile
 profile_report
 
+# spreadsheet_template
+open_spreadsheet_template
+export_spreadsheet_template
+close_spreadsheet_template
+
 # diagnostics
 diagnostics
 

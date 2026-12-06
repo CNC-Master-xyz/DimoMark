@@ -1188,13 +1188,16 @@ dependencies = [
  "dimo-report",
  "image",
  "insta",
+ "roxmltree 0.21.1",
  "rust_decimal",
+ "rust_xlsxwriter",
  "schemars 1.2.2",
  "serde",
  "serde_json",
  "specta",
  "tempfile",
  "thiserror 2.0.21",
+ "zip",
 ]
 
 [[package]]

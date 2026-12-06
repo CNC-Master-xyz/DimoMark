@@ -77,6 +77,18 @@ function empty(): SmokeReport {
       items: [],
       states: [],
     },
+    template: {
+      file: null,
+      placeholders: [],
+      unknown: [],
+      blocks: [],
+      problems: [],
+      blocked: false,
+      refused: null,
+      done: null,
+      error: null,
+      busy: false,
+    },
   };
 }
 

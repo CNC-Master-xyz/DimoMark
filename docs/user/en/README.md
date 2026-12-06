@@ -35,6 +35,7 @@ tolerance is marked "No tolerance defined"; choose one in the **General toleranc
 | [Tolerances](tolerances.md) | Rules, general tolerance, company tables, explanations, draft tables, history |
 | [File page, options and About](settings.md) | Project info, recent projects, options (theme, language, user name, company name, export defaults), project settings of the Drawing tab, licenses |
 | [Customer profiles](profiles.md) | Save settings for a customer, apply them to a project, the profile file format |
+| [Spreadsheet templates](spreadsheet-templates.md) | Fill your own Excel check sheet with placeholders: project and part values, title block, one row per characteristic, results per part |
 | [Keyboard shortcuts](shortcuts.md) | Every key, for macOS and for Windows and Linux |
 
 Press **?** in the app at any time to see the keyboard shortcuts.

@@ -307,3 +307,9 @@ time, user name or other value that depends on when or where you export.
 For other systems the same list is available as JSON, with exact decimal values, tolerance rule,
 geometric frame, zone and balloon positions. It is written by the [command line tool](cli.md)
 (`dimo export --json`), not by the app.
+
+## Your own spreadsheet template
+
+For a customer form or your own check sheet, fill an Excel file with placeholders from the
+project: card **Fill a spreadsheet template** in **File** > **Export**. See
+[Spreadsheet templates](spreadsheet-templates.md).

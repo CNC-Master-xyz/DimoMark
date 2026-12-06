@@ -17,17 +17,20 @@ dimo-core.workspace = true
 dimo-io.workspace = true
 dimo-pdf.workspace = true
 dimo-report.workspace = true
+roxmltree.workspace = true
 rust_decimal.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 specta = { workspace = true, optional = true }
 thiserror.workspace = true
+zip.workspace = true
 
 [dev-dependencies]
 boon.workspace = true
 image.workspace = true
 insta.workspace = true
+rust_xlsxwriter.workspace = true
 tempfile.workspace = true
 
 [lints]
