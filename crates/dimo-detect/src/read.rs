@@ -288,6 +288,13 @@ pub fn strip_markers(text: &str, markers: &[String]) -> (String, bool) {
     }
 }
 
+/// True if `text` is nothing but critical `markers`: every word of it (split at blanks) is one
+/// of them. Auto detect reads such a text run as the marker of the callout next to it.
+pub fn is_marker_text(text: &str, markers: &[String]) -> bool {
+    let mut words = text.split_whitespace().peekable();
+    words.peek().is_some() && words.all(|word| markers.iter().any(|m| !m.is_empty() && m == word))
+}
+
 impl Reading {
     /// The fields to set on a characteristic for this reading, as one `update_fields` or
     /// `add_characteristic` command (M2 decision 5). A text that does not parse sets only the
@@ -472,6 +479,17 @@ mod tests {
         let r = marked("BREAK EDGES CC", &["CC"]);
         assert_eq!(r.classification, Classification::Critical);
         assert_eq!(r.requirement_text, "BREAK EDGES");
+    }
+
+    #[test]
+    fn a_text_of_markers_only_is_a_marker_text() {
+        let markers = ["CC".to_owned(), "▼".to_owned()];
+        assert!(is_marker_text("CC", &markers));
+        assert!(is_marker_text(" ▼ CC ", &markers));
+        assert!(!is_marker_text("CC 12", &markers));
+        assert!(!is_marker_text("ACC", &markers));
+        assert!(!is_marker_text("", &markers));
+        assert!(!is_marker_text("CC", &[]));
     }
 
     // M2 decision 5: typed text sets the same fields in one command.

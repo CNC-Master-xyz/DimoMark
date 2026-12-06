@@ -2,7 +2,7 @@
 source: crates/dimo-cli/tests/help.rs
 expression: "help(&[command])"
 ---
-Reads a drawing or a project and reports the layout (sheet kind, zone grid, title block fields), the proposals with their confidence and the count of uncovered text. Never changes the project
+Runs the recognition on a drawing or a project and reports the layout (sheet kind, zone grid, title block fields), the proposals with their confidence and links, and the count of uncovered text. A project gets the proposals as pending proposals for review in the app (never accepted) and is saved
 
 Usage: dimo detect [OPTIONS] <INPUT>
 
@@ -12,4 +12,5 @@ Arguments:
 Options:
       --sheet <SHEET>  Only this sheet, counted from 1
       --json           Print JSON (format `dimo.detect`) instead of text
+      --dry-run        Only report; do not store the proposals in the project
   -h, --help           Print help

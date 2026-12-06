@@ -16,6 +16,11 @@
 //!   that is no dimension (free numbers, roughness values, view labels). The report says how
 //!   many of those distractors were proposed, per kind.
 //!
+//! With [`Stages::Full`] (the default of the command) every drawing runs through the full
+//! pipeline of a detection job (`dimo_detect::detect_document`: frames, notes, title block
+//! statements and flag notes, then the dimensions); with [`Stages::Dimensions`]
+//! (`--dimensions-only`) through the dimension detection of A.2 alone, for comparison.
+//!
 //! The run also measures how long the steps of detection take, on the corpus sheets, on the
 //! first synthetic sheet and on one A0 sheet of the stress generator (some thousand text runs).
 
@@ -30,7 +35,8 @@ use dimo_core::truth::TruthFile;
 use dimo_core::{Environment as _, FixedEnvironment};
 use dimo_detect::evaluation::engine_for;
 use dimo_detect::pipeline::confidence::{HIGH_CONFIDENCE, SourceKind};
-use dimo_detect::pipeline::evaluation::{AutoEvaluation, SheetResult, evaluate_drawing};
+use dimo_detect::pipeline::evaluation::{AutoEvaluation, SheetResult, Stages, evaluate_drawing};
+use dimo_detect::pipeline::special::{NoSpecial, default_stage};
 use dimo_detect::pipeline::{DetectContext, DetectScope, SheetInput, detect_tokens, whole_sheet};
 use dimo_detect::{Interpreter, LayoutInput, LayoutOptions, ToleranceEngine, analyze_layout};
 use dimo_pdf::{Document, PdfEngine, TextRun};
@@ -83,7 +89,8 @@ pub struct Timing {
     pub paths: Duration,
     /// The layout analysis.
     pub layout: Duration,
-    /// Grouping, parsing, interpreting and scoring: `detect_tokens`.
+    /// Grouping, parsing, interpreting and scoring: `detect_tokens`, with the annotations of
+    /// the sheet in the full pipeline.
     pub detection: Duration,
 }
 
@@ -97,6 +104,8 @@ impl Timing {
 /// The result of `eval auto-detect`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct AutoRun {
+    /// The pipeline that ran.
+    pub stages: Option<Stages>,
     /// Found against expected.
     pub evaluation: AutoEvaluation,
     /// Timings of the corpus sheets, the first synthetic sheet and the stress sheet.
@@ -109,7 +118,14 @@ impl AutoRun {
     /// The report: the evaluation (misses, false positives and wrong fields of the corpus,
     /// of the synthetic drawings too with `details`), then the timings.
     pub fn report(&self, details: bool) -> String {
-        let mut out = self.evaluation.report(|set| details || set == SET_CORPUS);
+        let mut out = format!(
+            "Pipeline: {}\n",
+            match self.stages {
+                Some(Stages::Dimensions) => "dimensions only (A.2, --dimensions-only)",
+                _ => "full (annotations and dimensions, detect_document)",
+            }
+        );
+        out.push_str(&self.evaluation.report(|set| details || set == SET_CORPUS));
         let _ = writeln!(out);
         let _ = writeln!(
             out,
@@ -167,6 +183,7 @@ fn time_sheet(
     name: &str,
     sheet: usize,
     interpreter: &dyn Interpreter,
+    stages: Stages,
 ) -> Result<Timing, EvalError> {
     let pdf = |source| EvalError::Pdf {
         drawing: name.to_owned(),
@@ -202,7 +219,13 @@ fn time_sheet(
             layout: &layout,
             source: SourceKind::PdfText,
         },
-        &DetectContext::new(sheet_id, interpreter, Unit::Mm, 1),
+        &DetectContext {
+            special: match stages {
+                Stages::Dimensions => &NoSpecial,
+                Stages::Full => default_stage(),
+            },
+            ..DetectContext::new(sheet_id, interpreter, Unit::Mm, 1)
+        },
         &DetectScope::Sheet,
     );
     let detection = start.elapsed();
@@ -260,16 +283,20 @@ fn count_distractors(
     }
 }
 
-/// Runs the evaluation on every `*.truth.json` in `<corpus>/truth` and on the synthetic
-/// drawings of `seeds`, plain and with a layout, and measures the stress sheet if `stress` is
-/// set.
+/// Runs the evaluation with the pipeline of `stages` on every `*.truth.json` in
+/// `<corpus>/truth` and on the synthetic drawings of `seeds`, plain and with a layout, and
+/// measures the stress sheet if `stress` is set.
 pub fn run(
     engine: &PdfEngine,
     corpus: &Path,
     seeds: RangeInclusive<u64>,
     stress: bool,
+    stages: Stages,
 ) -> Result<AutoRun, EvalError> {
-    let mut result = AutoRun::default();
+    let mut result = AutoRun {
+        stages: Some(stages),
+        ..AutoRun::default()
+    };
     let mut evaluate = |name: &str,
                         set: &str,
                         pdf: Vec<u8>,
@@ -286,14 +313,19 @@ pub fn run(
             source,
         };
         let doc = engine.open(pdf).map_err(pdf_error)?;
-        let sheets = evaluate_drawing(&doc, truth, name, set, &interpreter).map_err(pdf_error)?;
+        let sheets =
+            evaluate_drawing(&doc, truth, name, set, &interpreter, stages).map_err(pdf_error)?;
         count_distractors(&mut result.distractors, distractors, &sheets);
         result.evaluation.sheets.extend(sheets);
         if timed {
             for sheet in &truth.sheets {
-                result
-                    .timings
-                    .push(time_sheet(&doc, name, sheet.index as usize, &interpreter)?);
+                result.timings.push(time_sheet(
+                    &doc,
+                    name,
+                    sheet.index as usize,
+                    &interpreter,
+                    stages,
+                )?);
             }
         }
         Ok(())
@@ -349,7 +381,7 @@ pub fn run(
             })?;
         result
             .timings
-            .push(time_sheet(&doc, name, 0, &interpreter)?);
+            .push(time_sheet(&doc, name, 0, &interpreter, stages)?);
     }
     Ok(result)
 }

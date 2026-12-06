@@ -17,6 +17,7 @@ use dimo_cli::auto_evaluation::{
 };
 use dimo_detect::evaluation::Tally;
 use dimo_detect::pipeline::confidence::HIGH_CONFIDENCE;
+use dimo_detect::pipeline::evaluation::Stages;
 use dimo_pdf::{PdfEngine, PdfError};
 
 fn pdfium_required() -> bool {
@@ -47,7 +48,7 @@ fn reaches(tally: Tally, tenths: usize) -> bool {
 #[test]
 fn auto_detect_does_not_regress() {
     let Some(engine) = engine() else { return };
-    let result = run(&engine, &corpus(), AUTO_SEEDS, true).unwrap();
+    let result = run(&engine, &corpus(), AUTO_SEEDS, true, Stages::Dimensions).unwrap();
     let report = result.report(false);
     eprintln!("{report}");
     let evaluation = &result.evaluation;
@@ -138,9 +139,77 @@ fn auto_detect_does_not_regress() {
     );
 }
 
+/// A.3w: the full pipeline (dimensions, frames, basic dimensions, notes, flag notes, title
+/// block and tables, over whole documents) as `dimo detect` and the app run it. Measured on
+/// 2026-12-06; the numbers stand next to each threshold.
+#[test]
+fn the_full_pipeline_does_not_regress() {
+    let Some(engine) = engine() else { return };
+    let result = run(&engine, &corpus(), AUTO_SEEDS, true, Stages::Full).unwrap();
+    let report = result.report(false);
+    eprintln!("{report}");
+    let evaluation = &result.evaluation;
+
+    // Corpus: 24 of 24, the note c24 included (NFR-REC-01). Measured: recall, precision and
+    // all compared fields 100.
+    let corpus = evaluation.set(SET_CORPUS);
+    assert_eq!(corpus.recall.count, 24, "{report}");
+    assert!(reaches(corpus.recall, 1000), "{report}");
+    assert!(reaches(corpus.precision, 1000), "{report}");
+    assert!(reaches(corpus.all_fields, 1000), "{report}");
+
+    // Synthetic sets: all 600 dimensions each with all fields. Measured precision 100 on the
+    // plain set and 89.0 (600 of 674) on the layout set: the 74 extra proposals are the
+    // material and general tolerance statements of the title block (measured texts: 1.4301,
+    // C45E, DIN ISO 2768-1 c, EN AW-6082, ISO 2768-fH, ISO 2768-m, ISO 2768-mK, S235JR), which
+    // the synthetic truth does not list. None of them is in the high band.
+    let layout_extras: Vec<_> = evaluation
+        .sheets
+        .iter()
+        .filter(|s| s.set == SET_SYNTHETIC_LAYOUT)
+        .flat_map(|s| s.false_positives.iter())
+        .collect();
+    assert!(
+        layout_extras.iter().all(|f| f.confidence < HIGH_CONFIDENCE),
+        "{report}"
+    );
+    let mut extras: Vec<&str> = layout_extras.iter().map(|f| f.text.as_str()).collect();
+    extras.sort_unstable();
+    extras.dedup();
+    eprintln!("extra proposals of the layout set: {extras:?}");
+    for (set, precision) in [(SET_SYNTHETIC, 995), (SET_SYNTHETIC_LAYOUT, 870)] {
+        let m = evaluation.set(set);
+        assert_eq!(m.recall.count, 600, "{set}\n{report}");
+        assert!(reaches(m.recall, 995), "{set}\n{report}");
+        assert!(reaches(m.all_fields, 995), "{set}\n{report}");
+        assert!(reaches(m.precision, precision), "{set}\n{report}");
+    }
+
+    // Synthetic clutter. Measured: 880 of 880, all fields 100, precision 73.7 (880 of 1194).
+    // The distractors behave as in the dimension only run; the bare roughness values at their
+    // symbol are still proposed in the high band.
+    let clutter = evaluation.set(SET_SYNTHETIC_CLUTTER);
+    assert_eq!(clutter.recall.count, 880, "{report}");
+    assert!(reaches(clutter.recall, 995), "{report}");
+    assert!(reaches(clutter.all_fields, 995), "{report}");
+    assert!(reaches(clutter.precision, 720), "{report}");
+    for label in ["free number, no line near it", "roughness value after Ra"] {
+        let d = result.distractors.iter().find(|d| d.kind == label).unwrap();
+        assert_eq!(d.proposed_high, 0, "{label}\n{report}");
+    }
+    let view = result.distractors.iter().find(|d| d.kind == "view label");
+    assert_eq!(view.unwrap().proposed, 0, "{report}");
+
+    // Calibration without clutter: every proposal of the high band is correct (measured 1137
+    // of 1137).
+    let tidy = evaluation.calibration(|s| s.set != SET_SYNTHETIC_CLUTTER)[0];
+    assert!(tidy.correct.count >= 1100, "{report}");
+    assert!(reaches(tidy.correct, 995), "{report}");
+}
+
 #[test]
 fn a_missing_corpus_directory_is_an_error() {
     let Some(engine) = engine() else { return };
     let missing = corpus().join("no_such_directory");
-    assert!(run(&engine, &missing, 1..=1, false).is_err());
+    assert!(run(&engine, &missing, 1..=1, false, Stages::Full).is_err());
 }

@@ -1,25 +1,33 @@
-//! `dimo detect`: what the recognition finds on a drawing, as text or JSON (FR-AUT-01).
+//! `dimo detect`: the recognition of a drawing or of the drawing of a project, as text or JSON
+//! (FR-AUT-01).
 //!
-//! For each sheet the report holds the layout (sheet kind, frame, zone grid, title block
-//! fields, tables, views: [`dimo_detect::layout::detect_layout`]), the proposals of the
-//! recognition and the number of text runs on the drawing area that no proposal covers.
-//! Proposals are only proposed (rule 3, ADR 0006): the command never changes a project file.
-//! [`store_proposals`] puts them into a project as pending proposals, as the app does, for the
-//! review queue; it never accepts them.
+//! The recognition is the one detection job of the app ([`dimo_detect::detect_document`]):
+//! per sheet the layout (sheet kind, frame, zone grid, title block fields, tables, views), the
+//! feature control frames, basic dimensions, notes, title block statements and flag notes,
+//! then the plain dimensions, with the links between them across sheets.
+//!
+//! Proposals are only proposed (rule 3, ADR 0006). For a project file the command stores them
+//! as pending proposals with one `Command::AddProposals` (one undo step), for review in the
+//! app, and saves the project; nothing is accepted. A second run proposes nothing the project
+//! already has, pending or rejected. `--dry-run`, and a drawing file as input, only report.
 //!
 //! The report is [`DetectReport`], format `dimo.detect`, version 1.
-//!
-//! The proposals come from one function, [`propose_sheet`]. Until the sheet detection of the
-//! recognition pipeline is built in, it returns no proposals and the report says
-//! `"detection": "not built in"`.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use dimo_core::{Command, Environment, Project, Proposal, Sheet, SheetId};
-use dimo_detect::layout::{LayoutOptions, SheetLayout, TitleFieldKind, detect_layout};
+use dimo_core::proposal::ProposalLink;
+use dimo_core::{Command, Environment, Project, Proposal, SheetId};
+use dimo_detect::layout::{SheetLayout, TitleFieldKind};
+use dimo_detect::pipeline::UncoveredReason;
+use dimo_detect::{
+    DocumentContext, DocumentDetection, DocumentError, ToleranceEngine, detect_document,
+    document_sheets, existing_regions,
+};
+use dimo_io::lock::LockOwner;
 use dimo_io::project::{NewProject, ProjectFile, ProjectSession, create_from_drawing_file};
-use dimo_pdf::{Document, PdfEngine, PdfError};
+use dimo_pdf::PdfEngine;
 use serde::Serialize;
 
 use crate::env::CliEnvironment;
@@ -31,8 +39,8 @@ pub const FORMAT: &str = "dimo.detect";
 /// The `format_version` of the report.
 pub const FORMAT_VERSION: u32 = 1;
 
-/// The value of `detection` while no proposals are made.
-pub const NOT_BUILT_IN: &str = "not built in";
+/// The value of `detection`: the whole sheet detection ran.
+pub const DETECTION: &str = "sheet";
 
 /// The result of `dimo detect`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -43,10 +51,16 @@ pub struct DetectReport {
     pub format_version: u32,
     /// What was read.
     pub source: DetectSource,
-    /// `not built in` while the recognition makes no proposals, else `sheet`.
+    /// Always `sheet`: the recognition of whole sheets ran.
     pub detection: String,
     /// The sheets in page order.
     pub sheets: Vec<SheetDetection>,
+    /// Links between the proposals (a frame that is a part of a dimension, a dimension or a
+    /// flag that points at a note), by position in the proposals of all sheets in sheet order.
+    pub links: Vec<ProposalLink>,
+    /// Proposals stored in the project as pending proposals. 0 for a drawing file and with
+    /// `--dry-run`.
+    pub stored: usize,
 }
 
 /// The input of a detection.
@@ -71,120 +85,89 @@ pub struct SheetDetection {
     pub layout: SheetLayout,
     /// The proposals (the format of `project.json`, with confidence).
     pub proposals: Vec<Proposal>,
-    /// Text runs inside the drawing area that no proposal covers.
+    /// Text runs outside the title block, the tables and the zone labels that no proposal
+    /// covers.
     pub uncovered_text: u32,
 }
 
-/// What [`propose_sheet`] makes of one sheet.
+/// What the detection found on the sheets of a drawing.
 #[derive(Debug, Clone, PartialEq)]
-pub struct SheetProposals {
-    /// `not built in` or `sheet`, see [`DetectReport::detection`].
-    pub detection: &'static str,
-    /// The proposals.
-    pub proposals: Vec<Proposal>,
-    /// Text runs in the drawing area that no proposal covers.
-    pub uncovered_text: u32,
+pub struct Detection {
+    /// One entry per sheet that was looked at.
+    pub sheets: Vec<SheetDetection>,
+    /// The links between the proposals of all sheets, by position.
+    pub links: Vec<ProposalLink>,
 }
 
-/// THE ONE PLACE where the recognition of a sheet is called. Today it makes no proposals: it
-/// counts the text of the drawing area, all of it uncovered. The sheet detection of the
-/// recognition pipeline replaces the body of this function; `sheet` carries the ID the
-/// proposals must name, `layout` is the layout of the sheet.
-pub fn propose_sheet(
-    doc: &Document,
-    sheet: &Sheet,
-    layout: &SheetLayout,
-) -> Result<SheetProposals, PdfError> {
-    let runs = doc.text_runs(sheet.index as usize)?;
-    let excluded = layout.excluded_regions();
-    let area = layout.drawing_area();
-    let uncovered = runs
-        .iter()
-        .filter(|run| !run.text.trim().is_empty())
-        .filter(|run| {
-            let (x, y) = (
-                run.bbox.origin.x + run.bbox.size.width / 2.0,
-                run.bbox.origin.y + run.bbox.size.height / 2.0,
-            );
-            let inside = |r: &dimo_core::Rect| {
-                x >= r.origin.x
-                    && x <= r.origin.x + r.size.width
-                    && y >= r.origin.y
-                    && y <= r.origin.y + r.size.height
-            };
-            area.as_ref().is_none_or(inside) && !excluded.iter().any(inside)
-        })
-        .count();
-    Ok(SheetProposals {
-        detection: NOT_BUILT_IN,
-        proposals: Vec::new(),
-        uncovered_text: u32::try_from(uncovered).unwrap_or(u32::MAX),
-    })
-}
-
-/// The project and drawing a detection reads.
-#[derive(Debug, Clone)]
-pub struct DetectInput {
-    /// `project` or `drawing`.
-    pub kind: &'static str,
-    /// The project: the saved one, or one made in memory from a drawing.
-    pub project: Project,
-    /// The drawing file of the current revision.
-    pub drawing: Vec<u8>,
-}
-
-/// Reads a project file or a drawing file. A drawing becomes a project in memory (never saved)
-/// so the proposals have sheet IDs to name.
-pub fn load_input(
-    engine: &PdfEngine,
-    path: &Path,
-    env: &mut CliEnvironment,
-) -> Result<DetectInput, CliError> {
-    let is_project = path.is_dir()
-        || path
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("dimo"));
-    if is_project {
-        let file = ProjectFile::load(path)
-            .map_err(|e| CliError::usage(format!("cannot open the project: {e}")))?
-            .file;
-        let revision = file
-            .project
-            .current_revision()
-            .ok_or_else(|| CliError::usage("the project has no drawing"))?;
-        let drawing = file
-            .drawing(&revision.sha256)
-            .ok_or_else(|| CliError::usage("the drawing of the project is missing"))?
-            .to_vec();
-        return Ok(DetectInput {
-            kind: "project",
-            project: file.project.clone(),
-            drawing,
-        });
+impl Detection {
+    fn of(found: DocumentDetection, numbers: &[u32]) -> Self {
+        let sheets = found
+            .sheets
+            .into_iter()
+            .zip(numbers)
+            .map(|(outcome, &number)| {
+                let uncovered = outcome
+                    .result
+                    .uncovered
+                    .iter()
+                    .filter(|u| u.reason == UncoveredReason::NotACallout)
+                    .count();
+                SheetDetection {
+                    sheet: number,
+                    sheet_id: outcome.sheet,
+                    layout: outcome.layout,
+                    proposals: outcome
+                        .result
+                        .proposals
+                        .into_iter()
+                        .map(|p| p.proposal)
+                        .collect(),
+                    uncovered_text: u32::try_from(uncovered).unwrap_or(u32::MAX),
+                }
+            })
+            .collect();
+        Self {
+            sheets,
+            links: found.links,
+        }
     }
-    let created = create_from_drawing_file(path, engine, NewProject::default(), env)
-        .map_err(|e| CliError::usage(format!("cannot read {}: {e}", path.display())))?;
-    let session: ProjectSession = created.session;
-    Ok(DetectInput {
-        kind: "drawing",
-        project: session.project().clone(),
-        drawing: session
-            .current_drawing()
-            .map(<[u8]>::to_vec)
-            .ok_or_else(|| {
-                CliError::Failed("the drawing is missing from the new project".into())
-            })?,
+
+    /// Number of proposals of all sheets.
+    pub fn proposal_count(&self) -> usize {
+        self.sheets.iter().map(|s| s.proposals.len()).sum()
+    }
+}
+
+/// The interpreter of `project` (spec 08 stage 7): the tolerance engine with the project's
+/// settings and custom tables. If they do not load (which saving and opening prevent), the
+/// command fails: unlike the app, where the user sees each proposal, it would store proposals
+/// without limits unseen.
+fn interpreter(
+    project: &Project,
+    custom_tables: &[(String, String)],
+) -> Result<ToleranceEngine, CliError> {
+    ToleranceEngine::of_project(
+        &project.settings.tolerance,
+        custom_tables
+            .iter()
+            .map(|(id, text)| (id.as_str(), text.as_str())),
+    )
+    .map_err(|e| {
+        CliError::usage(format!(
+            "cannot load the tolerance tables of the project: {e}"
+        ))
     })
 }
 
-/// Detects on the sheets of the current revision of `project`; with `only_sheet` (from 1) on
-/// that sheet only.
+/// Runs the detection job on the sheets of the current revision of the project of `session`;
+/// with `only_sheet` (from 1) on that sheet only. What the project has already (characteristics,
+/// pending and rejected proposals) is not proposed again.
 pub fn detect_sheets(
     engine: &PdfEngine,
-    project: &Project,
-    drawing: &[u8],
+    session: &ProjectSession,
     only_sheet: Option<u32>,
-) -> Result<(String, Vec<SheetDetection>), CliError> {
+) -> Result<Detection, CliError> {
+    let project = session.project();
     let revision = project
         .current_revision()
         .ok_or_else(|| CliError::usage("the project has no drawing"))?;
@@ -201,73 +184,67 @@ pub fn detect_sheets(
             revision.sheets.len()
         )));
     }
+    let drawing = session
+        .current_drawing()
+        .ok_or_else(|| CliError::usage("the drawing of the project is missing"))?;
     let doc = engine
         .open(drawing.to_vec())
         .map_err(|e| CliError::usage(format!("cannot open the drawing: {e}")))?;
-    let options = LayoutOptions::default();
-    let mut detection = NOT_BUILT_IN;
-    let mut sheets = Vec::new();
-    for sheet in &revision.sheets {
-        if only_sheet.is_some_and(|n| n != sheet.index + 1) {
-            continue;
-        }
-        let failed = |e: PdfError| CliError::Failed(format!("sheet {}: {e}", sheet.index + 1));
-        let layout = detect_layout(&doc, sheet.index as usize, &options).map_err(failed)?;
-        let found = propose_sheet(&doc, sheet, &layout).map_err(failed)?;
-        detection = found.detection;
-        sheets.push(SheetDetection {
-            sheet: sheet.index + 1,
-            sheet_id: sheet.id,
-            layout,
-            proposals: found.proposals,
-            uncovered_text: found.uncovered_text,
-        });
-    }
-    Ok((detection.to_owned(), sheets))
-}
-
-/// `dimo detect`: reads `input` and reports the detection.
-pub fn detect_path(
-    engine: &PdfEngine,
-    input: &Path,
-    only_sheet: Option<u32>,
-    env: &mut CliEnvironment,
-) -> Result<DetectReport, CliError> {
-    let read = load_input(engine, input, env)?;
-    let revision = read
-        .project
-        .current_revision()
-        .ok_or_else(|| CliError::usage("the project has no drawing"))?;
-    let source = DetectSource {
-        kind: read.kind,
-        file: revision.file_name.clone(),
-        sha256: revision.sha256.to_hex(),
+    let sheets: Vec<_> = document_sheets(project)
+        .into_iter()
+        .filter(|s| only_sheet.is_none_or(|n| s.index + 1 == n as usize))
+        .collect();
+    let numbers: Vec<u32> = sheets
+        .iter()
+        .map(|s| u32::try_from(s.index + 1).unwrap_or(u32::MAX))
+        .collect();
+    let interpreter = interpreter(project, &session.custom_tables())?;
+    let existing = existing_regions(project);
+    let markers: Vec<String> = project
+        .profile
+        .as_ref()
+        .map(|p| p.classification.critical_markers.clone())
+        .unwrap_or_default();
+    // Each run of the tool is one job: the number after the highest job of the project.
+    let job_id = project
+        .proposals
+        .iter()
+        .filter_map(|p| p.proposal.job_id)
+        .max()
+        .map_or(1, |j| j.saturating_add(1));
+    let context = DocumentContext {
+        thickness: project.settings.tolerance.thickness,
+        existing: &existing,
+        critical_markers: &markers,
+        ..DocumentContext::new(&interpreter, job_id)
     };
-    let (detection, sheets) = detect_sheets(engine, &read.project, &read.drawing, only_sheet)?;
-    Ok(DetectReport {
-        format: FORMAT,
-        format_version: FORMAT_VERSION,
-        source,
-        detection,
-        sheets,
-    })
+    let found =
+        detect_document(&doc, &sheets, &context, &mut |_| {}, &|| false).map_err(|e| match e {
+            DocumentError::Pdf { .. } => CliError::Failed(e.to_string()),
+            DocumentError::Cancelled => CliError::Failed("detection was cancelled".into()),
+        })?;
+    Ok(Detection::of(found, &numbers))
 }
 
-/// Puts the proposals of `sheets` into the project as pending proposals (one undo step,
-/// FR-REV-06) and returns how many. Nothing becomes a characteristic.
+/// Puts the proposals and links of `detection` into the project as pending proposals (one
+/// undo step, FR-REV-06) and returns how many. Nothing becomes a characteristic.
 pub fn store_proposals(
     session: &mut ProjectSession,
     env: &mut dyn Environment,
-    sheets: &[SheetDetection],
+    detection: &Detection,
 ) -> Result<usize, CliError> {
-    let proposals: Vec<Proposal> = sheets.iter().flat_map(|s| s.proposals.clone()).collect();
+    let proposals: Vec<Proposal> = detection
+        .sheets
+        .iter()
+        .flat_map(|s| s.proposals.iter().cloned())
+        .collect();
     let count = proposals.len();
     if count > 0 {
         session
             .execute(
                 Command::AddProposals {
                     proposals,
-                    links: Vec::new(),
+                    links: detection.links.clone(),
                 },
                 env,
             )
@@ -276,11 +253,98 @@ pub fn store_proposals(
     Ok(count)
 }
 
+/// Opens the input: a project file (locked unless `dry_run`, since the proposals are saved
+/// into it) or a drawing file, which becomes a project in memory (never saved) so the
+/// proposals have sheet IDs to name.
+fn open_input(
+    engine: &PdfEngine,
+    path: &Path,
+    dry_run: bool,
+    env: &mut CliEnvironment,
+) -> Result<(&'static str, ProjectSession), CliError> {
+    let is_project = path.is_dir()
+        || path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("dimo"));
+    if is_project {
+        let session = if dry_run {
+            let file = ProjectFile::load(path)
+                .map_err(|e| CliError::usage(format!("cannot open the project: {e}")))?
+                .file;
+            ProjectSession::from_file(file, None)
+        } else {
+            let owner = LockOwner {
+                user: env.user_name(),
+                pid: std::process::id(),
+                since: env.now(),
+            };
+            ProjectSession::open(path, &owner)
+                .map_err(|e| CliError::usage(format!("cannot open the project: {e}")))?
+                .0
+        };
+        return Ok(("project", session));
+    }
+    let created = create_from_drawing_file(path, engine, NewProject::default(), env)
+        .map_err(|e| CliError::usage(format!("cannot read {}: {e}", path.display())))?;
+    Ok(("drawing", created.session))
+}
+
+/// `dimo detect`: reads `input`, runs the detection and, for a project without `dry_run`,
+/// stores the proposals and saves the project.
+pub fn detect_path(
+    engine: &PdfEngine,
+    input: &Path,
+    only_sheet: Option<u32>,
+    dry_run: bool,
+    env: &mut CliEnvironment,
+) -> Result<DetectReport, CliError> {
+    let (kind, mut session) = open_input(engine, input, dry_run, env)?;
+    let revision = session
+        .project()
+        .current_revision()
+        .ok_or_else(|| CliError::usage("the project has no drawing"))?;
+    let source = DetectSource {
+        kind,
+        file: revision.file_name.clone(),
+        sha256: revision.sha256.to_hex(),
+    };
+    let detection = detect_sheets(engine, &session, only_sheet)?;
+    let mut stored = 0;
+    if kind == "project" && !dry_run && detection.proposal_count() > 0 {
+        stored = store_proposals(&mut session, env, &detection)?;
+        session
+            .save()
+            .map_err(|e| CliError::Failed(format!("cannot save the project: {e}")))?;
+    }
+    Ok(DetectReport {
+        format: FORMAT,
+        format_version: FORMAT_VERSION,
+        source,
+        detection: DETECTION.to_owned(),
+        sheets: detection.sheets,
+        links: detection.links,
+        stored,
+    })
+}
+
 /// The report as JSON text: pretty printed, final newline.
 pub fn to_json(report: &DetectReport) -> String {
     let mut text = serde_json::to_string_pretty(report).unwrap_or_default();
     text.push('\n');
     text
+}
+
+/// Proposals per kind, as `kind count` pairs in name order.
+fn kind_counts(proposals: &[Proposal]) -> String {
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    for p in proposals {
+        *counts.entry(field_name(&p.kind)).or_default() += 1;
+    }
+    counts
+        .iter()
+        .map(|(kind, n)| format!("{kind} {n}"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// The report as text for people.
@@ -313,12 +377,23 @@ pub fn to_text(report: &DetectReport) -> String {
                 field.text.split_whitespace().collect::<Vec<_>>().join(" ")
             );
         }
+        let kinds = kind_counts(&sheet.proposals);
         let _ = writeln!(
             text,
-            "  proposals: {}, uncovered text: {}",
+            "  proposals: {}{}, uncovered text: {}",
             sheet.proposals.len(),
+            if kinds.is_empty() {
+                String::new()
+            } else {
+                format!(" ({kinds})")
+            },
             sheet.uncovered_text
         );
+    }
+    let total: usize = report.sheets.iter().map(|s| s.proposals.len()).sum();
+    let _ = writeln!(text, "proposals: {total}, links: {}", report.links.len());
+    if report.source.kind == "project" {
+        let _ = writeln!(text, "stored as pending proposals: {}", report.stored);
     }
     text
 }
@@ -340,9 +415,10 @@ pub fn run(
     input: &Path,
     only_sheet: Option<u32>,
     json: bool,
+    dry_run: bool,
     env: &mut CliEnvironment,
 ) -> Result<Output, CliError> {
-    let report = detect_path(engine, input, only_sheet, env)?;
+    let report = detect_path(engine, input, only_sheet, dry_run, env)?;
     Ok(Output::text(if json {
         to_json(&report)
     } else {

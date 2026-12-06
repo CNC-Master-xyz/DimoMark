@@ -32,6 +32,11 @@
 //! - [`frames`], [`flags`], [`notes`], [`tables`]: the detectors behind it, usable alone.
 //! - [`symbols`]: user symbol sets and token dictionaries from `data/symbols`.
 //! - [`read_frame`]: a typed or box selected frame text; [`read_callout`] falls back to it.
+//!
+//! A.3w joins both: [`pipeline::annotation::AnnotationStage`] is the special stage of auto
+//! detect, and [`detect_document`] is the one entry point of a detection job over a drawing:
+//! layout, annotations, dimensions and the links between them across sheets, ready for one
+//! `Command::AddProposals`.
 
 pub mod annotations;
 pub mod box_select;
@@ -66,12 +71,19 @@ pub use layout::{
     LayoutInput, LayoutOptions, LayoutWords, SheetLayout, analyze_layout, detect_layout,
 };
 pub use notes::NoteWords;
+pub use pipeline::annotation::AnnotationStage;
+pub use pipeline::document::{
+    DetectProgress, DetectStep, DocumentContext, DocumentDetection, DocumentError, DocumentSheet,
+    PreparedSheet, SheetOutcome, detect_document, detect_prepared, document_sheets,
+    existing_regions, prepare_sheet, read_sheet,
+};
 pub use pipeline::{
     DETECT_ENGINE, DetectContext, DetectScope, DetectionResult, SheetDetection, SheetInput,
     UncoveredReason, UncoveredText, detect_sheet, detect_sheet_with, detect_tokens,
 };
 pub use read::{
-    PARSER_ENGINE, Reading, read_callout, read_callout_marked, read_frame, strip_markers,
+    PARSER_ENGINE, Reading, is_marker_text, read_callout, read_callout_marked, read_frame,
+    strip_markers,
 };
 pub use reinterpret::{
     LegChange, LegOutcome, Reinterpretation, general_tolerance_update, reinterpret,

@@ -10,14 +10,21 @@
 //!    no part in dimension detection. Runs inside regions the user ignored take no part in
 //!    anything.
 //! 2. **Special callouts** ([`special`]). One stage may claim runs and return proposals of its
-//!    own (feature control frames, notes, tables: task A.3). The default claims nothing.
+//!    own. The default is [`annotation::AnnotationStage`] (task A.3): feature control frames,
+//!    basic dimensions, notes, title block statements and flag notes, with their links.
+//!    Small ruled grids the layout lists as tables but that are feature control frames are no
+//!    longer skipped.
 //! 3. **Token grouping** ([`crate::grouping::group_tokens`], stage 5). The remaining runs
-//!    become callout candidates whose text parses.
+//!    become callout candidates whose text parses. Critical markers of the project profile
+//!    ([`DetectContext::critical_markers`]) are taken out of the text first; a run that is only
+//!    a marker marks the nearest callout of its cluster.
 //! 4. **Scope and duplicates.** Candidates outside the [`DetectScope`] are dropped. Candidates
 //!    that an existing characteristic or proposal already covers ([`DetectContext::existing`])
-//!    are skipped, so running detection twice does not double anything.
+//!    are skipped, so running detection twice does not double anything. Candidates a proposal
+//!    of the special stage covers are skipped too.
 //! 5. **Reading** ([`crate::read::read_callout`], stages 6 and 7). The same parse and
-//!    interpretation as box select and typed text, with the caller's [`Interpreter`].
+//!    interpretation as box select and typed text, with the caller's [`Interpreter`]. A
+//!    callout with a critical marker gets the classification `critical`, as in box select.
 //! 6. **Confidence** ([`confidence`], stage 8), per field and overall.
 //! 7. **Placement** ([`placement`]). A fixed offset until task A.11.
 //!
@@ -27,16 +34,24 @@
 //! Nothing here changes a project: the result are proposals (ADR 0006). The caller stores them
 //! with `Command::AddProposals { proposals, links }`.
 //!
+//! [`detect_sheet`] works on one sheet: a flag that points at a note of another sheet is not
+//! linked there. A detection job over a drawing uses [`document::detect_document`], which
+//! links across sheets and gives the whole `AddProposals` command.
+//!
 //! Sheets without PDF text (outlined or raster) have no runs and give an empty result until
 //! OCR feeds runs into the same pipeline (task A.30).
 
+pub mod annotation;
 pub mod confidence;
+pub mod document;
 pub mod evaluation;
 pub mod evidence;
 pub mod placement;
 pub mod special;
 
-use dimo_core::characteristic::{DimensionRole, Length, Origin, SourceRegion, TextSource, Unit};
+use dimo_core::characteristic::{
+    Classification, DimensionRole, Length, Origin, SourceRegion, TextSource, Unit,
+};
 use dimo_core::geometry::{OrientedBox, Point, Rect, Size};
 use dimo_core::id::SheetId;
 use dimo_core::proposal::{ParseHint, Proposal, ProposalLink};
@@ -47,7 +62,7 @@ use crate::box_select::Proposed;
 use crate::grouping::{TokenGroup, cluster_tokens, group_tokens};
 use crate::interpret::Interpreter;
 use crate::layout::{LayoutInput, LayoutOptions, SheetLayout, analyze_layout};
-use crate::read::read_callout;
+use crate::read::{is_marker_text, read_callout, strip_markers};
 
 use confidence::{Evidence, SourceKind, score};
 use evidence::{LINE_REACH_EM, LineIndex};
@@ -110,11 +125,16 @@ pub struct DetectContext<'a> {
     /// The stage for callouts that are not plain dimensions. [`special::default_stage`] unless
     /// the caller has another.
     pub special: &'a dyn SpecialStage,
+    /// Critical markers of the project profile (FR-SET-01, D-26,
+    /// `Profile::classification.critical_markers`): a callout that carries one is proposed with
+    /// the classification `critical`, without the marker in its text, as box select does.
+    /// Empty without a profile.
+    pub critical_markers: &'a [String],
 }
 
 impl<'a> DetectContext<'a> {
     /// A context for a sheet with nothing on it yet: no thickness, no existing or ignored
-    /// regions, the default special stage.
+    /// regions, no critical markers, the default special stage.
     pub fn new(
         sheet: SheetId,
         interpreter: &'a dyn Interpreter,
@@ -130,6 +150,7 @@ impl<'a> DetectContext<'a> {
             existing: &[],
             ignored: &[],
             special: default_stage(),
+            critical_markers: &[],
         }
     }
 }
@@ -185,6 +206,16 @@ pub struct DetectionResult {
     pub skipped_existing: usize,
     /// Number of text runs of the sheet.
     pub runs: usize,
+    /// Per proposal of the special stage (in the order of
+    /// [`SpecialOutput::proposals`](special::SpecialOutput::proposals)): its position in
+    /// `proposals`, `None` if it was dropped (outside the scope or already covered).
+    pub stage_positions: Vec<Option<u32>>,
+    /// Per text run of the sheet: the position in `proposals` of the dimension proposal whose
+    /// callout holds the run, `None` if there is none.
+    pub dimension_of_run: Vec<Option<u32>>,
+    /// Regions of the layout tables that the special stage found to be no tables (feature
+    /// control frames). [`detect_sheet`] removes them from the layout it returns.
+    pub not_tables: Vec<Rect>,
 }
 
 impl DetectionResult {
@@ -264,7 +295,29 @@ pub fn detect_sheet_with(
         context,
         scope,
     );
+    let mut layout = layout;
+    remove_tables(&mut layout, &result.not_tables);
     Ok(SheetDetection { result, layout })
+}
+
+/// Takes the tables at `regions` out of `layout` (feature control frames the layout analysis
+/// listed as tables).
+pub fn remove_tables(layout: &mut SheetLayout, regions: &[Rect]) {
+    if !regions.is_empty() {
+        layout.tables.retain(|t| !regions.contains(&t.region));
+    }
+}
+
+/// Per run: its centre lies in one of `regions`.
+fn in_regions(runs: &[RegionRun], regions: &[Rect]) -> Vec<bool> {
+    runs.iter()
+        .map(|r| {
+            let c = r.frame.center;
+            regions
+                .iter()
+                .any(|rect| crate::layout::contains(rect, c.x, c.y, 0.0))
+        })
+        .collect()
 }
 
 /// Whether `p` lies in the oriented box grown by `margin` on every side.
@@ -303,15 +356,7 @@ pub fn detect_tokens(
 
     // Step 1: runs in layout regions and in ignored regions.
     let skip_regions = input.layout.excluded_regions();
-    let excluded: Vec<bool> = runs
-        .iter()
-        .map(|r| {
-            let c = r.frame.center;
-            skip_regions
-                .iter()
-                .any(|rect| crate::layout::contains(rect, c.x, c.y, 0.0))
-        })
-        .collect();
+    let mut excluded = in_regions(runs, &skip_regions);
     let ignored: Vec<bool> = runs
         .iter()
         .map(|r| {
@@ -339,6 +384,14 @@ pub fn detect_tokens(
         thickness: context.thickness,
         job_id: context.job_id,
     });
+    // A feature control frame is no table: its runs are not skipped as table text.
+    if !special.not_tables.is_empty() {
+        let kept: Vec<Rect> = skip_regions
+            .into_iter()
+            .filter(|r| !special.not_tables.contains(r))
+            .collect();
+        excluded = in_regions(runs, &kept);
+    }
     // handled[i]: run i is in a proposal, in an existing characteristic or ignored.
     let mut handled = ignored.clone();
     let mut claimed = vec![false; runs.len()];
@@ -351,21 +404,81 @@ pub fn detect_tokens(
     let mut skipped_existing = 0;
     let mut proposals: Vec<Proposed> = Vec::new();
     // Position of each special proposal in the result, `None` when it was dropped.
-    let mut kept: Vec<Option<u32>> = Vec::with_capacity(special.proposals.len());
+    let mut stage_positions: Vec<Option<u32>> = Vec::with_capacity(special.proposals.len());
     for proposed in special.proposals {
         let region = proposed.proposal.source.region;
         if !scope.contains(region.center) {
-            kept.push(None);
+            stage_positions.push(None);
         } else if covered(&region, &existing) {
             skipped_existing += 1;
-            kept.push(None);
+            stage_positions.push(None);
         } else {
-            kept.push(u32::try_from(proposals.len()).ok());
+            stage_positions.push(u32::try_from(proposals.len()).ok());
             proposals.push(proposed);
         }
     }
-    let position = |i: u32| kept.get(i as usize).copied().flatten();
-    let links: Vec<ProposalLink> = special
+    let special_regions: Vec<OrientedBox> =
+        proposals.iter().map(|p| p.proposal.source.region).collect();
+    let special_regions: Vec<&OrientedBox> = special_regions.iter().collect();
+
+    // Step 3: grouping of what is left, with the critical markers taken out.
+    let active: Vec<bool> = (0..runs.len())
+        .map(|i| !(excluded[i] || ignored[i] || claimed[i]))
+        .collect();
+    let marks = Markers::of(runs, &active, context.critical_markers);
+    let grouping = group_tokens(marks.runs(runs), &marks.active);
+    let marker_of = marks.assign(runs, &grouping.groups);
+    let line_work = LineIndex::new(&input.paths.segments, input.size);
+    let measures = Measures::default().with_thickness(context.thickness);
+
+    let mut dimension_of_run: Vec<Option<u32>> = vec![None; runs.len()];
+    for (index, group) in grouping.groups.iter().enumerate() {
+        let markers: Vec<usize> = marker_of
+            .iter()
+            .enumerate()
+            .filter(|(_, g)| **g == Some(index))
+            .map(|(run, _)| run)
+            .collect();
+        let members = || group.members.iter().chain(&markers).copied();
+        // Step 4: scope and duplicates.
+        if !scope.contains(group.bounds.center) {
+            continue;
+        }
+        if covered(&group.bounds, &existing) {
+            skipped_existing += 1;
+            for i in members() {
+                handled[i] = true;
+            }
+            continue;
+        }
+        if covered(&group.bounds, &special_regions) {
+            for i in members() {
+                handled[i] = true;
+            }
+            continue;
+        }
+        // Steps 5 to 7.
+        let critical = !markers.is_empty() || group.members.iter().any(|&i| marks.inline[i]);
+        let marked = critical.then(|| {
+            members()
+                .filter_map(|i| runs.get(i))
+                .map(|r| r.run.text.trim())
+                .collect::<Vec<_>>()
+                .join(" ")
+        });
+        if let Some(proposed) = propose(group, marked, input, context, &line_work, &measures) {
+            let position = u32::try_from(proposals.len()).ok();
+            for i in members() {
+                handled[i] = true;
+                dimension_of_run[i] = position;
+            }
+            proposals.push(proposed);
+        }
+    }
+
+    // Links of the special stage, by position in the result.
+    let position = |i: u32| stage_positions.get(i as usize).copied().flatten();
+    let mut links: Vec<ProposalLink> = special
         .links
         .iter()
         .filter_map(|link| {
@@ -376,33 +489,25 @@ pub fn detect_tokens(
             })
         })
         .collect();
-
-    // Step 3: grouping of what is left.
-    let active: Vec<bool> = (0..runs.len())
-        .map(|i| !(excluded[i] || ignored[i] || claimed[i]))
-        .collect();
-    let grouping = group_tokens(runs, &active);
-    let line_work = LineIndex::new(&input.paths.segments, input.size);
-    let measures = Measures::default().with_thickness(context.thickness);
-
-    for group in &grouping.groups {
-        // Step 4: scope and duplicates.
-        if !scope.contains(group.bounds.center) {
+    for link in &special.run_links {
+        let (Some(own), Some(dimension)) = (
+            position(link.proposal),
+            dimension_of_run.get(link.run).copied().flatten(),
+        ) else {
             continue;
-        }
-        if covered(&group.bounds, &existing) {
-            skipped_existing += 1;
-            for &i in &group.members {
-                handled[i] = true;
-            }
-            continue;
-        }
-        // Steps 5 to 7.
-        if let Some(proposed) = propose(group, input, context, &line_work, &measures) {
-            for &i in &group.members {
-                handled[i] = true;
-            }
-            proposals.push(proposed);
+        };
+        let (from, to) = if link.from_dimension {
+            (dimension, own)
+        } else {
+            (own, dimension)
+        };
+        let link = ProposalLink {
+            from,
+            to,
+            kind: link.kind,
+        };
+        if from != to && !links.contains(&link) {
+            links.push(link);
         }
     }
 
@@ -434,13 +539,111 @@ pub fn detect_tokens(
         uncovered,
         skipped_existing,
         runs: runs.len(),
+        stage_positions,
+        dimension_of_run,
+        not_tables: special.not_tables,
+    }
+}
+
+/// The critical markers of the profile on the runs of a sheet (FR-SET-01, D-26).
+struct Markers {
+    /// The runs with the markers taken out of their text, if a run held one next to other
+    /// text. `None` when no run did.
+    stripped: Option<Vec<RegionRun>>,
+    /// Per run: it held a marker next to other text.
+    inline: Vec<bool>,
+    /// Per run: it is only a marker. Such runs take no part in grouping.
+    only: Vec<bool>,
+    /// Per run: it takes part in grouping.
+    active: Vec<bool>,
+}
+
+impl Markers {
+    fn of(runs: &[RegionRun], active: &[bool], markers: &[String]) -> Self {
+        let n = runs.len();
+        if markers.is_empty() {
+            return Self {
+                stripped: None,
+                inline: vec![false; n],
+                only: vec![false; n],
+                active: active.to_vec(),
+            };
+        }
+        let only: Vec<bool> = runs
+            .iter()
+            .zip(active)
+            .map(|(r, &a)| a && is_marker_text(&r.run.text, markers))
+            .collect();
+        let mut inline = vec![false; n];
+        let mut stripped: Option<Vec<RegionRun>> = None;
+        for (i, r) in runs.iter().enumerate() {
+            if only[i] || !active[i] {
+                continue;
+            }
+            let (text, marked) = strip_markers(&r.run.text, markers);
+            if marked {
+                inline[i] = true;
+                let copy = stripped.get_or_insert_with(|| runs.to_vec());
+                copy[i].run.text = text;
+            }
+        }
+        let active = active.iter().zip(&only).map(|(&a, &o)| a && !o).collect();
+        Self {
+            stripped,
+            inline,
+            only,
+            active,
+        }
+    }
+
+    /// The runs grouping reads.
+    fn runs<'a>(&'a self, runs: &'a [RegionRun]) -> &'a [RegionRun] {
+        self.stripped.as_deref().unwrap_or(runs)
+    }
+
+    /// Per run: the group a marker-only run marks. It marks the group of its own cluster whose
+    /// centre is nearest; a marker without a callout in its cluster marks nothing.
+    fn assign(&self, runs: &[RegionRun], groups: &[TokenGroup]) -> Vec<Option<usize>> {
+        let mut out = vec![None; runs.len()];
+        if !self.only.contains(&true) {
+            return out;
+        }
+        let with_markers: Vec<bool> = self
+            .active
+            .iter()
+            .zip(&self.only)
+            .map(|(&a, &o)| a || o)
+            .collect();
+        let mut group_of: Vec<Option<usize>> = vec![None; runs.len()];
+        for (index, group) in groups.iter().enumerate() {
+            for &i in &group.members {
+                group_of[i] = Some(index);
+            }
+        }
+        for cluster in cluster_tokens(self.runs(runs), &with_markers) {
+            for &marker in cluster.members.iter().filter(|&&i| self.only[i]) {
+                let at = runs[marker].frame.center;
+                let distance = |g: usize| {
+                    let c = groups[g].bounds.center;
+                    (c.x - at.x).hypot(c.y - at.y)
+                };
+                out[marker] = cluster
+                    .members
+                    .iter()
+                    .filter_map(|&i| group_of[i])
+                    .min_by(|&a, &b| distance(a).total_cmp(&distance(b)).then(a.cmp(&b)));
+            }
+        }
+        out
     }
 }
 
 /// The proposal of one callout candidate: read, scored and placed. `None` if the text does
-/// not parse after all (the grouping only makes candidates that parse).
+/// not parse after all (the grouping only makes candidates that parse). `marked` is the text
+/// as printed, with its critical markers, for a callout that carries one.
 fn propose(
     group: &TokenGroup,
+    marked: Option<String>,
     input: &SheetInput<'_>,
     context: &DetectContext<'_>,
     lines: &LineIndex<'_>,
@@ -486,14 +689,20 @@ fn propose(
         DETECT_ENGINE,
         env!("CARGO_PKG_VERSION"),
     ));
+    let classification = if marked.is_some() {
+        Classification::Critical
+    } else {
+        Classification::None
+    };
     let source = SourceRegion {
         sheet: context.sheet,
         region: group.bounds,
         text_source: TextSource::PdfText,
-        raw_text: Some(group.text.clone()),
+        raw_text: Some(marked.unwrap_or_else(|| group.text.clone())),
     };
     let proposal = Proposal {
         role,
+        classification,
         confidence: Some(confidence),
         kind: reading.kind,
         requirement_text: reading.requirement_text,
@@ -583,6 +792,14 @@ mod tests {
         SheetId::from_uuid(FixedEnvironment::new().new_uuid())
     }
 
+    /// A context for plain dimensions only (the steps of A.2).
+    fn dims(sheet: SheetId, job: u32) -> DetectContext<'static> {
+        DetectContext {
+            special: &special::NoSpecial,
+            ..DetectContext::new(sheet, &CalloutOnly, Unit::Mm, job)
+        }
+    }
+
     struct Fixture {
         runs: Vec<RegionRun>,
         paths: VectorPaths,
@@ -643,7 +860,7 @@ mod tests {
             to: Point { x: 440.0, y: 108.0 },
         });
         let sheet = sheet_id();
-        let context = DetectContext::new(sheet, &CalloutOnly, Unit::Mm, 7);
+        let context = dims(sheet, 7);
         let result = fixture.detect(&context, &DetectScope::Sheet);
         assert_eq!(texts(&result), ["Ø30 H7 +0.1 -0.2", "50", "(42)"]);
         assert_eq!(result.links.len(), 0);
@@ -708,7 +925,7 @@ mod tests {
     #[test]
     fn scope_limits_proposals_and_uncovered_text() {
         let fixture = sample();
-        let context = DetectContext::new(sheet_id(), &CalloutOnly, Unit::Mm, 1);
+        let context = dims(sheet_id(), 1);
         let view = DetectScope::View(Rect::new(0.0, 0.0, 300.0, 200.0));
         let result = fixture.detect(&context, &view);
         assert_eq!(texts(&result), ["Ø30 H7 +0.1 -0.2"]);
@@ -731,10 +948,7 @@ mod tests {
     fn existing_characteristics_are_not_proposed_again() {
         let fixture = sample();
         let sheet = sheet_id();
-        let first = fixture.detect(
-            &DetectContext::new(sheet, &CalloutOnly, Unit::Mm, 1),
-            &DetectScope::Sheet,
-        );
+        let first = fixture.detect(&dims(sheet, 1), &DetectScope::Sheet);
         let mut existing: Vec<SourceRegion> = first
             .proposals
             .iter()
@@ -746,7 +960,7 @@ mod tests {
         let second = fixture.detect(
             &DetectContext {
                 existing: &existing,
-                ..DetectContext::new(sheet, &CalloutOnly, Unit::Mm, 2)
+                ..dims(sheet, 2)
             },
             &DetectScope::Sheet,
         );
@@ -766,7 +980,7 @@ mod tests {
         let third = fixture.detect(
             &DetectContext {
                 existing: &existing,
-                ..DetectContext::new(sheet, &CalloutOnly, Unit::Mm, 3)
+                ..dims(sheet, 3)
             },
             &DetectScope::Sheet,
         );
@@ -910,5 +1124,275 @@ mod tests {
         let result = fixture.detect(&context, &scope);
         assert_eq!(texts(&result), ["TUMBLE", "50"]);
         assert_eq!(result.links.len(), 0);
+    }
+
+    // A.3w: the default stage is the annotation stage. A requirement phrase is a note, proposed
+    // before the dimensions; nothing is left uncovered.
+    #[test]
+    fn the_default_stage_proposes_notes_before_dimensions() {
+        let fixture = sample();
+        let context = DetectContext::new(sheet_id(), &CalloutOnly, Unit::Mm, 1);
+        let result = fixture.detect(&context, &DetectScope::Sheet);
+        assert_eq!(
+            texts(&result),
+            ["BREAK ALL SHARP EDGES", "Ø30 H7 +0.1 -0.2", "50", "(42)"]
+        );
+        let note = &result.proposals[0].proposal;
+        assert_eq!(note.kind, CharacteristicKind::Note);
+        assert_eq!(note.origin, Origin::AutoDetect);
+        assert!(note.validate().is_ok());
+        assert_eq!(result.stage_positions, [Some(0)]);
+        assert_eq!(result.uncovered.len(), 0);
+        // The runs of the dimensions point at their proposals.
+        assert_eq!(result.dimension_of_run[0], Some(1));
+        assert_eq!(result.dimension_of_run[1], Some(1));
+        assert_eq!(result.dimension_of_run[3], Some(2));
+        assert_eq!(result.dimension_of_run[4], None);
+    }
+
+    /// A stage with fixed proposals (each a note over `regions[i]`), run links and grids that
+    /// are no tables.
+    struct Fixed {
+        regions: Vec<OrientedBox>,
+        claimed: Vec<usize>,
+        run_links: Vec<special::RunLink>,
+        not_tables: Vec<Rect>,
+    }
+
+    impl SpecialStage for Fixed {
+        fn detect(&self, input: &SpecialInput<'_>) -> SpecialOutput {
+            let proposals = self
+                .regions
+                .iter()
+                .map(|region| {
+                    let source = SourceRegion {
+                        sheet: input.sheet,
+                        region: *region,
+                        text_source: TextSource::PdfText,
+                        raw_text: None,
+                    };
+                    Proposed {
+                        proposal: Proposal {
+                            kind: CharacteristicKind::Geometric,
+                            requirement_text: "frame".to_owned(),
+                            ..Proposal::new(
+                                source,
+                                Origin::AutoDetect,
+                                fixed_offset_placement(region),
+                            )
+                        },
+                        notes: Vec::new(),
+                    }
+                })
+                .collect();
+            SpecialOutput {
+                claimed: self.claimed.clone(),
+                proposals,
+                links: Vec::new(),
+                run_links: self.run_links.clone(),
+                not_tables: self.not_tables.clone(),
+            }
+        }
+    }
+
+    fn upright(x: f64, y: f64, width: f64, height: f64) -> OrientedBox {
+        OrientedBox {
+            center: Point { x, y },
+            size: Size { width, height },
+            angle: 0.0,
+        }
+    }
+
+    // A.3w: a dimension that a proposal of the special stage covers is not proposed twice, even
+    // when the stage did not claim its runs; its text is not uncovered either.
+    #[test]
+    fn a_dimension_inside_a_special_proposal_is_not_proposed_again() {
+        let fixture = Fixture::new(vec![run("25", 100.0, 100.0), run("50", 400.0, 100.0)]);
+        let stage = Fixed {
+            regions: vec![upright(106.0, 100.0, 40.0, 16.0)],
+            claimed: Vec::new(),
+            run_links: Vec::new(),
+            not_tables: Vec::new(),
+        };
+        let context = DetectContext {
+            special: &stage,
+            ..DetectContext::new(sheet_id(), &CalloutOnly, Unit::Mm, 1)
+        };
+        let result = fixture.detect(&context, &DetectScope::Sheet);
+        assert_eq!(texts(&result), ["frame", "50"]);
+        assert_eq!(result.uncovered.len(), 0);
+        assert_eq!(result.dimension_of_run, [None, Some(1)]);
+    }
+
+    // A.3w: run links become links to the dimension proposal of the run, numbered by position
+    // in the result; a link whose dimension or proposal is not proposed is dropped.
+    #[test]
+    fn run_links_are_numbered_by_position() {
+        let fixture = Fixture::new(vec![
+            run("50", 400.0, 100.0),
+            run("Ø12", 100.0, 300.0),
+            run("BREAK EDGES", 600.0, 400.0),
+        ]);
+        let link = |proposal, run, from_dimension| special::RunLink {
+            proposal,
+            run,
+            kind: if from_dimension {
+                LinkKind::FlagNote
+            } else {
+                LinkKind::Parent
+            },
+            from_dimension,
+        };
+        let stage = Fixed {
+            // A frame under the 50 and a note far away.
+            regions: vec![
+                upright(406.0, 130.0, 60.0, 14.0),
+                upright(600.0, 500.0, 60.0, 14.0),
+            ],
+            claimed: Vec::new(),
+            run_links: vec![
+                link(0, 0, false),
+                link(1, 1, true),
+                // No dimension is made of run 2.
+                link(1, 2, true),
+            ],
+            not_tables: Vec::new(),
+        };
+        let context = DetectContext {
+            special: &stage,
+            ..DetectContext::new(sheet_id(), &CalloutOnly, Unit::Mm, 1)
+        };
+        let result = fixture.detect(&context, &DetectScope::Sheet);
+        assert_eq!(texts(&result), ["frame", "frame", "50", "Ø12"]);
+        assert_eq!(
+            result.links,
+            [
+                ProposalLink {
+                    from: 0,
+                    to: 2,
+                    kind: LinkKind::Parent
+                },
+                ProposalLink {
+                    from: 3,
+                    to: 1,
+                    kind: LinkKind::FlagNote
+                },
+            ]
+        );
+        // The note outside the scope goes, and its link with it.
+        let scope = DetectScope::View(Rect::new(0.0, 0.0, 500.0, 400.0));
+        let result = fixture.detect(&context, &scope);
+        assert_eq!(texts(&result), ["frame", "50", "Ø12"]);
+        assert_eq!(result.stage_positions, [Some(0), None]);
+        assert_eq!(
+            result.links,
+            [ProposalLink {
+                from: 0,
+                to: 1,
+                kind: LinkKind::Parent
+            }]
+        );
+    }
+
+    // A.3w: a grid the layout lists as a table but the stage found to be a frame is no layout
+    // region: its text that the stage did not claim is read and not reported as table text.
+    #[test]
+    fn a_frame_grid_is_no_table() {
+        let mut fixture = Fixture::new(vec![run("⌖", 100.0, 100.0), run("12", 140.0, 100.0)]);
+        let grid = Rect::new(90.0, 90.0, 80.0, 20.0);
+        fixture.layout.tables.push(crate::layout::TableRegion {
+            region: grid,
+            kind: crate::layout::TableKind::Other,
+            rows: 1,
+            columns: 2,
+            confidence: 0.9,
+        });
+        let stage = Fixed {
+            regions: vec![upright(130.0, 100.0, 80.0, 20.0)],
+            claimed: vec![0],
+            run_links: Vec::new(),
+            not_tables: Vec::new(),
+        };
+        let context = DetectContext {
+            special: &stage,
+            ..DetectContext::new(sheet_id(), &CalloutOnly, Unit::Mm, 1)
+        };
+        // As a table, the run 12 is table text.
+        let result = fixture.detect(&context, &DetectScope::Sheet);
+        assert_eq!(texts(&result), ["frame"]);
+        assert_eq!(result.uncovered[0].reason, UncoveredReason::LayoutRegion);
+        // As no table, it is plain text again: the frame proposal covers it.
+        let stage = Fixed {
+            regions: vec![upright(130.0, 100.0, 80.0, 20.0)],
+            claimed: vec![0],
+            run_links: Vec::new(),
+            not_tables: vec![grid],
+        };
+        let context = DetectContext {
+            special: &stage,
+            ..DetectContext::new(sheet_id(), &CalloutOnly, Unit::Mm, 1)
+        };
+        let result = fixture.detect(&context, &DetectScope::Sheet);
+        assert_eq!(texts(&result), ["frame"]);
+        assert_eq!(result.uncovered.len(), 0);
+        assert_eq!(result.not_tables, [grid]);
+        let mut layout = fixture.layout.clone();
+        remove_tables(&mut layout, &result.not_tables);
+        assert_eq!(layout.tables.len(), 0);
+    }
+
+    // FR-SET-01, D-26: a critical marker of the profile classifies an auto detected callout as
+    // box select does, whether it is a run of its own or part of the callout's run.
+    #[test]
+    fn critical_markers_classify_auto_detected_callouts() {
+        let fixture = Fixture::new(vec![
+            run("Ø8 f7", 100.0, 100.0),
+            run("CC", 138.0, 100.0),
+            run("12 CC", 100.0, 300.0),
+            run("40", 400.0, 300.0),
+            run("CC", 600.0, 500.0),
+        ]);
+        let markers = ["CC".to_owned()];
+        let context = DetectContext {
+            critical_markers: &markers,
+            ..dims(sheet_id(), 1)
+        };
+        let result = fixture.detect(&context, &DetectScope::Sheet);
+        assert_eq!(texts(&result), ["Ø8 f7", "12", "40"]);
+        let classes: Vec<Classification> = result
+            .proposals
+            .iter()
+            .map(|p| p.proposal.classification)
+            .collect();
+        assert_eq!(
+            classes,
+            [
+                Classification::Critical,
+                Classification::Critical,
+                Classification::None
+            ]
+        );
+        let raw = |i: usize| result.proposals[i].proposal.source.raw_text.as_deref();
+        assert_eq!(raw(0), Some("Ø8 f7 CC"));
+        assert_eq!(raw(1), Some("12 CC"));
+        assert_eq!(raw(2), Some("40"));
+        assert_eq!(
+            result.proposals[0].proposal.kind,
+            CharacteristicKind::Diameter
+        );
+        // The marker beside the callout belongs to it; a marker alone is uncovered text.
+        let uncovered: Vec<&str> = result.uncovered.iter().map(|u| u.text.as_str()).collect();
+        assert_eq!(uncovered, ["CC"]);
+        assert_eq!(result.dimension_of_run[1], Some(0));
+
+        // Without a profile the markers are text: the run with the marker does not parse.
+        let result = fixture.detect(&dims(sheet_id(), 1), &DetectScope::Sheet);
+        assert_eq!(texts(&result), ["Ø8 f7", "40"]);
+        assert!(
+            result
+                .proposals
+                .iter()
+                .all(|p| p.proposal.classification == Classification::None)
+        );
     }
 }

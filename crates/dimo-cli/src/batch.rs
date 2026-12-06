@@ -19,7 +19,7 @@ use dimo_io::project::ProjectFile;
 use dimo_pdf::PdfEngine;
 use serde::Serialize;
 
-use crate::detect::{detect_sheets, store_proposals};
+use crate::detect::{DETECTION, detect_sheets, store_proposals};
 use crate::env::CliEnvironment;
 use crate::error::{CliError, OK, Output, PARTIAL};
 use crate::outputs::{OutputRequest, Written, produce};
@@ -70,7 +70,7 @@ pub struct FileResult {
     pub proposals: usize,
     /// Text runs of the drawing areas that no proposal covers.
     pub uncovered_text: u32,
-    /// `not built in`, `sheet` or `skipped` (a photo or scan has no detection).
+    /// `sheet`, or `skipped` (a photo or scan has no detection).
     pub detection: String,
     /// The exports and reports written.
     pub outputs: Vec<Written>,
@@ -211,16 +211,17 @@ fn process(
     };
     result.sheets = Some(prepared.report.sheets);
 
-    let project = prepared.session.project().clone();
-    let is_image = project
+    let is_image = prepared
+        .session
+        .project()
         .current_revision()
         .is_some_and(|r| matches!(r.source, DrawingSource::Image { .. }));
-    if !is_image && let Some(bytes) = prepared.session.current_drawing().map(<[u8]>::to_vec) {
-        match detect_sheets(engine, &project, &bytes, None) {
-            Ok((detection, sheets)) => {
-                result.detection = detection;
-                result.uncovered_text = sheets.iter().map(|s| s.uncovered_text).sum();
-                match store_proposals(&mut prepared.session, env, &sheets) {
+    if !is_image {
+        match detect_sheets(engine, &prepared.session, None) {
+            Ok(detection) => {
+                DETECTION.clone_into(&mut result.detection);
+                result.uncovered_text = detection.sheets.iter().map(|s| s.uncovered_text).sum();
+                match store_proposals(&mut prepared.session, env, &detection) {
                     Ok(count) => result.proposals = count,
                     Err(e) => result.errors.push(e.to_string()),
                 }
