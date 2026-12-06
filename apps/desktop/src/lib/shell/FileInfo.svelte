@@ -2,7 +2,8 @@
   /**
    * File > Info (ADR 0007, M3 decision 21, mockup "File view, project info", T3.16): what is
    * saved with the project. Part, the general tolerance and a summary of the other tolerance
-   * rules with the way to the Drawing tab, the drawing (file, revision, fingerprint), progress
+   * rules with the way to the Drawing tab, the drawing (file, revision, fingerprint, all
+   * revisions with the current one marked, A.20), progress
    * counts and the report header.
    * Edits go through undoable commands (`update_project_info`,
    * `update_report_info`, `update_revision_label`); counts come from Rust (`measurement_state`).
@@ -28,6 +29,7 @@
   import { view } from "$lib/stores/view.svelte";
   import { untrack } from "svelte";
   import GeneralToleranceOffer from "$lib/components/GeneralToleranceOffer.svelte";
+  import RevisionsInfo from "$lib/revision/RevisionsInfo.svelte";
   import CommandButton from "./CommandButton.svelte";
   import GeneralToleranceField from "./GeneralToleranceField.svelte";
 
@@ -231,6 +233,9 @@
               >
             </span>
           </div>
+          <!-- A.20: every revision of the drawing, the current one marked. -->
+          <h3 class="text-sm font-semibold">{m.info_revisions()}</h3>
+          <RevisionsInfo {projectStore} />
         </section>
       </div>
 

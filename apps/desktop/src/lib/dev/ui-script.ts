@@ -78,6 +78,8 @@ import { balloonTools } from "$lib/stores/balloon-tools.svelte";
 import { boxSelect } from "$lib/stores/box-select.svelte";
 import { devTools } from "./dev-tools.svelte";
 import { measurementStore } from "$lib/stores/measurement.svelte";
+import { revisionItems } from "$lib/revision/items";
+import { revisionStore } from "$lib/stores/revisions.svelte";
 import { documentStore } from "$lib/stores/document.svelte";
 import { EXPORT_FORMATS, REPORT_FORMATS, exportStore } from "$lib/stores/export.svelte";
 import { guideStore } from "$lib/stores/guide.svelte";
@@ -444,6 +446,18 @@ function gather(): SmokeReport {
         })
         .map((span) => span.textContent.trim()),
       width: window.innerWidth,
+    },
+    revisions: {
+      count: project?.revisions.length ?? 0,
+      current: project?.revisions.find((x) => x.id === project.current_revision)?.label ?? null,
+      import: revisionStore.import.state,
+      comparison: revisionStore.comparison !== null,
+      items: project
+        ? revisionItems(project).map((i) => `${i.kind}:${i.kind === "new" ? "-" : i.number}`)
+        : [],
+      states: (project?.characteristics ?? [])
+        .filter((c) => c.revision_state !== "unchanged")
+        .map((c) => ({ number: String(c.number), state: c.revision_state, status: c.status })),
     },
   };
 }

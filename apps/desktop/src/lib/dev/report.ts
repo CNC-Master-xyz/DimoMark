@@ -95,6 +95,19 @@ export interface SmokeReport {
     tall: string[];
     width: number;
   };
+  /**
+   * Drawing revisions (A.20): how many, the label of the current one, the state of the import
+   * dialog, whether the comparison is open, the items left to review (`kind:number`, `new` for a
+   * proposal) and the characteristics whose revision state is not `unchanged`.
+   */
+  revisions: {
+    count: number;
+    current: string | null;
+    import: string;
+    comparison: boolean;
+    items: string[];
+    states: { number: string; state: string; status: string }[];
+  };
 }
 
 function limitsText(l: ReportedLimits): string {

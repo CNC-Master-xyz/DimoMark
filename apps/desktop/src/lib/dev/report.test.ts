@@ -29,6 +29,14 @@ function empty(): SmokeReport {
     tools: { tool: "select", on: [] },
     limits: [],
     ribbon: { groups: [], more: false, tall: [], width: 1280 },
+    revisions: {
+      count: 1,
+      current: null,
+      import: "closed",
+      comparison: false,
+      items: [],
+      states: [],
+    },
   };
 }
 

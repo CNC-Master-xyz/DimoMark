@@ -29,6 +29,14 @@
   } from "./columns";
   import { isNumberingLocked, lockExplanation, refusalDetail } from "./refusal";
   import { moveStep, moveToGap } from "./reorder";
+  import {
+    STATE_FILTERS,
+    filterLabel,
+    passesFilter,
+    revisionStateLabel,
+    stateMarker,
+  } from "$lib/revision/items";
+  import { revisionStore } from "$lib/stores/revisions.svelte";
   import { RowVirtualizer } from "./virtual.svelte";
 
   interface Props {
@@ -49,7 +57,8 @@
   const AUTO_SCROLL_EDGE = 24;
 
   // TanStack Table holds the column model and the row model (placement order, D-21). There is
-  // no sorting or filtering: the order of the table is the numbering order.
+  // no sorting: the order of the table is the numbering order. After a revision import the rows
+  // can be filtered by revision state (A.20); the filter only hides rows.
   const features = tableFeatures({ columnSizingFeature });
   const helper = createColumnHelper<typeof features, Characteristic>();
   const columns = COLUMNS.map((spec) =>
@@ -62,7 +71,9 @@
     features,
     columns,
     get data() {
-      return project.characteristics as Characteristic[];
+      const filter = revisionStore.tableFilter;
+      const all = project.characteristics as Characteristic[];
+      return filter === "all" ? all : all.filter((c) => passesFilter(c, filter));
     },
     getRowId: (c: Characteristic) => c.id,
   });
@@ -668,6 +679,25 @@
   <header class="flex h-6 shrink-0 items-center gap-3 px-3 text-xs text-text-muted">
     <h2 class="font-semibold text-text">{m.table_label()}</h2>
     <span class="shrink-0">{m.table_count({ count: String(rows.length) })}</span>
+    {#if (project.project?.revisions.length ?? 0) > 1 || revisionStore.tableFilter !== "all"}
+      <!-- A.20: show only the rows of one revision state. -->
+      <label class="flex shrink-0 items-center gap-1">
+        {m.table_filter_revision()}
+        <select
+          class="h-5 rounded border border-border-strong bg-surface px-1 text-xs text-text"
+          data-field="revision-filter"
+          value={revisionStore.tableFilter}
+          onchange={(e) => {
+            const value = STATE_FILTERS.find((f) => f === e.currentTarget.value);
+            revisionStore.tableFilter = value ?? "all";
+          }}
+        >
+          {#each STATE_FILTERS as filter (filter)}
+            <option value={filter}>{filterLabel(filter)}</option>
+          {/each}
+        </select>
+      </label>
+    {/if}
     <span
       class="flex min-w-0"
       class:flex-1={notice !== null}
@@ -837,6 +867,15 @@
                       : lockExplanation(lock)}
                     aria-hidden="true">⠿</span
                   >
+                  {#if c.revision_state !== "unchanged"}
+                    <!-- A.20: the revision state, shape plus color. -->
+                    <span
+                      class="revision-mark pl-1 font-mono text-xs"
+                      data-state={c.revision_state}
+                      title={revisionStateLabel(c.revision_state)}
+                      >{stateMarker(c.revision_state)}</span
+                    >
+                  {/if}
                   <span class="flex-1 px-2 text-right font-semibold tabular-nums">{c.number}</span>
                   {@const ghost = numberingStore.ghosts[c.id]}
                   {#if ghost !== undefined}
@@ -889,6 +928,15 @@
 </div>
 
 <style>
+  .revision-mark[data-state="changed"] {
+    color: var(--dimo-accent-strong);
+  }
+  .revision-mark[data-state="new"] {
+    color: var(--dimo-success);
+  }
+  .revision-mark[data-state="removed"] {
+    color: var(--dimo-danger);
+  }
   .row {
     background: var(--dimo-surface);
     top: 0;

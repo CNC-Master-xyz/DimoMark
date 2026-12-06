@@ -32,6 +32,11 @@
   --dimo-balloon-region: #0057b8;
   --dimo-balloon-region-fill: rgb(0 87 184 / 0.08);
   --dimo-balloon-rejected: #6b7280;
+  /* Revision comparison (A.20): ink of the old and the new revision laid over each other, and
+     the outline of changed regions. On the white sheet too, so one value for both themes. */
+  --dimo-revision-old: #c2410c;
+  --dimo-revision-new: #0057b8;
+  --dimo-revision-changed: #7c3aed;
 }
 
 :root[data-theme="dark"] {

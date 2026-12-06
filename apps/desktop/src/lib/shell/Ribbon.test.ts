@@ -82,7 +82,7 @@ describe("tab bar and ribbon (ADR 0007, T3.15)", () => {
     flushSync();
     expect(view.tab).toBe("drawing");
     expect(view.current).toBe("drawing");
-    expect(groups()).toEqual(["sheet", "zones", "tolerances", "project"]);
+    expect(groups()).toEqual(["sheet", "zones", "tolerances", "revisions", "project"]);
     tab("measure").click();
     flushSync();
     expect(view.current).toBe("measure");

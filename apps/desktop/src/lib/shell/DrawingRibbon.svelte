@@ -19,6 +19,7 @@
 
   /**
    * Drawing tab (ADR 0007, mockup "Drawing tab"): sheet, zones and views, tolerances, project.
+   * Revisions (A.20): import a new revision of the drawing and compare it with the one before.
    * The sheet group starts with Adjust image, on for photo and scan drawings (R.20).
    * Decimal rules, company tables and the project balloon style open a small dialog
    * (`ProjectSettingsDialog`, T3.16).
@@ -108,6 +109,11 @@
   <CommandButton id="company_tables" size="large" />
 {/snippet}
 
+{#snippet revisions()}
+  <CommandButton id="new_revision" size="large" />
+  <CommandButton id="compare_revisions" size="large" />
+{/snippet}
+
 {#snippet project()}
   <CommandButton id="project_info" size="large" />
   <CommandButton id="project_balloon_style" size="large" />
@@ -119,6 +125,7 @@
     { id: "sheet", label: m.ribbon_group_sheet(), content: sheetGroup },
     { id: "zones", label: m.ribbon_group_zones(), content: zones },
     { id: "tolerances", label: m.ribbon_group_tolerances(), content: tolerances },
+    { id: "revisions", label: m.ribbon_group_revisions(), content: revisions },
     { id: "project", label: m.ribbon_group_project(), content: project },
   ]}
 />

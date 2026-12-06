@@ -30,6 +30,7 @@ import { guideStore } from "$lib/stores/guide.svelte";
 import { imageEditor } from "$lib/stores/image-editor.svelte";
 import { numberingStore } from "$lib/stores/numbering.svelte";
 import { projectStore } from "$lib/stores/project.svelte";
+import { revisionStore } from "$lib/stores/revisions.svelte";
 import { selection } from "$lib/stores/selection.svelte";
 import { settingsStore } from "$lib/stores/settings.svelte";
 import { setupStore } from "$lib/stores/setup.svelte";
@@ -452,6 +453,31 @@ export const COMMANDS = {
     // Part, drawing and report data have one home: File > Info (M3 decision 21, T3.18).
     run: () => {
       view.openFile("info");
+    },
+  },
+  // A.20: a new revision of the drawing and its comparison with the one before.
+  new_revision: {
+    label: () => m.cmd_new_revision(),
+    icon: icons.newRevision,
+    description: () => m.cmd_new_revision_desc(),
+    disabled: () =>
+      needIdle() ?? (revisionStore.import.state === "running" ? m.reason_busy() : null),
+    run: () => revisionStore.start(),
+  },
+  compare_revisions: {
+    label: () => m.cmd_compare_revisions(),
+    icon: icons.compareRevisions,
+    description: () => m.cmd_compare_revisions_desc(),
+    disabled: () =>
+      needProject() ??
+      ((projectStore.project?.revisions.length ?? 0) < 2 ? m.reason_one_revision() : null),
+    pressed: () => revisionStore.comparison !== null,
+    run: () => {
+      if (revisionStore.comparison !== null) {
+        return revisionStore.closeComparison();
+      }
+      view.set("drawing");
+      return revisionStore.openComparison();
     },
   },
   // T3.17, decision 23: the setup pane of a new project, opened again from the Drawing tab.

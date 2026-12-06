@@ -15,6 +15,7 @@ import ChevronLeft from "@lucide/svelte/icons/chevron-left";
 import CircleDot from "@lucide/svelte/icons/circle-dot";
 import Copy from "@lucide/svelte/icons/copy";
 import Crop from "@lucide/svelte/icons/crop";
+import FileDiff from "@lucide/svelte/icons/file-diff";
 import FileX from "@lucide/svelte/icons/file-x";
 import Printer from "@lucide/svelte/icons/printer";
 import X from "@lucide/svelte/icons/x";
@@ -34,6 +35,7 @@ import FileText from "@lucide/svelte/icons/file-text";
 import FilePlus from "@lucide/svelte/icons/file-plus";
 import FolderCheck from "@lucide/svelte/icons/folder-check";
 import FolderOpen from "@lucide/svelte/icons/folder-open";
+import GitCompare from "@lucide/svelte/icons/git-compare";
 import Grid3x3 from "@lucide/svelte/icons/grid-3x3";
 import Hash from "@lucide/svelte/icons/hash";
 import Info from "@lucide/svelte/icons/info";
@@ -87,6 +89,7 @@ export const icons = {
   checkSheet: ClipboardList,
   clearCell: Eraser,
   companyTables: Table2,
+  compareRevisions: GitCompare,
   decimalRules: Hash,
   delete: Trash2,
   drawView: SquareDashed,
@@ -100,6 +103,7 @@ export const icons = {
   moveLeft: ArrowLeft,
   moveRight: ArrowRight,
   newProject: FilePlus,
+  newRevision: FileDiff,
   numberingOptions: SlidersHorizontal,
   onlyFailed: CircleX,
   onlyMissing: CircleDashed,

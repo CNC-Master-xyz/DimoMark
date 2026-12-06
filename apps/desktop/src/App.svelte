@@ -16,6 +16,8 @@
   import { m } from "$lib/i18n";
   import { icons } from "$lib/icons";
   import MeasureView from "$lib/measure/MeasureView.svelte";
+  import RevisionCompare from "$lib/revision/RevisionCompare.svelte";
+  import RevisionImportDialog from "$lib/revision/RevisionImportDialog.svelte";
   import FilePage from "$lib/shell/FilePage.svelte";
   import ProjectSettingsDialog from "$lib/shell/ProjectSettingsDialog.svelte";
   import StatusBar from "$lib/shell/StatusBar.svelte";
@@ -26,6 +28,7 @@
   import { documentStore } from "$lib/stores/document.svelte";
   import { exportStore } from "$lib/stores/export.svelte";
   import { projectStore } from "$lib/stores/project.svelte";
+  import { revisionStore } from "$lib/stores/revisions.svelte";
   import { setupStore } from "$lib/stores/setup.svelte";
   import { view } from "$lib/stores/view.svelte";
   import { viewport } from "$lib/stores/viewport.svelte";
@@ -40,6 +43,11 @@
     measureUi.onlyMissing = false;
     measureUi.onlyFailed = false;
     view.paneTool = null;
+    untrack(() => {
+      // A.20: the revision filter and the comparison belong to the project they were set for.
+      revisionStore.tableFilter = "all";
+      void revisionStore.closeComparison();
+    });
   });
 
   // A project opened or created from the File page shows its drawing, so work can start
@@ -63,6 +71,7 @@
         // Listen to the project events first, then fetch the state, so nothing is missed.
         stops.push(await projectStore.connect());
         stops.push(await exportStore.connect());
+        stops.push(await revisionStore.connect());
       } catch {
         return; // Outside Tauri, for example in a plain browser.
       }
@@ -121,6 +130,8 @@
             <TablePanel />
           </div>
         </div>
+        <!-- A.20: the comparison of two drawing revisions covers the drawing while open. -->
+        <RevisionCompare />
         <!-- The setup pane of a new project takes the place of the properties pane (decision 23). -->
         <SetupPane sheetCount={projectStore.sheets.length} />
         <div
@@ -161,4 +172,5 @@
 <DeleteCharacteristicsDialog />
 <ProjectSettingsDialog />
 <ImageEditor />
+<RevisionImportDialog />
 <FirstRunDialog />
