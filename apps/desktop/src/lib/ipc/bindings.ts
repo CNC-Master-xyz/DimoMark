@@ -333,6 +333,18 @@ export const commands = {
 /**  Results, verdicts and approval. */
 "inspection_report" | null, CommandError>(__TAURI_INVOKE("profile_report")),
 	/**
+	 *  Lets the user choose a template workbook, reads it and lists its placeholders, repeated
+	 *  rows and problems (FR-EXP-05). Nothing in the project changes.
+	 */
+	openSpreadsheetTemplate: () => typedError<TemplateOpened, CommandError>(__TAURI_INVOKE("open_spreadsheet_template")),
+	/**
+	 *  Fills a copy of the open template with the values of the open project and writes it where
+	 *  the user says (FR-EXP-05). The template file is never changed.
+	 */
+	exportSpreadsheetTemplate: (request: TemplateExportRequest) => typedError<TemplateExported, CommandError>(__TAURI_INVOKE("export_spreadsheet_template", { request })),
+	/**  Forgets the open template. */
+	closeSpreadsheetTemplate: () => typedError<null, CommandError>(__TAURI_INVOKE("close_spreadsheet_template")),
+	/**
 	 *  The diagnostics text for "Copy diagnostics" (D-06, R.10). The frontend puts it on the
 	 *  clipboard.
 	 */
@@ -1962,6 +1974,25 @@ export type ExportRequest = {
 	open_after: boolean,
 };
 
+/**  Something in a sheet that cannot be moved with repeated rows. */
+export type Feature = 
+/**  An Excel table. */
+"table" | 
+/**  Cell comments. */
+"comments" | 
+/**  Form controls or embedded objects. */
+"objects" | 
+/**  Conditional formats, validations or sparklines of the extended kind. */
+"extended_rules" | 
+/**  Merged cells that start or end inside the repeated rows and reach outside. */
+"merged_rows" | 
+/**  Hyperlinks in the repeated rows. */
+"hyperlinks" | 
+/**  An array formula in the repeated rows. */
+"array_formula" | 
+/**  A chart or another drawing object that refers to cells. */
+"chart";
+
 /**  Confidence of one field. */
 export type FieldConfidence = {
 	/**  Which field. */
@@ -2756,6 +2787,14 @@ id: CharId } |
 /**  The proposal. */
 id: ProposalId };
 
+/**  A place in the template. */
+export type Location = {
+	/**  The sheet name. */
+	sheet: string,
+	/**  The cell such as `B7`, or `header/footer`. */
+	cell: string,
+};
+
 /**  Why numbering was locked (FR-BAL-10). */
 export type LockReason = 
 /**  The user locked it. */
@@ -3056,6 +3095,18 @@ export type PendingProposal = {
 /**  A share in permille, `0` to `1000`. Serialized as a JSON integer. */
 export type Permille = number;
 
+/**  A placeholder name used in the template. */
+export type PlaceholderUse = {
+	/**  The name in lower case. */
+	name: string,
+	/**  True if this version knows the name and it can be used where it is. */
+	known: boolean,
+	/**  How often it appears. */
+	count: number,
+	/**  Where it first appears. */
+	first: Location,
+};
+
 /**  A point in sheet space. */
 export type Point = {
 	/**  Distance from the left sheet edge in PDF user units. */
@@ -3072,6 +3123,37 @@ export type PreviewStage =
 "trim" | 
 /**  The sheet as the settings make it. */
 "result";
+
+/**  What is wrong with a template. */
+export type Problem = 
+/**
+ *  A name this version does not know, or a characteristic name outside the rows. The text
+ *  stays as it is.
+ */
+{ problem: "unknown_placeholder"; 
+/**  The name as written, lower case. */
+name: string; 
+/**  Where it is. */
+at: Location } | 
+/**  `{{` without a closing `}}`, or with something that is no name. The text stays. */
+{ problem: "bad_placeholder"; 
+/**  The text from the opening braces. */
+text: string; 
+/**  Where it is. */
+at: Location } | 
+/**  A placeholder cut by a change of font inside the cell. The cell stays as it is. */
+{ problem: "split_placeholder"; 
+/**  Where it is. */
+at: Location } | 
+/**
+ *  The sheet has characteristic rows and something that cannot be moved with them. The
+ *  export is refused.
+ */
+{ problem: "unsupported"; 
+/**  The sheet. */
+sheet: string; 
+/**  What it holds. */
+feature: Feature };
 
 /**
  *  A customer profile (data model "Profiles and data files", FR-SET-01).
@@ -4033,6 +4115,16 @@ export type Rotation =
 /**  270 degrees clockwise (90 counterclockwise). */
 "deg270";
 
+/**  A group of characteristic rows. */
+export type RowBlock = {
+	/**  The sheet. */
+	sheet: string,
+	/**  The first row, from 1. */
+	first_row: number,
+	/**  How many rows are repeated together. */
+	rows: number,
+};
+
 /**  Evaluation of one measured characteristic over all samples. */
 export type RowState = {
 	/**  The characteristic. */
@@ -4403,6 +4495,88 @@ export type TableUse =
 "fit" | 
 /**  A table of the user, stored in the project. */
 "custom";
+
+/**  What the user asked for. */
+export type TemplateExportRequest = {
+	/**  Language of the words and of the numbers inside longer texts (D-32). */
+	language: Language,
+	/**  After a successful export, open the file with the system default application. */
+	open_after: boolean,
+};
+
+/**  How an export of a template ended. */
+export type TemplateExported = 
+/**  The save dialog was cancelled; nothing was written. */
+{ result: "cancelled" } | 
+/**  Nothing was written. */
+{ result: "refused"; 
+/**  Why. */
+reason: TemplateReason; 
+/**  What is wrong, in English: diagnostic text for the "Details" line. */
+message: string } | 
+/**  The file was written. */
+{ result: "done"; 
+/**  File name of the written file, without the directory. */
+file_name: string; 
+/**
+ *  If the request asked to open the file and that failed: why. `null` if the file was
+ *  opened or not asked for.
+ */
+open_error: CommandError | null };
+
+/**  A template as the Export pane shows it. */
+export type TemplateInfo = {
+	/**  File name without directories. */
+	name: string,
+	/**  The worksheet names. */
+	sheets: string[],
+	/**  The placeholders in order of first appearance. */
+	placeholders: PlaceholderUse[],
+	/**  The groups of rows that are repeated for every characteristic. */
+	blocks: RowBlock[],
+	/**  What is wrong with the template, in the order it was found. */
+	problems: Problem[],
+	/**  True if a problem stops the export. */
+	blocked: boolean,
+};
+
+/**  Result of choosing a template file. */
+export type TemplateOpened = 
+/**  The file dialog was cancelled. */
+{ result: "cancelled" } | 
+/**  The file was refused; the template chosen before stays. */
+{ result: "refused"; 
+/**  Why, for the frontend to translate. */
+reason: TemplateReason; 
+/**  What is wrong, in English, naming the file: diagnostic text for the "Details" line. */
+message: string } | 
+/**  The template is read and waits for the export. */
+{ result: "opened"; 
+/**  What it holds. */
+info: TemplateInfo };
+
+/**  Why a template was refused or an export did not happen. */
+export type TemplateReason = 
+/**  Larger than 16 MiB. */
+"too_large" | 
+/**  An old `.xls`, a macro workbook, a binary workbook or a file with a password. */
+"unsupported" | 
+/**  Not an `.xlsx` file. */
+"not_spreadsheet" | 
+/**  The spreadsheet is damaged. */
+"damaged" | 
+/**  The file cannot be read from the disk. */
+"unreadable" | 
+/**  The template holds something that cannot be moved with repeated rows. */
+"blocked" | 
+/**  Repeating the rows would pass the last row of a sheet. */
+"too_many_rows" | 
+/**  No template is chosen. */
+"no_template" | 
+/**  The target is the template file itself. */
+"overwrites_template" | 
+/**  The template could not be filled for another reason. */
+"failed";
 
 /**  A report template, by id and version (FR-EXP-06, M3 decision 10). */
 export type TemplateRef = {

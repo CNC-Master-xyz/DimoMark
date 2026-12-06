@@ -153,13 +153,19 @@ pub fn dev_import_results() -> Option<PathBuf> {
 }
 
 /// Debug builds started with `DIMO_DEV_TEMPLATE`: the spreadsheet template of the next pick,
-/// skipping the open dialog (A.24).
+/// skipping the open dialog. A list separated by `;` is used in turn, the last file again after
+/// the list (A.24).
 pub fn dev_template() -> Option<PathBuf> {
-    if cfg!(debug_assertions) {
-        var("DIMO_DEV_TEMPLATE").map(PathBuf::from)
-    } else {
-        None
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    if !cfg!(debug_assertions) {
+        return None;
     }
+    let list = var("DIMO_DEV_TEMPLATE")?;
+    let paths: Vec<&str> = list.split(';').filter(|p| !p.is_empty()).collect();
+    let at = NEXT
+        .fetch_add(1, Ordering::Relaxed)
+        .min(paths.len().checked_sub(1)?);
+    paths.get(at).map(PathBuf::from)
 }
 
 /// The folder for `kind` (`cache`, `data` or `config`) below `DIMO_DEV_HOME` in debug builds,

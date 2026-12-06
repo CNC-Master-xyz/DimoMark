@@ -2,6 +2,7 @@
   import { fieldClass } from "$lib/ui/fields";
   import EmptyState from "$lib/components/EmptyState.svelte";
   import JobStatus from "$lib/components/JobStatus.svelte";
+  import SpreadsheetTemplateCard from "$lib/components/SpreadsheetTemplateCard.svelte";
   import { LOCALE_NAMES, m } from "$lib/i18n";
   import { icons } from "$lib/icons";
   import type { ExportFormat, PdfBalloons, Language } from "$lib/ipc/bindings";
@@ -191,5 +192,7 @@
         </li>
       {/each}
     </ul>
+
+    <SpreadsheetTemplateCard />
   {/if}
 </div>

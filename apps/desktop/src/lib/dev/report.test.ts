@@ -59,6 +59,16 @@ function empty(): SmokeReport {
     tools: { tool: "select", on: [] },
     limits: [],
     ribbon: { groups: [], more: false, tall: [], width: 1280 },
+    template: {
+      file: null,
+      placeholders: [],
+      unknown: [],
+      blocks: [],
+      problems: [],
+      blocked: false,
+      refused: null,
+      done: null,
+    },
   };
 }
 

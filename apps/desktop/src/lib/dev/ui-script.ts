@@ -84,6 +84,7 @@ import { guideStore } from "$lib/stores/guide.svelte";
 import { numberingStore } from "$lib/stores/numbering.svelte";
 import { resultImport } from "$lib/stores/result-import.svelte";
 import { profileStore } from "$lib/stores/profiles.svelte";
+import { templateStore } from "$lib/stores/spreadsheet-template.svelte";
 import { projectStore } from "$lib/stores/project.svelte";
 import { selection } from "$lib/stores/selection.svelte";
 import { settingsStore } from "$lib/stores/settings.svelte";
@@ -481,6 +482,18 @@ function gather(): SmokeReport {
         })
         .map((span) => span.textContent.trim()),
       width: window.innerWidth,
+    },
+    template: {
+      file: templateStore.info?.name ?? null,
+      placeholders: (templateStore.info?.placeholders ?? []).map((p) => p.name),
+      unknown: (templateStore.info?.placeholders ?? []).filter((p) => !p.known).map((p) => p.name),
+      blocks: (templateStore.info?.blocks ?? []).map(
+        (b) => `${b.sheet}:${String(b.first_row)}+${String(b.rows)}`,
+      ),
+      problems: (templateStore.info?.problems ?? []).map((p) => p.problem),
+      blocked: templateStore.info?.blocked ?? false,
+      refused: (templateStore.exportRefusal ?? templateStore.refusal)?.reason ?? null,
+      done: templateStore.done?.fileName ?? null,
     },
   };
 }
