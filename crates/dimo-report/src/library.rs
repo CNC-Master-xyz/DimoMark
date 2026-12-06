@@ -161,9 +161,8 @@ impl TemplateLibrary {
         if staging.exists() {
             fs::remove_dir_all(&staging).map_err(|e| unreadable(&staging, &e))?;
         }
-        let written = write_files(set, &staging).and_then(|()| {
-            fs::rename(&staging, &target).map_err(|e| unreadable(&target, &e))
-        });
+        let written = write_files(set, &staging)
+            .and_then(|()| fs::rename(&staging, &target).map_err(|e| unreadable(&target, &e)));
         if written.is_err() {
             let _ = fs::remove_dir_all(&staging);
         }
@@ -265,7 +264,10 @@ fn collect(
     if depth > MAX_DEPTH {
         return Err(TemplateProblem::new(
             TemplateReason::TooLarge,
-            format!("{} is nested deeper than {MAX_DEPTH} folders", dir.display()),
+            format!(
+                "{} is nested deeper than {MAX_DEPTH} folders",
+                dir.display()
+            ),
         ));
     }
     let mut entries: Vec<_> = fs::read_dir(dir)
@@ -396,7 +398,11 @@ mod tests {
         // a dot folder and a loose file.
         fs::create_dir_all(root.join("empty")).unwrap();
         fs::create_dir_all(root.join("broken")).unwrap();
-        fs::write(root.join("broken").join(MANIFEST), "id = \"x\"\nbogus = 1\n").unwrap();
+        fs::write(
+            root.join("broken").join(MANIFEST),
+            "id = \"x\"\nbogus = 1\n",
+        )
+        .unwrap();
         fs::create_dir_all(root.join("copy of acme")).unwrap();
         for (path, data) in acme().files() {
             fs::write(root.join("copy of acme").join(path), data).unwrap();
@@ -457,10 +463,7 @@ mod tests {
         let (dir, library) = library();
         let set = acme();
         library.install(&set).unwrap();
-        assert_eq!(
-            load_path(&library.dir().join("acme-forms")).unwrap(),
-            set
-        );
+        assert_eq!(load_path(&library.dir().join("acme-forms")).unwrap(), set);
         let pack_path = dir.path().join("one.dimopack");
         fs::write(&pack_path, write_pack(&[&set]).unwrap()).unwrap();
         assert_eq!(load_path(&pack_path).unwrap(), set);

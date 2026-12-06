@@ -19,13 +19,16 @@
 //!
 //! The rules behind the plan live in [`dimo_report::issue`].
 
-use dimo_core::{CommandError, Environment, Patch, Project, ReportInfo, Sha256Hex, Timestamp};
+use dimo_core::{
+    CommandError, Environment, Patch, Project, ReportInfo, Sha256Hex, TemplateRef, Timestamp,
+};
 use dimo_io::project::{ProjectFile, ProjectSession, sha256};
 use dimo_pdf::PdfEngine;
+use dimo_report::TemplateSet;
 use dimo_report::issue::IssueDefaults;
 
 use crate::plan::{plan, record_command};
-use crate::{ExportError, ExportFormat, RenderOptions, Source, prepare};
+use crate::{ExportError, ExportFormat, RenderOptions, Source, prepare_with};
 
 /// The drawing file of the current revision is not in the project.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -41,6 +44,10 @@ pub struct Snapshot {
     pub modified: Timestamp,
     /// The drawing file of the current revision, when the export needs it.
     pub drawing: Option<Vec<u8>>,
+    /// The template set of the user that reports render with (FR-EXP-07); `None` is the
+    /// bundled set. Held in the snapshot, so a job renders what was chosen even if the template
+    /// folder changes meanwhile.
+    pub template: Option<TemplateSet>,
 }
 
 impl Snapshot {
@@ -58,7 +65,15 @@ impl Snapshot {
             project: session.project().clone(),
             modified: session.modified(),
             drawing,
+            template: None,
         })
+    }
+
+    /// The snapshot with reports rendered by `template` (FR-EXP-07).
+    #[must_use]
+    pub fn with_template(mut self, template: Option<TemplateSet>) -> Self {
+        self.template = template;
+        self
     }
 
     /// A saved project file as it is on disk, without its journal (the command line tool);
@@ -78,6 +93,7 @@ impl Snapshot {
             project: file.project.clone(),
             modified: file.modified(),
             drawing,
+            template: None,
         })
     }
 
@@ -173,6 +189,7 @@ pub fn begin(
             printed,
             format,
             stamp: session.change_stamp(),
+            template: None,
         }),
         _ => None,
     };
@@ -254,7 +271,8 @@ pub fn produce<S: Sink>(
     let source = snapshot.source();
     let mut step = |step| sink.step(step).map_err(|Cancelled| ProduceError::Cancelled);
     step(Step::Building)?;
-    let prepared = prepare(&source, options).map_err(ProduceError::Export)?;
+    let prepared =
+        prepare_with(&source, options, snapshot.template.as_ref()).map_err(ProduceError::Export)?;
     step(Step::Rendering)?;
     let bytes = prepared
         .render(&source, options, pdf)
@@ -271,6 +289,8 @@ pub struct PendingIssue {
     format: ExportFormat,
     /// [`ProjectSession::change_stamp`] when the snapshot was taken.
     stamp: u64,
+    /// The template of the user the file is rendered with; `None` is the bundled set.
+    template: Option<TemplateRef>,
 }
 
 /// What became of a [`PendingIssue`].
@@ -300,6 +320,14 @@ impl PendingIssue {
         &self.printed
     }
 
+    /// The record names this template instead of the bundled one: the file is rendered with
+    /// the snapshot's [`Snapshot::template`] (FR-EXP-07).
+    #[must_use]
+    pub fn with_template(mut self, template: &TemplateSet) -> Self {
+        self.template = Some(crate::template_ref(template));
+        self
+    }
+
     /// Records the file with hash `output_sha256`, written by [`produce`], as issued: phase 3
     /// of the module docs. Locks the numbering if it is not locked yet, stores the printed
     /// report info and adds the [`dimo_core::IssuedReport`], all as one undo step. `session`
@@ -313,7 +341,13 @@ impl PendingIssue {
         if session.change_stamp() != self.stamp {
             return Ok(Recorded::ProjectChanged);
         }
-        let command = record_command(session.project(), &self.printed, self.format, output_sha256)?;
+        let command = record_command(
+            session.project(),
+            &self.printed,
+            self.format,
+            self.template.clone(),
+            output_sha256,
+        )?;
         Ok(Recorded::Done(session.execute(command, env)?))
     }
 }

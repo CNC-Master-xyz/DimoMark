@@ -348,3 +348,80 @@ fn a_saved_file_prints_like_the_open_project() {
     assert_eq!(from_file, from_session);
     assert_eq!(from_file.modified.as_str(), "2026-10-01T08:00:00Z");
 }
+
+/// A user template set in place of the bundled one (FR-EXP-07): the snapshot carries it, the
+/// file is rendered with it and an issued report records its id and version.
+#[test]
+fn a_report_of_a_user_template_is_rendered_and_recorded_with_it() {
+    let (mut session, mut env) = session();
+    let format = ExportFormat::InspectionReportXlsx;
+    let bundled = dimo_report::TemplateSet::bundled("dimo-default").unwrap();
+    let files = bundled.files().iter().map(|(path, bytes)| {
+        let bytes = if path == "template.toml" {
+            String::from_utf8(bytes.clone())
+                .unwrap()
+                .replace("id = \"dimo-default\"", "id = \"acme-copy\"")
+                .replace("version = 1", "version = 7")
+                .into_bytes()
+        } else {
+            bytes.clone()
+        };
+        (path.clone(), bytes)
+    });
+    let user = dimo_report::TemplateSet::from_user_files(files).unwrap();
+
+    let begun = begin(&mut session, &mut env, format, true, &defaults()).unwrap();
+    let pending = begun.pending.unwrap().with_template(&user);
+    let snapshot = begun.snapshot.with_template(Some(user.clone()));
+    let (mut with_user, mut without) = (Memory::default(), Memory::default());
+    let hash = produce(&snapshot, options(format), None, &mut with_user).unwrap();
+    produce(
+        &snapshot.clone().with_template(None),
+        options(format),
+        None,
+        &mut without,
+    )
+    .unwrap();
+    // The workbook is built from the labels of the set, which are the default ones here.
+    assert_eq!(with_user.file, without.file);
+    let mut again = Memory::default();
+    assert_eq!(
+        produce(&snapshot, options(format), None, &mut again).unwrap(),
+        hash
+    );
+
+    pending.record(&mut session, &mut env, hash).unwrap();
+    let issued = &session.project().issued_reports;
+    assert_eq!(
+        (issued[0].template.id.as_str(), issued[0].template.version),
+        ("acme-copy", 7)
+    );
+
+    // A set without the document is refused with a report error, nothing is written.
+    let doc = "[[documents]]\nname = \"check-sheet\"\nmain = \"main.typ\"\n";
+    let only_check = dimo_report::TemplateSet::from_user_files([
+        (
+            "template.toml".to_owned(),
+            format!("id = \"only-check\"\nversion = 1\n{doc}").into_bytes(),
+        ),
+        ("main.typ".to_owned(), b"= x".to_vec()),
+    ])
+    .unwrap();
+    let snapshot = Snapshot::of_session(&session, false)
+        .unwrap()
+        .with_template(Some(only_check));
+    let mut sink = Memory::default();
+    let refused = produce(
+        &snapshot,
+        options(ExportFormat::InspectionReportPdf),
+        None,
+        &mut sink,
+    );
+    assert!(matches!(
+        refused,
+        Err(ProduceError::Export(dimo_export::ExportError::Report(
+            dimo_report::ReportError::UnknownDocument { .. }
+        )))
+    ));
+    assert!(sink.file.is_none());
+}

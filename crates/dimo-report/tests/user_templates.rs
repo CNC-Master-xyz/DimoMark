@@ -14,8 +14,8 @@ use dimo_core::{Language, ReportKind};
 use dimo_report::library::{TemplateLibrary, load_path};
 use dimo_report::pack::{PACK_EXTENSION, read_pack, write_pack};
 use dimo_report::{
-    FormKind, FormModel, FormOptions, ReportError, ReportModel, ReportOptions,
-    TemplateReason, TemplateSet, render_form, render_report, render_xlsx,
+    FormKind, FormModel, FormOptions, ReportError, ReportModel, ReportOptions, TemplateReason,
+    TemplateSet, render_form, render_report, render_xlsx,
 };
 
 fn bundled_files() -> Vec<(String, Vec<u8>)> {
@@ -59,7 +59,9 @@ fn user_sets_are_checked_with_a_reason() {
     let cases: Vec<(&str, Vec<(String, Vec<u8>)>, Option<TemplateReason>)> = vec![
         (
             "valid",
-            manifest(&format!("id = \"ok\"\nversion = 1\nlabels = \"labels.toml\"\n{doc}")),
+            manifest(&format!(
+                "id = \"ok\"\nversion = 1\nlabels = \"labels.toml\"\n{doc}"
+            )),
             None,
         ),
         (
@@ -143,7 +145,9 @@ fn user_sets_are_checked_with_a_reason() {
         ),
         (
             "labels file missing",
-            manifest(&format!("id = \"ok\"\nversion = 1\nlabels = \"gone.toml\"\n{doc}")),
+            manifest(&format!(
+                "id = \"ok\"\nversion = 1\nlabels = \"gone.toml\"\n{doc}"
+            )),
             Some(TemplateReason::FileMissing),
         ),
         (
@@ -179,7 +183,10 @@ fn user_sets_are_checked_with_a_reason() {
             "file too large",
             {
                 let mut files = manifest(&format!("id = \"ok\"\nversion = 1\n{doc}"));
-                files.push(("big.bin".to_owned(), vec![0; dimo_report::MAX_FILE_BYTES + 1]));
+                files.push((
+                    "big.bin".to_owned(),
+                    vec![0; dimo_report::MAX_FILE_BYTES + 1],
+                ));
                 files
             },
             Some(TemplateReason::TooLarge),
@@ -225,8 +232,11 @@ fn a_user_copy_renders_the_same_report_in_every_format() {
             render_xlsx(&user, &model).expect("xlsx"),
             render_xlsx(&bundled, &model).expect("bundled xlsx")
         );
-        let form = FormModel::build(&project, &FormOptions::new(FormKind::FirstArticle, language))
-            .expect("form model");
+        let form = FormModel::build(
+            &project,
+            &FormOptions::new(FormKind::FirstArticle, language),
+        )
+        .expect("form model");
         assert_eq!(
             render_form(&user, &form).expect("form"),
             render_form(&user, &form).expect("form again")
@@ -315,10 +325,7 @@ fn a_broken_template_reports_file_and_line() {
     assert!(diagnostics[0].line.is_some());
     insta::assert_snapshot!(
         "broken_template_message",
-        error.to_string().replace(
-            |c: char| c.is_ascii_digit(),
-            "#"
-        )
+        error.to_string().replace(|c: char| c.is_ascii_digit(), "#")
     );
 }
 

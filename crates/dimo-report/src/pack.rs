@@ -22,9 +22,7 @@ use std::io::{Cursor, Read, Write};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, System, ZipArchive, ZipWriter};
 
-use crate::template::{
-    MAX_FILE_BYTES, MAX_SET_BYTES, TemplateProblem, TemplateReason, safe_path,
-};
+use crate::template::{MAX_FILE_BYTES, MAX_SET_BYTES, TemplateProblem, TemplateReason, safe_path};
 use crate::{MANIFEST, TemplateSet};
 
 /// File name extension of a pack, without the dot.
@@ -251,12 +249,7 @@ main = "report.typ"
         let found = read_pack(&bytes).unwrap();
         let reasons: Vec<_> = found
             .iter()
-            .map(|p| {
-                (
-                    p.folder.as_str(),
-                    p.set.as_ref().err().map(|e| e.reason),
-                )
-            })
+            .map(|p| (p.folder.as_str(), p.set.as_ref().err().map(|e| e.reason)))
             .collect();
         assert_eq!(
             reasons,
