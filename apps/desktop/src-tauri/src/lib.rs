@@ -4,6 +4,7 @@
 //! invoke handler and the generated TypeScript bindings, so both always agree (NFR-MNT-03).
 
 pub mod demo;
+pub mod detection;
 pub mod dev;
 pub mod diagnostics;
 pub mod dialogs;
@@ -146,7 +147,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             dev::dev_startup,
             dev::dev_report_frame_times,
             dev::dev_log,
-            placement::replace_balloons
+            placement::replace_balloons,
+            detection::start_detection,
+            detection::take_over_title_block
         ])
         .events(collect_events![
             ipc::JobProgress,
@@ -155,7 +158,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             session::ProjectLoaded,
             session::ProjectPatched,
             session::ProjectStatusChanged,
-            session::CloseRequested
+            session::CloseRequested,
+            detection::DetectionFinished
         ])
         .typ::<ipc::TileAddress>()
         .constant("TILE_SIZE", TILE_SIZE)

@@ -90,10 +90,18 @@ pub struct TypedCallout {
 /// project's tolerance settings, the shipped tables and the project's custom tables. If they do
 /// not load (which saving and opening prevent), the callout alone is read and a warning logged.
 pub fn interpreter(target: &RecognitionTarget) -> Box<dyn Interpreter + Send + Sync> {
+    settings_interpreter(&target.settings.tolerance, &target.custom_tables)
+}
+
+/// [`interpreter`] for tolerance settings and custom tables (id, file text) at hand: the
+/// detection job of A.12 reads callouts exactly as box select does.
+pub fn settings_interpreter(
+    settings: &dimo_core::ToleranceSettings,
+    custom_tables: &[(String, String)],
+) -> Box<dyn Interpreter + Send + Sync> {
     let engine = ToleranceEngine::of_project(
-        &target.settings.tolerance,
-        target
-            .custom_tables
+        settings,
+        custom_tables
             .iter()
             .map(|(id, text)| (id.as_str(), text.as_str())),
     );
