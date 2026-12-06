@@ -168,3 +168,49 @@ file, else empty. It is never the current date (FR-EXP-11).
 | `value` | Formatted number (`variable`), `ok` or `not_ok` (`attribute`), else empty |
 | `verdict` | `pass`, `fail`, `not_evaluated` or `missing` |
 | `comment` | Comment of the result |
+
+## Form documents
+
+Two more documents fill the same results into forms (FR-EXP-02, FR-EXP-03, D-31):
+
+```
+dimo-default/
+  forms.typ              parts shared by the two forms (field boxes, check boxes, signatures)
+  first-article.typ      document "first-article": first article inspection forms 1 to 3
+  initial-sample.typ     document "initial-sample": initial sample inspection report
+```
+
+The layout is DimoMark's own; every page carries a note that the form is a draft to be checked
+against the customer's requirements. Field numbers in brackets on the first article forms follow
+the usual field numbering of first article reports (FR-EXP-02), so the fields can be matched;
+the labels are DimoMark's own short wording. Fields the project has
+no data for print empty, to be filled in by hand.
+
+- **first-article**: form 1 (part and documents), form 2 (materials, processes and tests, the
+  material of the title block in the first line) and form 3 (characteristics and results) once
+  per sample, or once without results when the project has no samples.
+- **initial-sample**: a cover sheet (supplier, customer, part and drawing, reason for submission,
+  results by test area with the overall verdict as the dimensional result, customer decision,
+  remarks, signatures) and the dimensional results in column blocks of six samples with a column
+  for the customer.
+
+Spreadsheets: `dimo_report::render_form_xlsx` writes the same data, one sheet per form ("Form 1",
+"Form 2", "Form 3" or "Form 3 (n)" per sample; "Cover sheet" and "Dimensional results").
+
+### Form data
+
+The data file of a form is a separate format,
+[`docs/schema/form-data.schema.json`](../../docs/schema/form-data.schema.json), generated from
+`dimo_report::FormModel`. It holds every field of the report data above with the same meaning,
+built as for an inspection report, plus:
+
+| Field | Content |
+|---|---|
+| `format_version` | Number, currently `1` (`FORM_DATA_FORMAT_VERSION`), counted on its own |
+| `document` | `first_article` or `initial_sample` |
+| `drawing` | `number`, `material`, `general_tolerance` from the title block of the current revision (first sheet that has the field), `sheets` (number of current sheets). Without a general tolerance in the title block, the general tolerances of the project settings, such as `ISO 2768-1 m, ISO 2768-2 K` |
+| `rows[].sheet` | Sheet number from 1 of the characteristic's first balloon on the current revision, else of its first source region there, else empty |
+| `rows[].zone` | Drawing zone of that point, row letter then column number such as `C5`, empty without a zone grid |
+
+Labels of the forms are in the tables `forms`, `fai`, `isr` and `classifications` of the label
+file.

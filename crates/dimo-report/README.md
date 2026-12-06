@@ -20,6 +20,14 @@ Report templating and PDF rendering of inspection reports (D-30, FR-EXP-06).
   color; attribute results and verdicts are text with the same mark and fill. A4 landscape,
   repeated header rows and characteristic columns, blocks of six samples when there are more.
   Fixed document properties and ZIP times, so equal models give identical bytes.
+- `ReportDocument`: the documents a user can choose (check sheet, inspection report, first
+  article inspection, initial sample report). Not stored in projects; `issued_kind()` is the
+  stored `ReportKind` of an issued report and `None` for the forms, which cannot be issued yet.
+- `FormModel::build(&Project, &FormOptions)`, `render_form` and `render_form_xlsx` (FR-EXP-02,
+  FR-EXP-03, D-31): the first article inspection forms and the initial sample report. The
+  model is the inspection report model plus title block fields and the sheet and zone of each
+  row (`forms/`). Schema: `docs/schema/form-data.schema.json` (`form_data_schema_json`,
+  regenerate with `DIMO_UPDATE_SCHEMA=1 cargo test -p dimo-report --test forms`).
 - `TemplateSet`: a template folder with `template.toml`, a label file and Typst files. The
   bundled `dimo-default` set (`data/templates/dimo-default/`) is embedded at compile time.
 - `render_pdf(&TemplateSet, &RenderRequest)`: compiles one document with Typst 0.15 and returns
@@ -37,7 +45,9 @@ Tests: `tests/xlsx.rs` (snapshots of the unzipped XML parts in both languages, b
 output, 300 rows by 10 samples), `tests/report.rs` (data JSON snapshots in English and German, schema, column blocks,
 300 rows by 10 samples, byte identical renders; `DIMO_REPORT_SAMPLES_DIR=<dir>` keeps the
 rendered PDFs), `tests/render.rs` (renderer and sandbox). The extracted PDF text snapshots need
-PDFium and live in `crates/dimo-cli/tests/report_text.rs`.
+PDFium and live in `crates/dimo-cli/tests/report_text.rs`. `tests/forms.rs` covers the form
+data, workbooks and byte identical renders; the PDF text of the forms is in
+`crates/dimo-cli/tests/form_text.rs`.
 
 Rendering is not cancellable inside Typst; a report of 300 rows by 10 samples takes about
 0.2 s in a release build (`spikes/typst-report/RESULTS.md`), so callers cancel between steps.

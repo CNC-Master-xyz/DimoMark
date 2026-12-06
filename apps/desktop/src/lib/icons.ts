@@ -70,6 +70,8 @@ import Trash2 from "@lucide/svelte/icons/trash-2";
 import Undo2 from "@lucide/svelte/icons/undo-2";
 import ZoomIn from "@lucide/svelte/icons/zoom-in";
 import ZoomOut from "@lucide/svelte/icons/zoom-out";
+import BadgeCheck from "@lucide/svelte/icons/badge-check";
+import PackageCheck from "@lucide/svelte/icons/package-check";
 
 export type Icon = Component<LucideProps>;
 
@@ -139,4 +141,6 @@ export const icons = {
   zoneGrid: Grid3x3,
   zoomIn: ZoomIn,
   zoomOut: ZoomOut,
+  firstArticle: BadgeCheck,
+  initialSample: PackageCheck,
 } satisfies Record<string, Icon>;

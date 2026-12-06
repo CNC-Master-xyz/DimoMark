@@ -2,7 +2,7 @@
 source: crates/dimo-cli/tests/help.rs
 expression: "help(&[command])"
 ---
-Writes the check sheet or the inspection report of a saved project, not issued: nothing is recorded in the project
+Writes a report (check sheet, inspection report, first article forms or initial sample report) of a saved project, not issued: nothing is recorded in the project
 
 Usage: dimo report [OPTIONS] --template <TEMPLATE> --out <OUT> <PROJECT>
 
@@ -10,7 +10,7 @@ Arguments:
   <PROJECT>  The project file (`.dimo`) or folder
 
 Options:
-      --template <TEMPLATE>            The report: check-sheet or inspection-report
+      --template <TEMPLATE>            The report: check-sheet, inspection-report, first-article or initial-sample
       --format <FORMAT>                The file format: pdf or xlsx [default: pdf]
       --language <LANGUAGE>            Language of the report: en or de [default: en]
       --blank-columns <BLANK_COLUMNS>  Blank result columns of a check sheet without samples, 1 to 10 [default: 3]

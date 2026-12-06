@@ -85,7 +85,10 @@ pub(crate) fn record_command(
     format: ExportFormat,
     output_sha256: Sha256Hex,
 ) -> Result<Command, ExportError> {
-    let (kind, file_format) = format.report().ok_or(ExportError::NotAReport(format))?;
+    let (document, file_format) = format.report().ok_or(ExportError::NotAReport(format))?;
+    let kind = document
+        .issued_kind()
+        .ok_or(ExportError::NotIssuable(format))?;
     let file = IssuedFile {
         kind,
         format: file_format,
@@ -201,6 +204,16 @@ mod tests {
             record_command(&project, &project.report_info, ExportFormat::Csv, sha),
             Err(ExportError::NotAReport(ExportFormat::Csv))
         ));
+        // Schema 5 has no issued record for the forms (FR-EXP-02, FR-EXP-03).
+        for form in [
+            ExportFormat::FirstArticlePdf,
+            ExportFormat::InitialSampleXlsx,
+        ] {
+            assert!(matches!(
+                record_command(&project, &project.report_info, form, sha),
+                Err(ExportError::NotIssuable(f)) if f == form
+            ));
+        }
         let command = record_command(
             &project,
             &project.report_info,

@@ -1174,5 +1174,10 @@
   "error_profile_too_large": "The file is larger than 1 MB.",
   "error_profile_not_toml": "The file is not a valid profile file (TOML).",
   "error_profile_unknown_entry": "The file has a section or key that profiles do not have. Check it for typing mistakes.",
-  "error_profile_invalid_value": "The file has a value that a profile cannot have, for example an empty name."
+  "error_profile_invalid_value": "The file has a value that a profile cannot have, for example an empty name.",
+  "export_first_article_title": "First article inspection",
+  "cmd_first_article_desc": "First article inspection forms 1 to 3 with the measured values of every part. A draft to check against the customer's requirements.",
+  "export_initial_sample_title": "Initial sample report",
+  "cmd_initial_sample_desc": "Initial sample inspection report: a cover sheet and the dimensional results of every sample. A draft to check against the customer's requirements.",
+  "reason_form_not_issuable": "Forms cannot be issued yet. Use Save copy."
 }

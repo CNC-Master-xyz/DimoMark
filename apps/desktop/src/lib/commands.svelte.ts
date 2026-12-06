@@ -25,7 +25,7 @@ import {
 } from "$lib/shortcuts";
 import { balloonTools } from "$lib/stores/balloon-tools.svelte";
 import { documentStore } from "$lib/stores/document.svelte";
-import { exportStore } from "$lib/stores/export.svelte";
+import { canIssue, exportStore } from "$lib/stores/export.svelte";
 import { guideStore } from "$lib/stores/guide.svelte";
 import { imageEditor } from "$lib/stores/image-editor.svelte";
 import { resultImport } from "$lib/stores/result-import.svelte";
@@ -39,7 +39,7 @@ import { sheetRegions, type RegionTool } from "$lib/stores/sheet-regions.svelte"
 import { toleranceStore } from "$lib/stores/tolerance.svelte";
 import { view, type PaneTool } from "$lib/stores/view.svelte";
 import { viewport } from "$lib/stores/viewport.svelte";
-import type { ReportKind } from "$lib/ipc/bindings";
+import type { ReportDocument } from "$lib/ipc/bindings";
 
 export interface CommandDef {
   /** Short label (Paraglide message). */
@@ -83,7 +83,7 @@ const needCell = (): string | null =>
   needProject() ??
   (measureUi.activeRow === null || measureUi.activeSample === null ? m.reason_no_part() : null);
 
-function reportBusy(kind: ReportKind): string | null {
+function reportBusy(kind: ReportDocument): string | null {
   return (
     needProject() ??
     (exportStore.busy(exportStore.reportFormat(kind)) ? m.reason_export_running() : null)
@@ -572,6 +572,26 @@ export const COMMANDS = {
       exportStore.document = "inspection_report";
     },
   },
+  first_article: {
+    label: () => m.export_first_article_title(),
+    icon: icons.firstArticle,
+    description: () => m.cmd_first_article_desc(),
+    disabled: needProject,
+    pressed: () => exportStore.document === "first_article",
+    run: () => {
+      exportStore.document = "first_article";
+    },
+  },
+  initial_sample: {
+    label: () => m.export_initial_sample_title(),
+    icon: icons.initialSample,
+    description: () => m.cmd_initial_sample_desc(),
+    disabled: needProject,
+    pressed: () => exportStore.document === "initial_sample",
+    run: () => {
+      exportStore.document = "initial_sample";
+    },
+  },
   open_after_export: {
     label: () => m.cmd_open_after(),
     icon: icons.openAfter,
@@ -595,7 +615,9 @@ export const COMMANDS = {
     label: () => m.cmd_issue_report(),
     icon: icons.issueReport,
     description: () => m.cmd_issue_report_desc(),
-    disabled: () => reportBusy(exportStore.document),
+    disabled: () =>
+      reportBusy(exportStore.document) ??
+      (canIssue(exportStore.document) ? null : m.reason_form_not_issuable()),
     run: () => {
       view.set("export"); // The warnings before issuing are shown in the Report pane.
       return exportStore.startReport(exportStore.document, true);

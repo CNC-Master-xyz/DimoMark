@@ -14,13 +14,11 @@ use std::sync::atomic::AtomicBool;
 
 use dimo_core::Language;
 use dimo_core::Sha256Hex;
-use dimo_core::{
-    Command, FieldValue, Point, ProjectInfoField, ReportInfoField, ReportKind, ResultEntry,
-};
+use dimo_core::{Command, FieldValue, Point, ProjectInfoField, ReportInfoField, ResultEntry};
 use dimo_desktop::export::{ExportRequest, render, run_steps, take_snapshot};
 use dimo_desktop::report::{
-    ReportField, ReportView, checks, preview_bytes, print_snapshot, save_copy_snapshot,
-    write_print_file,
+    ReportDocument, ReportField, ReportView, checks, preview_bytes, print_snapshot,
+    save_copy_snapshot, write_print_file,
 };
 use dimo_desktop::session::AppSession;
 use dimo_pdf::tiles::{TileConfig, TileKey, TileService};
@@ -48,7 +46,7 @@ fn drawing() -> PathBuf {
         .join("../../../corpus/drawings/test_drawing_1.pdf")
 }
 
-fn view(kind: ReportKind, language: Language) -> ReportView {
+fn view(kind: ReportDocument, language: Language) -> ReportView {
     ReportView {
         kind,
         language,
@@ -56,11 +54,11 @@ fn view(kind: ReportKind, language: Language) -> ReportView {
     }
 }
 
-const VIEWS: [(ReportKind, Language); 4] = [
-    (ReportKind::CheckSheet, Language::En),
-    (ReportKind::CheckSheet, Language::De),
-    (ReportKind::InspectionReport, Language::En),
-    (ReportKind::InspectionReport, Language::De),
+const VIEWS: [(ReportDocument, Language); 4] = [
+    (ReportDocument::CheckSheet, Language::En),
+    (ReportDocument::CheckSheet, Language::De),
+    (ReportDocument::InspectionReport, Language::En),
+    (ReportDocument::InspectionReport, Language::De),
 ];
 
 /// Two characteristics with limits, two samples, three of four results, no report date.
@@ -173,7 +171,7 @@ fn preview_is_the_file_save_copy_writes() {
 fn preview_pages_render_as_tiles() {
     let Some(tiles) = service() else { return };
     let session = session(&tiles);
-    let view = view(ReportKind::InspectionReport, Language::En);
+    let view = view(ReportDocument::InspectionReport, Language::En);
     let bytes = preview_bytes(&save_copy_snapshot(&session, view).unwrap(), view).unwrap();
     let hash = Sha256Hex::of(&bytes);
     let doc = tiles.open_document(bytes).unwrap();
@@ -199,7 +197,7 @@ fn preview_pages_render_as_tiles() {
 fn checks_count_what_is_open_before_issuing() {
     let Some(tiles) = service() else { return };
     let mut session = session(&tiles);
-    let report = checks(&session, ReportKind::InspectionReport).unwrap();
+    let report = checks(&session, ReportDocument::InspectionReport).unwrap();
     assert!(report.warnings.open_results);
     assert_eq!((report.samples, report.rows), (2, 2));
     assert_eq!((report.missing_values, report.not_evaluated), (1, 0));
@@ -209,7 +207,7 @@ fn checks_count_what_is_open_before_issuing() {
         report.missing_fields,
         [ReportField::PartNumber, ReportField::ReportNumber]
     );
-    let sheet = checks(&session, ReportKind::CheckSheet).unwrap();
+    let sheet = checks(&session, ReportDocument::CheckSheet).unwrap();
     assert_eq!((sheet.missing_values, sheet.not_evaluated), (0, 0));
     assert!(!sheet.warnings.any());
 
@@ -225,7 +223,7 @@ fn checks_count_what_is_open_before_issuing() {
         })
         .unwrap();
     assert_eq!(
-        checks(&session, ReportKind::InspectionReport)
+        checks(&session, ReportDocument::InspectionReport)
             .unwrap()
             .missing_fields,
         Vec::<ReportField>::new()
@@ -238,7 +236,7 @@ fn checks_count_what_is_open_before_issuing() {
         })
         .unwrap();
     assert_eq!(
-        checks(&session, ReportKind::InspectionReport)
+        checks(&session, ReportDocument::InspectionReport)
             .unwrap()
             .missing_fields,
         [ReportField::CompanyName]
@@ -251,7 +249,7 @@ fn checks_count_what_is_open_before_issuing() {
 fn print_prints_the_preview_and_stores_the_date_like_save_copy() {
     let Some(tiles) = service() else { return };
     let mut session = session(&tiles);
-    let view = view(ReportKind::InspectionReport, Language::De);
+    let view = view(ReportDocument::InspectionReport, Language::De);
     let preview = preview_bytes(&save_copy_snapshot(&session, view).unwrap(), view).unwrap();
     let (name, start) = print_snapshot(&mut session, view).unwrap();
     assert!(start.date.is_some(), "the date was stored");
@@ -272,7 +270,7 @@ fn print_prints_the_preview_and_stores_the_date_like_save_copy() {
 fn preview_save_copy_print_and_issued_export_print_one_report_date() {
     let Some(tiles) = service() else { return };
     let mut session = session(&tiles);
-    let view = view(ReportKind::InspectionReport, Language::En);
+    let view = view(ReportDocument::InspectionReport, Language::En);
     let date = |project: &dimo_core::Project| project.report_info.report_date.clone();
     for stored in ["", "2026-01-05"] {
         session

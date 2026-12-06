@@ -1,0 +1,115 @@
+---
+source: crates/dimo-report/tests/forms.rs
+expression: workbook_text(&bytes)
+---
+=== Formular 1
+A1=Erstteilprüfung
+A2=Small Shop GmbH
+A3=Formular 1: Teil und Unterlagen
+A5=(1) Teilenummer | B5=BR-2041
+A6=(2) Benennung | B6=Bracket, left
+A7=(3) Seriennummer | B7=S-001, S-002, S-003
+A8=(4) Berichtsnummer | B8=IR-2026-031
+A10=(5) Änderungsstand Teil
+A11=(6) Zeichnungsnummer | B11=BR-2041-D
+A12=(7) Änderungsstand Zeichnung | B12=B
+A13=(8) Weitere Änderungen
+A14=(9) Fertigungsablauf
+A15=(10) Organisation | B15=Small Shop GmbH
+A16=(11) Lieferantennummer
+A17=(12) Bestellung | B17=PO 88-1203
+A18=(13) Einzelteil oder Baugruppe (Einzelteil / Baugruppe)
+A19=(14) Vollständig oder teilweise (Vollständig / Teilweise)
+A20=Basis-Teilenummer
+A21=Grund
+A23=Teile und Unterbaugruppen
+A24=(15) Teilenummer | B24=(16) Benennung | C24=(17) Teileart | D24=(18) Berichtsnummer
+B29=Name | C29=Datum | D29=Unterschrift
+A30=(19) Alle Merkmale nachgewiesen, (20) Datum | B30=A. Weber | C30=2026-10-09
+A31=(21) Geprüft von, (22) Datum | B31=P. Muster
+A32=(23) Freigabe Kunde, (24) Datum
+A34=Layout von DimoMark. Felder mit den Anforderungen des Kunden abgleichen.
+=== Formular 2
+A1=Erstteilprüfung
+A2=Small Shop GmbH
+A3=Formular 2: Werkstoffe, Verfahren und Prüfungen
+A5=(1) Teilenummer | B5=BR-2041
+A6=(2) Benennung | B6=Bracket, left
+A7=(3) Seriennummer | B7=S-001, S-002, S-003
+A8=(4) Berichtsnummer | B8=IR-2026-031
+A10=(5) Werkstoff oder Verfahren | B10=(6) Spezifikation | C10=(7) Code | D10=(8) Lieferant Sonderverfahren | E10=(9) Kundenfreigabe geprüft | F10=(10) Konformitätsbescheinigung
+A11=S235JR
+A18=(11) Funktionsprüfvorschrift | B18=(12) Abnahmebericht
+A23=(13) Bemerkungen
+A24=(14) Erstellt von | B24=A. Weber
+A25=(15) Datum | B25=2026-10-09
+A27=Layout von DimoMark. Felder mit den Anforderungen des Kunden abgleichen.
+=== Formular 3 (1)
+A1=Erstteilprüfung
+A2=Small Shop GmbH
+A3=Formular 3: Merkmale und Ergebnisse
+A5=(1) Teilenummer | B5=BR-2041
+A6=(2) Benennung | B6=Bracket, left
+A7=(3) Seriennummer | B7=S-001
+A8=(4) Berichtsnummer | B8=IR-2026-031
+A10=(5) Merkmal-Nr. | B10=(6) Lage | C10=(7) Einstufung | D10=(8) Anforderung | E10=Nennmaß | F10=Untere Grenze | G10=Obere Grenze | H10=Einheit | I10=(9) Ergebnis | J10=Methode / Prüfmittel | K10=(10) Prüfvorrichtung | L10=(11) Abweichungs-Nr. | M10=(12) Bemerkungen
+A11=1 | B11=Blatt 1, C5 | C11=⌀30 H7/Passung ISO 286 H7* | E11=30 | F11=30 | G11=30.021 | H11=mm | I11=30.01 | J11=CMM / Bore gauge 18-35
+A12=2 | B12=Blatt 1, A1 | C12=12.5 +0.1/-0.2/Zeichnung | E12=12.5 | F12=12.3 | G12=12.6 | H12=mm | I12=12.45 | J12=Caliper
+A13=3 | B13=Blatt 1, F8 | C13=45°/Allgemein ISO 2768-1 m | E13=45 | F13=44.5 | G13=45.5 | H13=° | I13=45.2
+A14=4 | B14=2X M8x1.25-6H | E14=✓ i.O. | J14=Thread plug gauge M8
+A15=5 | B15=Ra 1.6/Zeichnung | E15=1.6 | H15=mm | I15=0.8 | J15=Roughness tester
+A16=6 | B16=80/Keine Toleranz | E16=80 | F16=mm | I16=80.12
+A17=8 | B17=20.00/Dezimalstellen ±0,05 | E17=20 | F17=19.95 | G17=20.05 | H17=mm | I17=20
+A18=10 | B18=-0.5 offset/Manuell | E18=-0.5 | F18=-0.6 | G18=-0.4 | H18=in | I18=-0.5
+D20=* Grenzen aus einer Toleranztabelle im Entwurf, noch nicht verifiziert.
+C21=Zeichen | D21=✓ i.O.   ✗ n.i.O.   ○ Nicht bewertet   - Offen   leer: fehlt
+C22=Bemerkungen | D22=Parts deburred and cleaned./Thread checked with a plug gauge.
+A24=(13) Erstellt von | B24=A. Weber
+A25=(14) Datum | B25=2026-10-09
+A27=Layout von DimoMark. Felder mit den Anforderungen des Kunden abgleichen.
+=== Formular 3 (2)
+A1=Erstteilprüfung
+A2=Small Shop GmbH
+A3=Formular 3: Merkmale und Ergebnisse
+A5=(1) Teilenummer | B5=BR-2041
+A6=(2) Benennung | B6=Bracket, left
+A7=(3) Seriennummer | B7=S-002
+A8=(4) Berichtsnummer | B8=IR-2026-031
+A10=(5) Merkmal-Nr. | B10=(6) Lage | C10=(7) Einstufung | D10=(8) Anforderung | E10=Nennmaß | F10=Untere Grenze | G10=Obere Grenze | H10=Einheit | I10=(9) Ergebnis | J10=Methode / Prüfmittel | K10=(10) Prüfvorrichtung | L10=(11) Abweichungs-Nr. | M10=(12) Bemerkungen
+A11=1 | B11=Blatt 1, C5 | C11=⌀30 H7/Passung ISO 286 H7* | E11=30 | F11=30 | G11=30.021 | H11=mm | I11=30 | J11=CMM / Bore gauge 18-35
+A12=2 | B12=Blatt 1, A1 | C12=12.5 +0.1/-0.2/Zeichnung | E12=12.5 | F12=12.3 | G12=12.6 | H12=mm | I12=12.61 | J12=Caliper
+A13=3 | B13=Blatt 1, F8 | C13=45°/Allgemein ISO 2768-1 m | E13=45 | F13=44.5 | G13=45.5 | H13=° | I13=44.5
+A14=4 | B14=2X M8x1.25-6H | E14=✗ n.i.O. | J14=Thread plug gauge M8
+A15=5 | B15=Ra 1.6/Zeichnung | E15=1.6 | H15=mm | I15=1.6 | J15=Roughness tester
+A16=6 | B16=80/Keine Toleranz | E16=80 | F16=mm | I16=79.95
+A17=8 | B17=20.00/Dezimalstellen ±0,05 | E17=20 | F17=19.95 | G17=20.05 | H17=mm
+A18=10 | B18=-0.5 offset/Manuell | E18=-0.5 | F18=-0.6 | G18=-0.4 | H18=in | I18=-0.45
+D20=* Grenzen aus einer Toleranztabelle im Entwurf, noch nicht verifiziert.
+C21=Zeichen | D21=✓ i.O.   ✗ n.i.O.   ○ Nicht bewertet   - Offen   leer: fehlt
+C22=Bemerkungen | D22=Parts deburred and cleaned./Thread checked with a plug gauge.
+A24=(13) Erstellt von | B24=A. Weber
+A25=(14) Datum | B25=2026-10-09
+A27=Layout von DimoMark. Felder mit den Anforderungen des Kunden abgleichen.
+=== Formular 3 (3)
+A1=Erstteilprüfung
+A2=Small Shop GmbH
+A3=Formular 3: Merkmale und Ergebnisse
+A5=(1) Teilenummer | B5=BR-2041
+A6=(2) Benennung | B6=Bracket, left
+A7=(3) Seriennummer | B7=S-003
+A8=(4) Berichtsnummer | B8=IR-2026-031
+A10=(5) Merkmal-Nr. | B10=(6) Lage | C10=(7) Einstufung | D10=(8) Anforderung | E10=Nennmaß | F10=Untere Grenze | G10=Obere Grenze | H10=Einheit | I10=(9) Ergebnis | J10=Methode / Prüfmittel | K10=(10) Prüfvorrichtung | L10=(11) Abweichungs-Nr. | M10=(12) Bemerkungen
+A11=1 | B11=Blatt 1, C5 | C11=⌀30 H7/Passung ISO 286 H7* | E11=30 | F11=30 | G11=30.021 | H11=mm | I11=30.021 | J11=CMM / Bore gauge 18-35
+A12=2 | B12=Blatt 1, A1 | C12=12.5 +0.1/-0.2/Zeichnung | E12=12.5 | F12=12.3 | G12=12.6 | H12=mm | I12=12.3 | J12=Caliper
+A13=3 | B13=Blatt 1, F8 | C13=45°/Allgemein ISO 2768-1 m | E13=45 | F13=44.5 | G13=45.5 | H13=°
+A14=4 | B14=2X M8x1.25-6H | E14=✓ i.O. | J14=Thread plug gauge M8
+A15=5 | B15=Ra 1.6/Zeichnung | E15=1.6 | H15=mm | I15=1.7 | J15=Roughness tester
+A16=6 | B16=80/Keine Toleranz | E16=80 | F16=mm
+A17=8 | B17=20.00/Dezimalstellen ±0,05 | E17=20 | F17=19.95 | G17=20.05 | H17=mm | I17=19.94
+A18=10 | B18=-0.5 offset/Manuell | E18=-0.5 | F18=-0.6 | G18=-0.4 | H18=in | I18=-0.6
+D20=* Grenzen aus einer Toleranztabelle im Entwurf, noch nicht verifiziert.
+C21=Zeichen | D21=✓ i.O.   ✗ n.i.O.   ○ Nicht bewertet   - Offen   leer: fehlt
+C22=Bemerkungen | D22=Parts deburred and cleaned./Thread checked with a plug gauge.
+A24=(13) Erstellt von | B24=A. Weber
+A25=(14) Datum | B25=2026-10-09
+A27=Layout von DimoMark. Felder mit den Anforderungen des Kunden abgleichen.

@@ -13,10 +13,11 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use dimo_core::{DrawingSource, Language, ReportFormat, ReportKind};
+use dimo_core::{DrawingSource, Language, ReportFormat};
 use dimo_export::ExportFormat;
 use dimo_io::project::ProjectFile;
 use dimo_pdf::PdfEngine;
+use dimo_report::ReportDocument;
 use serde::Serialize;
 
 use crate::detect::{detect_sheets, store_proposals};
@@ -42,7 +43,7 @@ pub struct BatchOptions {
     /// The list and drawing exports to write for every project.
     pub exports: Vec<ExportFormat>,
     /// The reports to write for every project.
-    pub reports: Vec<ReportKind>,
+    pub reports: Vec<ReportDocument>,
     /// The file format of the reports.
     pub report_format: ReportFormat,
     /// Language of list headers and reports.

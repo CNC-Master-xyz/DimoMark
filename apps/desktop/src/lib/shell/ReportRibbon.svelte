@@ -2,7 +2,7 @@
   import { MAX_BLANK_COLUMNS } from "$lib/ipc/bindings";
   import { LOCALE_NAMES, m } from "$lib/i18n";
   import type { ReportFormat, Language } from "$lib/ipc/bindings";
-  import { exportStore } from "$lib/stores/export.svelte";
+  import { exportStore, formatPreference } from "$lib/stores/export.svelte";
   import { settingsStore, blankColumns, MIN_BLANK_COLUMNS } from "$lib/stores/settings.svelte";
   import CommandButton from "./CommandButton.svelte";
   import { RIBBON_FIELD_CLASS, RIBBON_LABEL_CLASS, fieldTitle } from "$lib/ui/fields";
@@ -21,11 +21,7 @@
   const LANGUAGES: readonly Language[] = ["en", "de"];
 
   const prefs = $derived(settingsStore.current.export);
-  const format = $derived(
-    exportStore.document === "check_sheet"
-      ? prefs.check_sheet_format
-      : prefs.inspection_report_format,
-  );
+  const format = $derived(prefs[formatPreference(exportStore.document)]);
 
   const blankReason = $derived(
     exportStore.document === "check_sheet" ? null : m.reason_check_sheet_only(),
@@ -33,12 +29,7 @@
 
   function setFormat(value: ReportFormat): void {
     void settingsStore.update({
-      export: {
-        ...prefs,
-        ...(exportStore.document === "check_sheet"
-          ? { check_sheet_format: value }
-          : { inspection_report_format: value }),
-      },
+      export: { ...prefs, [formatPreference(exportStore.document)]: value },
     });
   }
 </script>
@@ -46,6 +37,8 @@
 {#snippet documentGroup()}
   <CommandButton id="check_sheet" size="large" />
   <CommandButton id="inspection_report" size="large" />
+  <CommandButton id="first_article" size="large" />
+  <CommandButton id="initial_sample" size="large" />
 {/snippet}
 
 {#snippet options()}

@@ -55,26 +55,26 @@ const MAX_HEADER_PART: usize = 36;
 /// Print scale when the samples are printed in column blocks.
 const BLOCK_PRINT_SCALE: u16 = 60;
 
-const MARK_PASS: &str = "\u{2713}";
-const MARK_FAIL: &str = "\u{2717}";
-const MARK_NOT_EVALUATED: &str = "\u{25CB}";
-const MARK_OPEN: &str = "-";
+pub(crate) const MARK_PASS: &str = "\u{2713}";
+pub(crate) const MARK_FAIL: &str = "\u{2717}";
+pub(crate) const MARK_NOT_EVALUATED: &str = "\u{25CB}";
+pub(crate) const MARK_OPEN: &str = "-";
 
-const FILL_PASS: u32 = 0x00C6_EFCE;
-const FILL_FAIL: u32 = 0x00FF_C7CE;
-const FILL_NOT_EVALUATED: u32 = 0x00FF_EB9C;
-const FILL_OPEN: u32 = 0x00D9_D9D9;
-const FILL_HEAD: u32 = 0x00F2_F2F2;
+pub(crate) const FILL_PASS: u32 = 0x00C6_EFCE;
+pub(crate) const FILL_FAIL: u32 = 0x00FF_C7CE;
+pub(crate) const FILL_NOT_EVALUATED: u32 = 0x00FF_EB9C;
+pub(crate) const FILL_OPEN: u32 = 0x00D9_D9D9;
+pub(crate) const FILL_HEAD: u32 = 0x00F2_F2F2;
 
 /// Label texts of one language from the label file of a template set.
-struct Labels {
+pub(crate) struct Labels {
     template: String,
     language: &'static str,
-    table: toml::Table,
+    pub(crate) table: toml::Table,
 }
 
 impl Labels {
-    fn load(template: &TemplateSet, language: Language) -> Result<Self, ReportError> {
+    pub(crate) fn load(template: &TemplateSet, language: Language) -> Result<Self, ReportError> {
         let invalid = |message: String| ReportError::InvalidTemplate(message);
         let path = template.labels_file().ok_or_else(|| {
             invalid("the template set has no label file, needed for XLSX reports".into())
@@ -98,7 +98,7 @@ impl Labels {
         })
     }
 
-    fn missing(&self, key: &str) -> ReportError {
+    pub(crate) fn missing(&self, key: &str) -> ReportError {
         ReportError::MissingLabel {
             template: self.template.clone(),
             language: self.language,
@@ -106,7 +106,7 @@ impl Labels {
         }
     }
 
-    fn get(&self, key: &str) -> Result<&str, ReportError> {
+    pub(crate) fn get(&self, key: &str) -> Result<&str, ReportError> {
         self.table
             .get(key)
             .and_then(toml::Value::as_str)
@@ -114,7 +114,7 @@ impl Labels {
     }
 
     /// A label of a nested table such as `verdicts.pass`.
-    fn nested(&self, table: &str, key: &str) -> Result<&str, ReportError> {
+    pub(crate) fn nested(&self, table: &str, key: &str) -> Result<&str, ReportError> {
         self.table
             .get(table)
             .and_then(toml::Value::as_table)
@@ -123,12 +123,12 @@ impl Labels {
             .ok_or_else(|| self.missing(&format!("{table}.{key}")))
     }
 
-    fn verdict(&self, key: &str) -> Result<&str, ReportError> {
+    pub(crate) fn verdict(&self, key: &str) -> Result<&str, ReportError> {
         self.nested("verdicts", key)
     }
 
     /// A verdict label with its mark, such as `\u{2713} Pass`.
-    fn marked(&self, mark: &str, key: &str) -> Result<String, ReportError> {
+    pub(crate) fn marked(&self, mark: &str, key: &str) -> Result<String, ReportError> {
         Ok(format!("{mark} {}", self.verdict(key)?))
     }
 }
@@ -682,7 +682,7 @@ fn result_column(samples: usize) -> u16 {
     FIXED_COLUMNS + u16::try_from(samples).unwrap_or(u16::MAX - FIXED_COLUMNS)
 }
 
-fn bordered() -> Format {
+pub(crate) fn bordered() -> Format {
     Format::new()
         .set_border(FormatBorder::Thin)
         .set_align(FormatAlign::VerticalCenter)
@@ -707,7 +707,7 @@ fn write_count(sheet: &mut Worksheet, row: u32, col: u16, value: &str) -> Result
 /// The number format shows the stored decimal places and, for a result, the verdict `mark` as a
 /// literal suffix. Decimals a double cannot hold exactly, and text that is not a decimal, stay
 /// text. Empty text writes an empty bordered cell.
-fn write_decimal(
+pub(crate) fn write_decimal(
     sheet: &mut Worksheet,
     row: u32,
     col: u16,
@@ -748,7 +748,7 @@ fn write_decimal(
 }
 
 /// Joins the non empty parts with `separator`.
-fn join<S: AsRef<str>>(separator: &str, parts: impl IntoIterator<Item = S>) -> String {
+pub(crate) fn join<S: AsRef<str>>(separator: &str, parts: impl IntoIterator<Item = S>) -> String {
     parts
         .into_iter()
         .filter(|p| !p.as_ref().is_empty())
@@ -758,7 +758,7 @@ fn join<S: AsRef<str>>(separator: &str, parts: impl IntoIterator<Item = S>) -> S
 }
 
 /// A sheet name valid for a spreadsheet: at most 31 characters, none of `[]:*?/\`.
-fn sheet_name(title: &str) -> String {
+pub(crate) fn sheet_name(title: &str) -> String {
     title
         .chars()
         .filter(|c| !"[]:*?/\\".contains(*c))
@@ -767,13 +767,13 @@ fn sheet_name(title: &str) -> String {
 }
 
 /// Escapes `&` for the control codes of page headers and footers.
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     text.replace('&', "&&")
 }
 
 /// Escaped text of at most [`MAX_HEADER_PART`] characters (after escaping, so the whole header
 /// stays below the 255 characters Excel allows).
-fn cut(text: &str) -> String {
+pub(crate) fn cut(text: &str) -> String {
     let mut out = String::new();
     for c in text.chars() {
         let add = if c == '&' { 2 } else { 1 };

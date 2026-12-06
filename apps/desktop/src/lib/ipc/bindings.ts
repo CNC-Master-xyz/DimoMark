@@ -106,7 +106,7 @@ export const commands = {
 	 *  The warnings to confirm before report `kind` of the open project is exported as issued
 	 *  (M3 decision 17). They never block the export.
 	 */
-	reportExportWarnings: (kind: ReportKind) => typedError<ReportWarnings, CommandError>(__TAURI_INVOKE("report_export_warnings", { kind })),
+	reportExportWarnings: (kind: ReportDocument) => typedError<ReportWarnings, CommandError>(__TAURI_INVOKE("report_export_warnings", { kind })),
 	/**
 	 *  Renders the PDF of report `view` of the open project, as "Save copy" would write it today,
 	 *  and opens it for the `dimo://tile/...` route. Returns its content hash and page sizes; the
@@ -136,7 +136,7 @@ export const commands = {
 	 *  What to look at before report `kind` of the open project is issued: warnings with counts
 	 *  and empty header fields. Never blocks issuing.
 	 */
-	reportChecks: (kind: ReportKind) => typedError<ReportChecks, CommandError>(__TAURI_INVOKE("report_checks", { kind })),
+	reportChecks: (kind: ReportDocument) => typedError<ReportChecks, CommandError>(__TAURI_INVOKE("report_checks", { kind })),
 	/**
 	 *  Opens the PDF of report `view` of the open project with the system's PDF viewer for
 	 *  printing: the file "Save copy" would write, in the app's cache folder. Returns its file
@@ -311,7 +311,7 @@ export const commands = {
 	 *  profile. `report` is the report chosen on the Report tab, used as the template when the
 	 *  project has none.
 	 */
-	saveProjectAsProfile: (name: string, report: ReportKind) => typedError<ProfileSaved, CommandError>(__TAURI_INVOKE("save_project_as_profile", { name, report })),
+	saveProjectAsProfile: (name: string, report: ReportDocument) => typedError<ProfileSaved, CommandError>(__TAURI_INVOKE("save_project_as_profile", { name, report })),
 	/**
 	 *  What applying the library profile `id` to the open project would change and leave out,
 	 *  for the summary before the user confirms. Changes nothing.
@@ -328,10 +328,14 @@ export const commands = {
 	 *  none.
 	 */
 	profileReport: () => typedError<
-/**  Characteristic list with empty result columns for printing. */
+/**  Characteristic list with empty result columns for printing (D-30). */
 "check_sheet" | 
-/**  Results, verdicts and approval. */
-"inspection_report" | null, CommandError>(__TAURI_INVOKE("profile_report")),
+/**  Results, verdicts and approval (D-30). */
+"inspection_report" | 
+/**  First article inspection forms 1 to 3 (FR-EXP-02, D-31). */
+"first_article" | 
+/**  Initial sample inspection report with cover sheet and results (FR-EXP-03, D-31). */
+"initial_sample" | null, CommandError>(__TAURI_INVOKE("profile_report")),
 	/**
 	 *  The diagnostics text for "Copy diagnostics" (D-06, R.10). The frontend puts it on the
 	 *  clipboard.
@@ -381,6 +385,8 @@ export const events = {
 
 /* Constants */
 export const BALLOON_METRICS = {"box_padding_share":0.25,"circle_text_share":0.78,"digit_em":0.6,"flag_min_width_share":1.5,"flag_point_share":0.5,"font_share":0.5,"narrow_em":0.3,"units_per_mm":2.834645669291339} as const;
+
+export const ISSUABLE_REPORTS = ["check_sheet","inspection_report"] as const;
 
 export const MAX_BLANK_COLUMNS = 10 as const;
 
@@ -1894,7 +1900,15 @@ export type ExportFormat =
 /**  The inspection report as PDF (FR-EXP-04). */
 "inspection_report_pdf" | 
 /**  The inspection report as an Excel workbook. */
-"inspection_report_xlsx";
+"inspection_report_xlsx" | 
+/**  The first article inspection forms as PDF (FR-EXP-02). */
+"first_article_pdf" | 
+/**  The first article inspection forms as an Excel workbook. */
+"first_article_xlsx" | 
+/**  The initial sample inspection report as PDF (FR-EXP-03). */
+"initial_sample_pdf" | 
+/**  The initial sample inspection report as an Excel workbook. */
+"initial_sample_xlsx";
 
 /**  The export options used last, offered again in the export view. */
 export type ExportPreferences = {
@@ -1913,6 +1927,10 @@ export type ExportPreferences = {
 	inspection_report_format: ReportFormat,
 	/**  Open the written file with the system default application after a successful export. */
 	open_after_export: boolean,
+	/**  File format of the first article inspection forms. */
+	first_article_format: ReportFormat,
+	/**  File format of the initial sample inspection report. */
+	initial_sample_format: ReportFormat,
 };
 
 /**  Why an export failed. */
@@ -3759,6 +3777,17 @@ export type ReportChecks = {
 	missing_fields: ReportField[],
 };
 
+/**  A document of the bundled report template set. */
+export type ReportDocument = 
+/**  Characteristic list with empty result columns for printing (D-30). */
+"check_sheet" | 
+/**  Results, verdicts and approval (D-30). */
+"inspection_report" | 
+/**  First article inspection forms 1 to 3 (FR-EXP-02, D-31). */
+"first_article" | 
+/**  Initial sample inspection report with cover sheet and results (FR-EXP-03, D-31). */
+"initial_sample";
+
 /**  A report header field the Report tab asks for before issuing (T3.19). */
 export type ReportField = 
 /**  Part number (project info). */
@@ -3822,8 +3851,11 @@ export type ReportKind =
 
 /**  The report the Report tab shows or prints, with the options of a normal export. */
 export type ReportView = {
-	/**  Check sheet or inspection report. */
-	kind: ReportKind,
+	/**
+	 *  The document: check sheet, inspection report, first article forms or initial sample
+	 *  report.
+	 */
+	kind: ReportDocument,
 	/**  Language of the report (D-32). */
 	language: Language,
 	/**  Blank result columns of a check sheet without samples, 1 to 10 (M3 decision 12). */

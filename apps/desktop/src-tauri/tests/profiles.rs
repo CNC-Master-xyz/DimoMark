@@ -13,10 +13,11 @@ use std::sync::Arc;
 
 use dimo_core::{
     Command, InsertPolicy, LockReason, MultiInstance, NumberingStrategy, Profile, ProfileSetting,
-    ReportKind, SkipReason,
+    SkipReason,
 };
 use dimo_desktop::ipc::{CommandError, ProfileReason};
 use dimo_desktop::profiles;
+use dimo_desktop::report::ReportDocument;
 use dimo_desktop::session::AppSession;
 use dimo_io::profile_library::ProfileLibrary;
 use dimo_pdf::tiles::{TileConfig, TileService};
@@ -136,7 +137,15 @@ fn the_library_lists_saves_and_refuses() {
 #[test]
 fn the_editor_chooses_from_what_this_build_has() {
     let choices = profiles::choices().unwrap();
-    assert_eq!(choices.templates, ["check-sheet", "inspection-report"]);
+    assert_eq!(
+        choices.templates,
+        [
+            "check-sheet",
+            "inspection-report",
+            "first-article",
+            "initial-sample"
+        ]
+    );
     assert!(choices.general.iter().any(|o| o.text == "ISO 2768-mK"));
 }
 
@@ -171,7 +180,7 @@ fn applying_sets_the_project_and_undoes_in_one_step() {
     // The Report tab starts with the profile's template (FR-SET-01 templates).
     assert_eq!(
         profiles::report_of_project(&session),
-        Some(ReportKind::CheckSheet)
+        Some(ReportDocument::CheckSheet)
     );
 
     session.undo().unwrap();
@@ -272,9 +281,13 @@ fn saved_settings_come_back_when_applied() {
     let mut first = session(&tiles);
     profiles::apply(&mut first, &library, &id).unwrap();
 
-    let saved =
-        profiles::save_from_project(&first, &library, "Copy of A", ReportKind::InspectionReport)
-            .unwrap();
+    let saved = profiles::save_from_project(
+        &first,
+        &library,
+        "Copy of A",
+        ReportDocument::InspectionReport,
+    )
+    .unwrap();
     assert_eq!(saved.skipped, []);
     let mut second = session(&tiles);
     profiles::apply(&mut second, &library, &saved.id).unwrap();

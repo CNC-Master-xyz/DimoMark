@@ -120,7 +120,7 @@
               actions={[{ command: "place_tool" }]}
             />
           </div>
-        {:else if project.results.length === 0 && exportStore.document === "inspection_report"}
+        {:else if project.results.length === 0 && exportStore.document !== "check_sheet"}
           <div class="mx-auto mt-6 max-w-2xl rounded-xl border border-border bg-surface">
             <EmptyState
               size="inline"

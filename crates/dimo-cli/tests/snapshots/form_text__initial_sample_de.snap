@@ -1,0 +1,64 @@
+---
+source: crates/dimo-cli/tests/form_text.rs
+expression: text
+---
+--- page 1 ---
+Small Shop GmbH Erstmusterprüfbericht
+Teil Kunde Auftrag Zeichnungsdatei Änderungsstand SHA-256 Bericht-Nr. Datum Seite
+BR-2041 Bracket, left Example Machines Ltd PO 88-1203 bracket_rev-B.pdf B 3f9a1c0e5b7d24a8 IR-2026-031 2026-10-09 1 von 2
+SHA-256 der Zeichnungsdatei: 3f9a1c0e5b7d24a8c6e1f0b9d8a7c6e5f4d3c2b1a09f8e7d6c5b4a3928170615
+Lieferant Kunde
+Name Lieferantennummer Name Werk
+Small Shop GmbH Example Machines Ltd
+Teil und Zeichnung
+Teilenummer Benennung Zeichnungsnummer Änderungsstand Zeichnung Zeichnungsdatei
+BR-2041 Bracket, left BR-2041-D B bracket_rev-B.pdf
+Werkstoff Allgemeintoleranz Bestellung Lieferschein Gewicht
+S235JR ISO 2768-mK PO 88-1203
+Bericht-Nr. Datum Anzahl Muster Seriennummern
+IR-2026-031 2026-10-09 3 S-001, S-002, S-003
+Grund der Vorlage
+Neues Teil Produktänderung Änderung Verfahren oder Standort Neuer Lieferant Neues oder geändertes Werkzeug Lange Lieferpause Sonstiges
+Ergebnisse nach Prüfbereich Entscheidung Kunde
+Ergebnis Freigegeben
+Prüfbereich Lieferant Ergebnis Kunde Kommentar Freigegeben mit Auflagen
+Maße n.i.O. Einzelheiten auf den folgenden Seiten. Abgelehnt, neue Muster nötig
+Werkstoff
+Name Datum Unterschrift
+Funktion
+Lieferant: Geprüft von A. Weber 2026-10-09
+Aussehen und Oberfläche
+Zuverlässigkeit Lieferant: Freigegeben
+P. Muster
+von
+Prozessfähigkeit
+Dokumente und
+Bescheinigungen Kunde: Entschieden von
+Bemerkungen
+Parts deburred and cleaned.
+Thread checked with a plug gauge.
+Layout von DimoMark. Felder mit den Anforderungen des Kunden abgleichen.
+--- page 2 ---
+Small Shop GmbH Erstmusterprüfbericht
+Teil Kunde Auftrag Zeichnungsdatei Änderungsstand SHA-256 Bericht-Nr. Datum Seite
+BR-2041 Bracket, left Example Machines Ltd PO 88-1203 bracket_rev-B.pdf B 3f9a1c0e5b7d24a8 IR-2026-031 2026-10-09 2 von 2
+Maßergebnisse
+Untere Obere Methode / Teil 1 Teil 2 Teil 3
+Nr. Anforderung Nennmaß Grenze Grenze Einheit Regel Prüfmittel S-001 S-002 S-003 Ergebnis Kunde
+*
+1 Ø30 H7 30 30,000 30,021 mm Passung CMM 30,010 30,000 30,021
+ISO 286 H7 Bore gauge 18-35
+2 12.5 +0.1/-0.2 12,5 12,3 12,6 mm Zeichnung Caliper 12,45 12,61 12,30
+3 45° 45 44,5 45,5 ° Allgemein 45,2 44,5
+ISO 2768-1 m
+4 2X M8x1.25-6H Thread plug gauge i.O. n.i.O. i.O.
+M8
+5 Ra 1.6 1,6 mm Zeichnung Roughness tester 0,8 1,6 1,7
+6 80 80 mm Keine 80,12 79,95
+Toleranz
+8 20.00 20,00 19,95 20,05 mm Dezimalstellen 20,00 19,94
+±0,05
+10 -0.5 offset -0,5 -0,6 -0,4 in Manuell -0,50 -0,45 -0,6
+*
+Grenzen aus einer Toleranztabelle im Entwurf, noch nicht verifiziert.
+Zeichen: i.O. n.i.O. Nicht bewertet Offen leer: fehlt

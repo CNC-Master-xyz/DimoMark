@@ -305,3 +305,53 @@ pub fn large(rows: u32, samples: usize) -> Project {
     }
     project
 }
+
+/// `project` with what the forms print from the drawing (A.23, FR-EXP-02, FR-EXP-03): title
+/// block fields, a zone grid on the sheet and balloons for the first three characteristics in
+/// placement order. The others have no balloon and no source region, so their location is
+/// empty.
+pub fn with_drawing_details(mut project: Project) -> Project {
+    use dimo_core::{
+        Balloon, BalloonId, BalloonStyleOverride, Point, TitleBlock, TitleBlockField,
+        TitleBlockKey, ZoneGrid,
+    };
+    let mut env = FixedEnvironment::new();
+    // Distinct ids from those of the fixture: skip ahead in the same sequence.
+    for _ in 0..200 {
+        env.new_uuid();
+    }
+    let revision = project.revisions.first_mut().expect("revision");
+    let sheet = revision.sheets.first_mut().expect("sheet");
+    sheet.zone_grid = Some(ZoneGrid::default_for(sheet.size));
+    let field = |key, text: &str| TitleBlockField {
+        key,
+        text: text.into(),
+        region: None,
+        confidence: None,
+    };
+    sheet.title_block = Some(TitleBlock {
+        region: None,
+        fields: vec![
+            field(TitleBlockKey::PartNumber, "BR-2041-D"),
+            field(TitleBlockKey::Material, "S235JR"),
+            field(TitleBlockKey::GeneralTolerance, "ISO 2768-mK"),
+        ],
+    });
+    let sheet_id = sheet.id;
+    let positions = [(100.0, 100.0), (600.0, 400.0), (1100.0, 800.0)];
+    let balloons: Vec<Balloon> = project
+        .characteristics
+        .iter()
+        .zip(positions)
+        .map(|(c, (x, y))| Balloon {
+            id: BalloonId::from_uuid(env.new_uuid()),
+            characteristic: c.id,
+            sheet: sheet_id,
+            position: Point { x, y },
+            anchor: Point { x, y },
+            style: BalloonStyleOverride::default(),
+        })
+        .collect();
+    project.balloons = balloons;
+    project
+}

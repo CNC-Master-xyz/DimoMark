@@ -1,0 +1,62 @@
+---
+source: crates/dimo-cli/tests/form_text.rs
+expression: text
+---
+--- page 1 ---
+Small Shop GmbH Initial sample inspection report
+Part Customer Order Drawing file Revision SHA-256 Report no. Date Page
+BR-2041 Bracket, left Example Machines Ltd PO 88-1203 bracket_rev-B.pdf B 3f9a1c0e5b7d24a8 IR-2026-031 2026-10-09 1 of 2
+SHA-256 of the drawing file: 3f9a1c0e5b7d24a8c6e1f0b9d8a7c6e5f4d3c2b1a09f8e7d6c5b4a3928170615
+Supplier Customer
+Name Supplier code Name Plant
+Small Shop GmbH Example Machines Ltd
+Part and drawing
+Part number Part name Drawing number Drawing revision Drawing file
+BR-2041 Bracket, left BR-2041-D B bracket_rev-B.pdf
+Material General tolerance Order Delivery note Weight
+S235JR ISO 2768-mK PO 88-1203
+Report no. Date Number of samples Serial numbers
+IR-2026-031 2026-10-09 3 S-001, S-002, S-003
+Reason for submission
+New part Product change Process or site change New supplier New or changed tool Long production break Other
+Results by test area Customer decision
+Customer Approved
+Test area Supplier result result Comment Approved with conditions
+Dimensions Fail Details on the following pages. Rejected, new samples needed
+Material
+Name Date Signature
+Function
+Supplier: Inspected by A. Weber 2026-10-09
+Appearance and surface
+Reliability
+Supplier: Approved by P. Muster
+Process capability
+Documents and
+certificates Customer: Decided by
+Remarks
+Parts deburred and cleaned.
+Thread checked with a plug gauge.
+DimoMark layout. Check the fields against the requirements of your customer.
+--- page 2 ---
+Small Shop GmbH Initial sample inspection report
+Part Customer Order Drawing file Revision SHA-256 Report no. Date Page
+BR-2041 Bracket, left Example Machines Ltd PO 88-1203 bracket_rev-B.pdf B 3f9a1c0e5b7d24a8 IR-2026-031 2026-10-09 2 of 2
+Dimensional results
+Lower Upper Part 1 Part 2 Part 3
+No. Requirement Nominal limit limit Unit Rule Method / gauge S-001 S-002 S-003 Result Customer
+*
+1 Ø30 H7 30 30.000 30.021 mm Fit CMM 30.010 30.000 30.021
+ISO 286 H7 Bore gauge 18-35
+2 12.5 +0.1/-0.2 12.5 12.3 12.6 mm Drawing Caliper 12.45 12.61 12.30
+3 45° 45 44.5 45.5 ° General 45.2 44.5
+ISO 2768-1 m
+4 2X M8x1.25-6H Thread plug gauge OK Not OK OK
+M8
+5 Ra 1.6 1.6 mm Drawing Roughness tester 0.8 1.6 1.7
+6 80 80 mm No tolerance 80.12 79.95
+8 20.00 20.00 19.95 20.05 mm Decimals 20.00 19.94
+±0.05
+10 -0.5 offset -0.5 -0.6 -0.4 in Manual -0.50 -0.45 -0.6
+*
+Limits from a draft tolerance table, not yet verified.
+Marks: Pass Fail Not evaluated Open empty: missing

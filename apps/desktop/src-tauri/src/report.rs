@@ -24,8 +24,9 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use dimo_core::ReportFormat;
 use dimo_core::Sha256Hex;
-use dimo_core::{ReportFormat, ReportKind};
+pub use dimo_report::ReportDocument;
 pub use dimo_report::issue::{ReportChecks, ReportField};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -49,8 +50,9 @@ const OPEN_PREVIEWS: usize = 4;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub struct ReportView {
-    /// Check sheet or inspection report.
-    pub kind: ReportKind,
+    /// The document: check sheet, inspection report, first article forms or initial sample
+    /// report.
+    pub kind: ReportDocument,
     /// Language of the report (D-32).
     pub language: Language,
     /// Blank result columns of a check sheet without samples, 1 to 10 (M3 decision 12).
@@ -71,6 +73,16 @@ impl ReportView {
             open_after: false,
         }
     }
+}
+
+/// The report documents that can be exported as issued, in menu order (published to the
+/// frontend as `ISSUABLE_REPORTS`). Schema 5 records issued check sheets and inspection reports
+/// only, so the first article forms and the initial sample report are not among them.
+pub fn issuable_reports() -> Vec<ReportDocument> {
+    ReportDocument::ALL
+        .into_iter()
+        .filter(|d| d.issued_kind().is_some())
+        .collect()
 }
 
 /// The snapshot "Save copy" of `view` would export, without changing the project: the report
@@ -137,13 +149,14 @@ pub async fn report_preview(
     .await
 }
 
-/// The checks of report `kind` of the project open in `session`.
-pub fn checks(session: &AppSession, kind: ReportKind) -> Result<ReportChecks, CommandError> {
+/// The checks of report `kind` of the project open in `session`. The forms print results like
+/// the inspection report and get its checks.
+pub fn checks(session: &AppSession, kind: ReportDocument) -> Result<ReportChecks, CommandError> {
     let project = session.project().ok_or(CommandError::NoProject)?;
     let changed = session.changed_since_issued_report()?;
     Ok(dimo_report::issue::report_checks(
         project,
-        kind,
+        kind.results_kind(),
         &changed,
         &session.issue_defaults(),
     )?)
@@ -153,7 +166,10 @@ pub fn checks(session: &AppSession, kind: ReportKind) -> Result<ReportChecks, Co
 /// and empty header fields. Never blocks issuing.
 #[tauri::command]
 #[specta::specta]
-pub async fn report_checks(app: AppHandle, kind: ReportKind) -> Result<ReportChecks, CommandError> {
+pub async fn report_checks(
+    app: AppHandle,
+    kind: ReportDocument,
+) -> Result<ReportChecks, CommandError> {
     with_session(app, move |_, session| checks(session, kind)).await
 }
 
@@ -258,7 +274,7 @@ mod tests {
 
     #[test]
     fn save_copy_is_a_plain_pdf_export() {
-        for kind in [ReportKind::CheckSheet, ReportKind::InspectionReport] {
+        for kind in ReportDocument::ALL {
             let view = ReportView {
                 kind,
                 language: Language::De,

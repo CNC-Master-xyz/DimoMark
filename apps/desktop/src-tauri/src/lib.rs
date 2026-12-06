@@ -142,6 +142,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .constant("BALLOON_METRICS", dimo_core::BALLOON_METRICS)
         // Largest number of blank result columns of a check sheet (M3 decision 12).
         .constant("MAX_BLANK_COLUMNS", dimo_report::MAX_BLANK_COLUMNS)
+        // The report documents the project can record as issued; the forms cannot (A.23).
+        .constant("ISSUABLE_REPORTS", report::issuable_reports())
 }
 
 /// Writes the TypeScript bindings of `builder` to `path`.

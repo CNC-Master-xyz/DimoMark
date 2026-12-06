@@ -1,0 +1,70 @@
+---
+source: crates/dimo-report/tests/forms.rs
+expression: workbook_text(&bytes)
+---
+=== Cover sheet
+A1=Initial sample inspection report
+A2=Small Shop GmbH
+A3=Cover sheet
+A5=Supplier: Name | B5=Small Shop GmbH
+A6=Supplier: Supplier code
+A7=Customer: Name | B7=Example Machines Ltd
+A8=Customer: Plant
+A9=Part number | B9=BR-2041
+A10=Part name | B10=Bracket, left
+A11=Drawing number | B11=BR-2041-D
+A12=Drawing revision | B12=B
+A13=Drawing file | B13=bracket_rev-B.pdf
+A14=Material | B14=S235JR
+A15=General tolerance | B15=ISO 2768-mK
+A16=Order | B16=PO 88-1203
+A17=Delivery note
+A18=Weight
+A19=Report no. | B19=IR-2026-031
+A20=Date | B20=2026-10-09
+A21=Number of samples | B21=3
+A22=Serial numbers | B22=S-001, S-002, S-003
+A24=Reason for submission
+A25=New part
+A26=Product change
+A27=Process or site change
+A28=New supplier
+A29=New or changed tool
+A30=Long production break
+A31=Other
+A33=Results by test area
+A34=Test area | B34=Supplier result | C34=Customer result | D34=Comment
+A35=Dimensions | B35=✗ Fail | C35=Details on the following pages.
+A36=Material
+A37=Function
+A38=Appearance and surface
+A39=Reliability
+A40=Process capability
+A41=Documents and certificates
+A43=Customer decision
+A44=Approved
+A45=Approved with conditions
+A46=Rejected, new samples needed
+A48=Remarks | B48=Parts deburred and cleaned./Thread checked with a plug gauge.
+B50=Name | C50=Date | D50=Signature
+A51=Supplier: Inspected by | B51=A. Weber | C51=2026-10-09
+A52=Supplier: Approved by | B52=P. Muster
+A53=Customer: Decided by
+A55=DimoMark layout. Check the fields against the requirements of your customer.
+=== Dimensional results
+A1=Initial sample inspection report
+A2=Small Shop GmbH
+A3=Dimensional results
+A5=No. | B5=Requirement | C5=Nominal | D5=Lower limit | E5=Upper limit | F5=Unit | G5=Rule | H5=Method / gauge | I5=Part 1/S-001 | J5=Part 2/S-002 | K5=Part 3/S-003 | L5=Result | M5=Customer
+A6=1 | B6=⌀30 H7 | C6=30 | D6=30 | E6=30.021 | F6=mm | G6=Fit ISO 286 H7* | H6=CMM / Bore gauge 18-35 | I6=30.01 | J6=30 | K6=30.021 | L6=✓ Pass
+A7=2 | B7=12.5 +0.1/-0.2 | C7=12.5 | D7=12.3 | E7=12.6 | F7=mm | G7=Drawing | H7=Caliper | I7=12.45 | J7=12.61 | K7=12.3 | L7=✗ Fail
+A8=3 | B8=45° | C8=45 | D8=44.5 | E8=45.5 | F8=° | G8=General ISO 2768-1 m | H8=45.2 | J8=44.5 | K8=- Open
+A9=4 | B9=2X M8x1.25-6H | C9=Thread plug gauge M8 | I9=✓ OK | J9=✗ Not OK | K9=✓ OK | L9=✗ Fail
+A10=5 | B10=Ra 1.6 | C10=1.6 | F10=mm | G10=Drawing | H10=Roughness tester | I10=0.8 | J10=1.6 | K10=1.7 | L10=✗ Fail
+A11=6 | B11=80 | C11=80 | D11=mm | G11=No tolerance | H11=80.12 | J11=79.95 | K11=- Open
+A12=8 | B12=20.00 | C12=20 | D12=19.95 | E12=20.05 | F12=mm | G12=Decimals ±0.05 | H12=20 | J12=19.94 | L12=✗ Fail
+A13=10 | B13=-0.5 offset | C13=-0.5 | D13=-0.6 | E13=-0.4 | F13=in | G13=Manual | H13=-0.5 | J13=-0.45 | K13=-0.6 | L13=✓ Pass
+D15=* Limits from a draft tolerance table, not yet verified.
+C16=Marks | D16=✓ Pass   ✗ Fail   ○ Not evaluated   - Open   empty: missing
+C17=Remarks | D17=Parts deburred and cleaned./Thread checked with a plug gauge.
+A19=DimoMark layout. Check the fields against the requirements of your customer.

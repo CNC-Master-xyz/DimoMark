@@ -314,6 +314,9 @@ mod tests {
             [
                 "blank_columns",
                 "check_sheet_format",
+                // File formats of the forms (A.23), no personal data.
+                "first_article_format",
+                "initial_sample_format",
                 "inspection_report_format",
                 "language",
                 "open_after_export",

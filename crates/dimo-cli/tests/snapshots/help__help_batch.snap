@@ -12,7 +12,7 @@ Arguments:
 Options:
       --out <OUT>                      The folder for projects and exports; created if missing
       --export <EXPORT>                Exports to write per drawing, separated by commas: ballooned-pdf, csv, xlsx, json
-      --report <REPORT>                Reports to write per drawing, separated by commas: check-sheet, inspection-report. Needs `--date` for projects without a report date
+      --report <REPORT>                Reports to write per drawing, separated by commas: check-sheet, inspection-report, first-article, initial-sample. Needs `--date` for projects without a report date
       --report-format <REPORT_FORMAT>  The file format of the reports: pdf or xlsx [default: pdf]
       --general <GENERAL>              General tolerance as written on drawings, for example "ISO 2768-mK"
       --unit <UNIT>                    Length unit of every sheet: mm or in

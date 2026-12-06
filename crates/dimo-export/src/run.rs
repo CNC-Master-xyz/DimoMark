@@ -132,6 +132,10 @@ pub enum BeginError {
     /// The export needs the drawing file and the project does not hold it.
     #[error(transparent)]
     MissingDrawing(#[from] MissingDrawing),
+    /// The export was asked as issued, but the project cannot record it as issued
+    /// ([`ExportFormat::issuable`]).
+    #[error("{0:?} cannot be exported as issued")]
+    NotIssuable(ExportFormat),
 }
 
 /// Starts an export of the open project as `format`, issued or not: phase 1 of the module
@@ -144,6 +148,9 @@ pub fn begin(
     defaults: &IssueDefaults,
 ) -> Result<Begun, BeginError> {
     // Checked before anything is stored: an export that cannot start stores nothing.
+    if issued && !format.issuable() {
+        return Err(BeginError::NotIssuable(format));
+    }
     if format.needs_drawing() && session.current_drawing().is_none() {
         return Err(MissingDrawing.into());
     }

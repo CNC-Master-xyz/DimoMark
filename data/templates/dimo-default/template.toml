@@ -14,3 +14,13 @@ main = "check-sheet.typ"
 [[documents]]
 name = "inspection-report"
 main = "inspection-report.typ"
+
+# First article inspection forms and initial sample inspection report (FR-EXP-02, FR-EXP-03,
+# D-31). They read the form data (data/templates/README.md, "Form data").
+[[documents]]
+name = "first-article"
+main = "first-article.typ"
+
+[[documents]]
+name = "initial-sample"
+main = "initial-sample.typ"

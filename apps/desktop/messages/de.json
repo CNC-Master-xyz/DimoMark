@@ -1174,5 +1174,10 @@
   "error_profile_too_large": "Die Datei ist größer als 1 MB.",
   "error_profile_not_toml": "Die Datei ist keine gültige Profildatei (TOML).",
   "error_profile_unknown_entry": "Die Datei enthält einen Abschnitt oder Schlüssel, den Profile nicht kennen. Prüfe sie auf Tippfehler.",
-  "error_profile_invalid_value": "Die Datei enthält einen Wert, den ein Profil nicht haben kann, zum Beispiel einen leeren Namen."
+  "error_profile_invalid_value": "Die Datei enthält einen Wert, den ein Profil nicht haben kann, zum Beispiel einen leeren Namen.",
+  "export_first_article_title": "Erstteilprüfung",
+  "cmd_first_article_desc": "Formblätter 1 bis 3 der Erstteilprüfung mit den Messwerten jedes Teils. Ein Entwurf, den du gegen die Vorgaben des Kunden prüfst.",
+  "export_initial_sample_title": "Erstmusterprüfbericht",
+  "cmd_initial_sample_desc": "Erstmusterprüfbericht: ein Deckblatt und die Maßergebnisse jedes Musters. Ein Entwurf, den du gegen die Vorgaben des Kunden prüfst.",
+  "reason_form_not_issuable": "Formblätter lassen sich noch nicht ausstellen. Nutze Kopie speichern."
 }

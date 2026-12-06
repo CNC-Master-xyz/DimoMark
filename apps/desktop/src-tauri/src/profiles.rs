@@ -11,8 +11,9 @@
 
 use std::path::PathBuf;
 
-use dimo_core::{Command, Profile, ProfilePreview, ProfileSkip, ReportKind, SkipReason};
+use dimo_core::{Command, Profile, ProfilePreview, ProfileSkip, SkipReason};
 use dimo_io::profile_library::{LibraryEntry, ProfileLibrary};
+use dimo_report::ReportDocument;
 use dimo_tolerance::{TableSet, designation_of, designation_options, resolve_general};
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -173,7 +174,7 @@ pub fn save_from_project(
     session: &AppSession,
     library: &ProfileLibrary,
     name: &str,
-    report: ReportKind,
+    report: ReportDocument,
 ) -> Result<ProfileSaved, CommandError> {
     let project = session.project().ok_or(CommandError::NoProject)?;
     let tolerance = &project.settings.tolerance;
@@ -287,7 +288,7 @@ pub fn apply_with(
 
 /// The report the Report tab starts with for the profile of the open project: the first of its
 /// templates that this build has (FR-SET-01). `null` without a profile or such a template.
-pub fn report_of_project(session: &AppSession) -> Option<ReportKind> {
+pub fn report_of_project(session: &AppSession) -> Option<ReportDocument> {
     let profile = session.project()?.profile.as_ref()?;
     dimo_export::preselected_report(&profile.export.templates)
 }
@@ -446,7 +447,7 @@ pub async fn export_profile(
 pub async fn save_project_as_profile(
     app: AppHandle,
     name: String,
-    report: ReportKind,
+    report: ReportDocument,
 ) -> Result<ProfileSaved, CommandError> {
     let library = library(&app);
     with_session(app, move |_, session| {
@@ -483,6 +484,6 @@ pub async fn apply_profile(app: AppHandle, id: String) -> Result<ProfileApplied,
 /// none.
 #[tauri::command]
 #[specta::specta]
-pub async fn profile_report(app: AppHandle) -> Result<Option<ReportKind>, CommandError> {
+pub async fn profile_report(app: AppHandle) -> Result<Option<ReportDocument>, CommandError> {
     with_session(app, |_, session| Ok(report_of_project(session))).await
 }
