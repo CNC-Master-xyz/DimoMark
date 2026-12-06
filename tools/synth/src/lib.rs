@@ -136,8 +136,129 @@ pub fn generate(seed: u64, count: usize) -> Result<Drawing, SynthError> {
 
 /// Generate a drawing with `count` callouts (1 to 15) from `seed`, with the extras of
 /// `options`.
-#[allow(clippy::too_many_lines, reason = "one linear layout of the sheet")]
 pub fn generate_with(seed: u64, count: usize, options: Options) -> Result<Drawing, SynthError> {
+    generate_variant(seed, count, options, false)
+}
+
+/// Callout of revision B whose value changes (A.20).
+const REVISION_CHANGED: usize = 1;
+/// Callout of revision B that is removed.
+const REVISION_REMOVED: usize = 4;
+/// Shift of the callouts of the right column (a moved view) in revision B, in sheet units.
+pub const REVISION_SHIFT: (f64, f64) = (14.0, 9.0);
+
+/// What revision B of a seed changes against the drawing of [`generate`], by truth ID (A.20).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct RevisionEdits {
+    /// Same place, other text.
+    pub changed: Vec<String>,
+    /// Gone.
+    pub removed: Vec<String>,
+    /// Same text, moved by [`REVISION_SHIFT`] with their view (the right column).
+    pub moved: Vec<String>,
+    /// New dimensions.
+    pub added: Vec<String>,
+}
+
+/// Revision B of the drawing [`generate`] makes for `seed` and `count` (A.20, FR-RVC-03 tests):
+/// callout `c02` gets another value at the same place, `c05` is removed, the callouts of the
+/// right column move by [`REVISION_SHIFT`] (a moved view), and one new dimension is added in
+/// the bottom margin with the next ID. Everything else is drawn exactly as in revision A. The
+/// files are named `synth_<seed>_b`. `count` must be 6 to 15.
+pub fn generate_revision(seed: u64, count: usize) -> Result<(Drawing, RevisionEdits), SynthError> {
+    if !(6..=MAX_COUNT).contains(&count) {
+        return Err(SynthError::BadCount(count));
+    }
+    let drawing = generate_variant(seed, count, Options::default(), true)?;
+    let id = |i: usize| format!("c{:02}", i + 1);
+    let edits = RevisionEdits {
+        changed: vec![id(REVISION_CHANGED)],
+        removed: vec![id(REVISION_REMOVED)],
+        moved: (0..count).filter(|i| i % COLUMNS == 2).map(id).collect(),
+        added: vec![id(count)],
+    };
+    Ok((drawing, edits))
+}
+
+/// Another callout than `old`, from its own generator, for the changed callout of revision B.
+fn changed_callout(seed: u64, old: &Callout) -> Callout {
+    let mut rng = Rng(seed ^ 0xC4A2_6ED0);
+    loop {
+        let callout = make_callout(&mut rng);
+        if callout.requirement_text() != old.requirement_text() {
+            return callout;
+        }
+    }
+}
+
+/// Draws the dimension line with two extension ticks and the callout above it (left of it
+/// when rotated) into the cell `(x, y, height)`, and returns the callout region.
+fn draw_dimension(
+    content: &mut String,
+    callout: &Callout,
+    (cell_x, cell_y, cell_h): (f64, f64, f64),
+    length: f64,
+    rotated: bool,
+) -> OrientedBox {
+    let (parts, region) = if rotated {
+        let x = r2(cell_x + 60.0);
+        let y1 = r2(cell_y + cell_h - 8.0);
+        let y0 = r2(y1 - length.min(cell_h - 16.0));
+        line(content, x, y0, x, y1);
+        line(content, x - 8.0, y0, x + 8.0, y0);
+        line(content, x - 8.0, y1, x + 8.0, y1);
+        layout(callout, r2(x - 6.0), r2(y1 - 6.0), true)
+    } else {
+        let x0 = r2(cell_x + 16.0);
+        let x1 = r2(x0 + length);
+        let line_y = r2(cell_y + cell_h * 0.65);
+        let baseline = r2(line_y - 6.0);
+        line(content, x0, line_y, x1, line_y);
+        line(content, x0, line_y - 8.0, x0, line_y + 8.0);
+        line(content, x1, line_y - 8.0, x1, line_y + 8.0);
+        layout(callout, r2(x0 + 6.0), baseline, false)
+    };
+    for part in &parts {
+        text(content, part);
+    }
+    region
+}
+
+/// The new dimension of revision B, drawn in the bottom margin below every cell.
+fn added_callout(content: &mut String, seed: u64) -> (Callout, OrientedBox) {
+    let callout = make_callout(&mut Rng(seed ^ 0x0ADD_ED00));
+    let (x0, x1, line_y) = (300.0, 440.0, r2(SHEET_HEIGHT - 14.0));
+    line(content, x0, line_y, x1, line_y);
+    line(content, x0, line_y - 8.0, x0, line_y + 8.0);
+    line(content, x1, line_y - 8.0, x1, line_y + 8.0);
+    let (parts, region) = layout(&callout, x0 + 6.0, r2(line_y - 6.0), false);
+    for part in &parts {
+        text(content, part);
+    }
+    (callout, region)
+}
+
+/// The notes of revision B: those of revision A plus a line that names the edits.
+fn revision_notes(seed: u64, count: usize) -> Vec<String> {
+    let mut notes = notes(seed, count);
+    notes.push(format!(
+        "Revision B of synth_{seed} (A.20): c{:02} changed, c{:02} removed, the right column \
+         moved by {:?}, c{:02} added in the bottom margin.",
+        REVISION_CHANGED + 1,
+        REVISION_REMOVED + 1,
+        REVISION_SHIFT,
+        count + 1
+    ));
+    notes
+}
+
+#[allow(clippy::too_many_lines, reason = "one linear layout of the sheet")]
+fn generate_variant(
+    seed: u64,
+    count: usize,
+    options: Options,
+    revision: bool,
+) -> Result<Drawing, SynthError> {
     if !(1..=MAX_COUNT).contains(&count) {
         return Err(SynthError::BadCount(count));
     }
@@ -156,35 +277,28 @@ pub fn generate_with(seed: u64, count: usize, options: Options) -> Result<Drawin
     let mut characteristics = Vec::new();
     let mut forms = Vec::new();
     let mut cells = Vec::new();
+    let mut removed = String::new();
     for index in 0..count {
-        let cell_x = MARGIN + (index % COLUMNS) as f64 * cell_w;
-        let cell_y = MARGIN + (index / COLUMNS) as f64 * cell_h;
-        let callout = make_callout(&mut rng);
+        // Revision B (A.20) moves the right column; a shift of zero leaves the numbers as
+        // they are, so revision A stays byte identical.
+        let moved = revision && index % COLUMNS == 2;
+        let (sx, sy) = if moved { REVISION_SHIFT } else { (0.0, 0.0) };
+        let cell_x = MARGIN + (index % COLUMNS) as f64 * cell_w + sx;
+        let cell_y = MARGIN + (index / COLUMNS) as f64 * cell_h + sy;
+        let mut callout = make_callout(&mut rng);
 
         // Dimension line with two extension ticks, the callout sits above it (left of it when
         // rotated). The length is drawn in both cases, so the generator sequence is the same.
         let length = f64::from(rng.range(120, 220));
+        if revision && index == REVISION_CHANGED {
+            callout = changed_callout(seed, &callout);
+        }
         let rotated = index % 4 == 3;
-        let (parts, region) = if rotated {
-            let x = r2(cell_x + 60.0);
-            let y1 = r2(cell_y + cell_h - 8.0);
-            let y0 = r2(y1 - length.min(cell_h - 16.0));
-            line(&mut content, x, y0, x, y1);
-            line(&mut content, x - 8.0, y0, x + 8.0, y0);
-            line(&mut content, x - 8.0, y1, x + 8.0, y1);
-            layout(&callout, r2(x - 6.0), r2(y1 - 6.0), true)
-        } else {
-            let x0 = r2(cell_x + 16.0);
-            let x1 = r2(x0 + length);
-            let line_y = r2(cell_y + cell_h * 0.65);
-            let baseline = r2(line_y - 6.0);
-            line(&mut content, x0, line_y, x1, line_y);
-            line(&mut content, x0, line_y - 8.0, x0, line_y + 8.0);
-            line(&mut content, x1, line_y - 8.0, x1, line_y + 8.0);
-            layout(&callout, r2(x0 + 6.0), baseline, false)
-        };
-        for part in &parts {
-            text(&mut content, part);
+        let skip = revision && index == REVISION_REMOVED;
+        let content = if skip { &mut removed } else { &mut content };
+        let region = draw_dimension(content, &callout, (cell_x, cell_y, cell_h), length, rotated);
+        if skip {
+            continue;
         }
         cells.push(clutter::CellPlace {
             x: cell_x,
@@ -199,6 +313,11 @@ pub fn generate_with(seed: u64, count: usize, options: Options) -> Result<Drawin
         forms.push(callout.form);
         characteristics.push(into_truth(callout, index, region));
     }
+    if revision {
+        let (callout, region) = added_callout(&mut content, seed);
+        forms.push(callout.form);
+        characteristics.push(into_truth(callout, count, region));
+    }
     let distractors = if options.clutter {
         clutter::draw(&mut content, seed, &cells, &mut characteristics)
     } else {
@@ -210,6 +329,7 @@ pub fn generate_with(seed: u64, count: usize, options: Options) -> Result<Drawin
     let pdf = write_pdf(&content, options.clutter);
 
     let name = match (options.layout, options.clutter) {
+        (false, false) if revision => format!("synth_{seed}_b"),
         (false, false) => format!("synth_{seed}"),
         (true, false) => format!("synth_layout_{seed}"),
         (false, true) => format!("synth_clutter_{seed}"),
@@ -231,7 +351,11 @@ pub fn generate_with(seed: u64, count: usize, options: Options) -> Result<Drawin
         }],
         characteristics,
         tolerance_settings: Some(tolerance_settings()),
-        notes: notes(seed, count),
+        notes: if revision {
+            revision_notes(seed, count)
+        } else {
+            notes(seed, count)
+        },
     };
     let mut truth_json = serde_json::to_string_pretty(&truth).map_err(SynthError::Json)?;
     truth_json.push('\n');

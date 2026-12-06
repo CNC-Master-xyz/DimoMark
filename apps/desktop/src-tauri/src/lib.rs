@@ -24,6 +24,7 @@ pub mod recent;
 pub mod recognition;
 pub mod report;
 pub mod result_import;
+pub mod revision;
 pub mod session;
 pub mod settings;
 pub mod tiles;
@@ -95,6 +96,13 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             tolerance::set_shorter_leg,
             tolerance::shorter_leg_unit,
             tolerance::import_tolerance_table,
+            revision::start_revision_import,
+            revision::pair_revision_sheets,
+            revision::apply_revision_import,
+            revision::discard_revision_import,
+            revision::revision_comparison,
+            revision::close_revision_comparison,
+            revision::resolve_revision_change,
             measurement::measurement_state,
             measurement::changed_since_issued_report,
             measurement::delete_check,
@@ -129,6 +137,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .events(collect_events![
             ipc::JobProgress,
             export::JobFinished,
+            revision::RevisionImportFinished,
             session::ProjectLoaded,
             session::ProjectPatched,
             session::ProjectStatusChanged,
@@ -225,6 +234,7 @@ pub fn run() -> tauri::Result<()> {
             app.manage(job::JobRegistry::default());
             app.manage(report::PreviewState::default());
             app.manage(image_edit::ImagePreviewState::default());
+            app.manage(revision::RevisionState::default());
             // Settings of the user in the app config directory (T1.9).
             let settings_path = dev::dev_folder("config", app.path().app_config_dir().ok())
                 .map(|dir| dir.join(settings::SETTINGS_FILE));

@@ -32,6 +32,9 @@
 //! - [`frames`], [`flags`], [`notes`], [`tables`]: the detectors behind it, usable alone.
 //! - [`symbols`]: user symbol sets and token dictionaries from `data/symbols`.
 //! - [`read_frame`]: a typed or box selected frame text; [`read_callout`] falls back to it.
+//!
+//! A.20 adds [`revision`]: the comparison of a new drawing revision with the current one, the
+//! carry over plan and the one batch command that imports it (FR-RVC-01 to FR-RVC-03).
 
 pub mod annotations;
 pub mod box_select;
@@ -45,6 +48,7 @@ pub mod notes;
 pub mod pipeline;
 pub mod read;
 pub mod reinterpret;
+pub mod revision;
 mod spatial;
 pub mod symbols;
 pub mod tables;

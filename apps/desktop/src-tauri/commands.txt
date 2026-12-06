@@ -70,6 +70,15 @@ set_shorter_leg
 shorter_leg_unit
 import_tolerance_table
 
+# revision
+start_revision_import
+pair_revision_sheets
+apply_revision_import
+discard_revision_import
+revision_comparison
+close_revision_comparison
+resolve_revision_change
+
 # measurement
 measurement_state
 changed_since_issued_report

@@ -26,7 +26,7 @@ use crate::session::{AppSession, CloseRequested, ProjectLoaded, ProjectPatched};
 use crate::tiles::TileState;
 
 /// File types of the drawing dialog: PDFs, photos and scans (R.19, R01 decision 7).
-const DRAWING_FILTER: Filter = Filter {
+pub(crate) const DRAWING_FILTER: Filter = Filter {
     name: "PDF, JPEG, PNG, TIFF",
     extensions: &[
         "pdf", "PDF", "jpg", "JPG", "jpeg", "JPEG", "png", "PNG", "tif", "TIF", "tiff", "TIFF",

@@ -66,6 +66,7 @@ terminal. Release builds ignore all of them (NFR-SEC-01).
 | `DIMO_DEV_IMPORT_RESULTS=<file>[;<file>...]` | "Import results" skips the open dialog and reads these result files, one per pick in this order, the last one again after that (A.4) |
 | `DIMO_DEV_SAVE_AS=<file>` | "Save as" skips the save dialog and saves here |
 | `DIMO_DEV_NEW_DRAWING=<pdf>` | "New project" skips the open dialog and uses this PDF (start screen and setup pane, T3.17) |
+| `DIMO_DEV_NEW_REVISION=<file>` | "New revision" skips the open dialog and compares this drawing (A.20) |
 | `DIMO_DEV_FIRST_RUN=1` | Show the first run dialog in a scripted run. Runs with `DIMO_DEV_OPEN` or `DIMO_DEV_UI_SCRIPT` skip it otherwise, so the scripts need not answer it |
 | `DIMO_DEV_HOME=<dir>` | Settings, autosave and tile cache live in `config`, `data` and `cache` below this folder |
 
@@ -134,6 +135,13 @@ drawing gestures ignore the real mouse, and the script prints how many real poin
     value, a report copy). Checked: the dialog is due once, the names and the answer are in the
     settings, every step is reported done by Rust, the report file exists and the closed pane is
     stored.
+14. Drawing revisions (`revision.json`, A.20): not part of `e2e-smoke.sh` yet. Generate
+    `dimo-synth --seed 5 --count 12` (revision A) and the same with `--revision` (revision B),
+    start with `DIMO_DEV_OPEN` on A, `DIMO_DEV_NEW_REVISION` on B and `DIMO_DEV_SAVE_AS`. The
+    script balloons the nine upright callouts of A by box select, imports B as revision `B`,
+    walks the review list (take the new value of number 2, accept the new dimension, mark
+    numbers 3, 5 and 7 checked, delete removed number 4), saves and exports the ballooned PDF.
+    Read the `revisions` section of the reports `planned`, `imported` and `reviewed`.
 
 The UI script `scripts/e2e/profiles.json` (A.13, customer profiles) is not part of
 `e2e-smoke.sh`; it runs by hand with the app as described below. It sets the repeated
@@ -168,7 +176,7 @@ A `report` step reads the app once and writes two lines to the log (MF D.9):
 
 - `ui: report-json <label> {...}`: one JSON object with a section per area (`measure`, `card`,
   `view`, `exports`, `project`, `balloons`, `selection`, `focus`, `editor`, `numbering`,
-  `tools`, `limits`, `ribbon`, `guide`, `import`, `profile`; the type is `SmokeReport` in `apps/desktop/src/lib/dev/report.ts`).
+  `tools`, `limits`, `ribbon`, `guide`, `import`, `profile`, `revisions`; the type is `SmokeReport` in `apps/desktop/src/lib/dev/report.ts`).
   Read it with `node scripts/e2e/report.mjs <log> <label> [path]`, for example
   `node scripts/e2e/report.mjs "$WORK/main.log" final project.locked` or `balloons.length`.
   Write new checks against this line, and put new facts into a section of `SmokeReport`.

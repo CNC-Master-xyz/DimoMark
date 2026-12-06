@@ -34,7 +34,8 @@ personal settings are under **Options** and are never saved in a project.
 - **Customer profile**: the name of the profile applied to the project, **Change…** to apply
   another one and **Remove** ([Customer profiles](profiles.md)).
 - **Drawing**: the drawing file with its number of sheets, the revision, and the SHA-256
-  fingerprint of the file with **Copy**.
+  fingerprint of the file with **Copy**, and the list of drawing revisions with **New revision…**
+  and **Compare revisions** ([Drawing revisions](revisions.md)).
 - **Progress**: the number of characteristics and of characteristics to inspect, how many parts
   have a result for every characteristic, the overall result, and the last report exported as
   issued.

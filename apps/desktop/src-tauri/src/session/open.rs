@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use dimo_core::Sha256Hex;
-use dimo_io::project::ProjectSession;
+use dimo_io::project::{ProjectSession, open_revision};
 use dimo_pdf::RasterSource;
 use dimo_pdf::tiles::TileService;
 
@@ -119,15 +119,20 @@ impl OpenProject {
     /// logged and the drawing stays as it was, so the patch still reaches the frontend.
     pub(super) fn sync_drawing_or_log(&mut self) -> Option<DocumentInfo> {
         self.sync_drawing().unwrap_or_else(|error| {
-            tracing::warn!("cannot draw the image with its new edit settings: {error}");
+            tracing::warn!("cannot show the drawing as the project now names it: {error}");
             None
         })
     }
 
-    /// Draws the drawing with the edit settings the project now holds, after an image edit or
-    /// its undo or redo (R.20). Registers the new source in the tile service, releases the old
-    /// one and returns its description; `None` if nothing changed. Reuses the decoded pages.
+    /// Shows the drawing the project now says: the file of another current revision after a
+    /// revision import, a switch of the current revision or their undo or redo (A.20), else the
+    /// image with the edit settings the project now holds, after an image edit or its undo or
+    /// redo (R.20). Registers the new source in the tile service, releases the old one and
+    /// returns its description; `None` if nothing changed. Reuses the decoded pages of an image.
     fn sync_drawing(&mut self) -> Result<Option<DocumentInfo>, CommandError> {
+        if let Some(info) = self.sync_revision()? {
+            return Ok(Some(info));
+        }
         let Some(image) = self.source.as_image() else {
             return Ok(None);
         };
@@ -147,6 +152,26 @@ impl OpenProject {
         let info = DocumentInfo::of(registered.as_ref(), &self.drawing.name)?;
         let old = self.key();
         self.source = registered;
+        self.drawing = info.clone();
+        if old != self.key() {
+            self.tiles.close_document(&old);
+        }
+        Ok(Some(info))
+    }
+
+    /// Opens the file of the current revision if the open drawing is another file (A.20).
+    fn sync_revision(&mut self) -> Result<Option<DocumentInfo>, CommandError> {
+        let Some(current) = self.project.project().current_revision() else {
+            return Ok(None);
+        };
+        if current.sha256 == *self.source.content_hash() {
+            return Ok(None);
+        }
+        let (id, name) = (current.id, current.file_name.clone());
+        let opened = open_revision(&self.project, id, self.tiles.as_ref())?;
+        let info = DocumentInfo::of(opened.source.as_ref(), &name)?;
+        let old = self.key();
+        self.source = opened.source;
         self.drawing = info.clone();
         if old != self.key() {
             self.tiles.close_document(&old);

@@ -162,6 +162,33 @@ pub fn create_from_drawing(
     options: NewProject,
     env: &mut dyn Environment,
 ) -> Result<CreatedProject, CreateError> {
+    let (drawing, handle) = read_drawing(bytes, file_name, opener, env)?;
+    match start_session(drawing, options, env) {
+        Ok((session, autosave_error)) => Ok(CreatedProject {
+            session,
+            source: handle.source,
+            autosave_error,
+        }),
+        Err(error) => {
+            // Every failure after opening gives a source this call opened back.
+            if handle.newly_opened {
+                opener.release(&handle.source.render_key());
+            }
+            Err(error.into())
+        }
+    }
+}
+
+/// Reads a drawing file into a new revision (FR-DOC-07): finds out what it is from its first
+/// bytes, opens it through `opener` and reads its sheets. For a new project and for a new
+/// revision of an open one (FR-RVC-01). Returns the revision with the bytes and the opened
+/// source; on error a source this call opened is given back.
+pub fn read_drawing(
+    bytes: Vec<u8>,
+    file_name: &str,
+    opener: &dyn RasterOpener,
+    env: &mut dyn Environment,
+) -> Result<(ImportedDrawing, Opened), CreateError> {
     let kind = sniff(&bytes);
     let handle = match kind {
         Some(DrawingType::Pdf) => opener.open_pdf(bytes.clone())?,
@@ -170,7 +197,7 @@ pub fn create_from_drawing(
         None => return Err(CreateError::UnknownType),
     };
     let source = &handle.source;
-    let created = (|| {
+    let read = (|| {
         let sheets = sheets_of(source.as_ref())?;
         let source_kind = match kind {
             Some(DrawingType::Image(format)) => DrawingSource::Image {
@@ -180,17 +207,18 @@ pub fn create_from_drawing(
             _ => DrawingSource::Pdf,
         };
         let hash = *source.content_hash();
-        let drawing = import_drawing(bytes, file_name, source_kind, &hash, &sheets, env)?;
-        Ok::<_, CreateError>(start_session(drawing, options, env)?)
+        Ok::<_, CreateError>(import_drawing(
+            bytes,
+            file_name,
+            source_kind,
+            &hash,
+            &sheets,
+            env,
+        )?)
     })();
-    match created {
-        Ok((session, autosave_error)) => Ok(CreatedProject {
-            session,
-            source: handle.source,
-            autosave_error,
-        }),
+    match read {
+        Ok(drawing) => Ok((drawing, handle)),
         Err(error) => {
-            // Every failure after opening gives a source this call opened back.
             if handle.newly_opened {
                 opener.release(&source.render_key());
             }
@@ -297,8 +325,18 @@ pub fn open_drawing(
     project: &ProjectSession,
     opener: &dyn RasterOpener,
 ) -> Result<Opened, CreateError> {
-    let revision = project.project().current_revision().ok_or_else(|| {
-        ProjectError::InvalidDrawing("the project has no current drawing revision".into())
+    open_revision(project, project.project().current_revision, opener)
+}
+
+/// Opens the drawing of any revision of `project` through the source it names, for example
+/// the old revision of a comparison (FR-RVC-02).
+pub fn open_revision(
+    project: &ProjectSession,
+    revision: dimo_core::RevisionId,
+    opener: &dyn RasterOpener,
+) -> Result<Opened, CreateError> {
+    let revision = project.project().revision(revision).ok_or_else(|| {
+        ProjectError::InvalidDrawing("the project has no such drawing revision".into())
     })?;
     let bytes = project
         .drawing(&revision.sha256)

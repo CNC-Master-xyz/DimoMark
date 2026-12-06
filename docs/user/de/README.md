@@ -29,6 +29,7 @@ festgelegt" markiert; wähle eine im Feld **Allgemeintoleranz** des Reiters **St
 | [Ergebnisse eingeben](measuring.md) | Teile, Messwerttabelle, Eingabe mit der Tastatur, Einfügen, Markierungen für i.O. und n.i.O., Ergebnisarten |
 | [Projekte](projects.md) | Neu, öffnen, speichern, automatische Sicherung, Wiederherstellung |
 | [Zeichnungen aus Fotos und Scans](photos.md) | Tipps für das Foto, Foto oder Scan öffnen, Bild anpassen (drehen, Ecken, zuschneiden, Papier) |
+| [Änderungsstände der Zeichnung](revisions.md) | Neuen Änderungsstand importieren, was übernommen wird, Vergleich und Durchgehen, Änderungsstände unter Datei > Info |
 | [Exporte](exports.md) | Prüfblatt und Prüfbericht, PDF mit Ballons, CSV- und Excel-Liste, ausgegebene Zeichnungen und Berichte |
 | [Kommandozeilenwerkzeug](cli.md) | Neu, Liste, Export, Bericht, Erkennung und Stapellauf ohne die App, Exit-Codes, die JSON-Merkmalsliste |
 | [Toleranzen](tolerances.md) | Regeln, Allgemeintoleranz, Firmentabellen, Erklärungen, Entwurfstabellen, Verlauf |

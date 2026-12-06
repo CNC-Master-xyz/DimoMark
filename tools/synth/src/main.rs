@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use clap::Parser;
-use dimo_synth::{Options, generate_annotated, generate_stress, generate_with};
+use dimo_synth::{Options, generate_annotated, generate_revision, generate_stress, generate_with};
 
 /// Generate a synthetic dimensioned drawing and its ground truth from a seed.
 #[derive(Debug, Parser)]
@@ -35,6 +35,11 @@ struct Cli {
     /// and its truth `<out>/synth_annotated_<seed>.annotations.json`. `--count` is ignored.
     #[arg(long, conflicts_with_all = ["stress", "layout"])]
     annotated: bool,
+    /// Write revision B of the seed instead (A.20): one changed value, one removed dimension,
+    /// a moved view and one added dimension, as `<out>/synth_<seed>_b.pdf` with its truth.
+    /// `--count` must be 6 to 15.
+    #[arg(long, conflicts_with_all = ["stress", "layout", "clutter", "annotated"])]
+    revision: bool,
     /// Write a stress document for the performance harness (T0.9) instead of a dimensioned
     /// drawing: `--sheets` A0 sheets of dense line work and text in `<out>/stress_<seed>_<sheets>.pdf`.
     /// No truth file. `--count` is ignored.
@@ -73,7 +78,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         layout: cli.layout,
         clutter: cli.clutter,
     };
-    let drawing = generate_with(cli.seed, cli.count, options)?;
+    let drawing = if cli.revision {
+        generate_revision(cli.seed, cli.count)?.0
+    } else {
+        generate_with(cli.seed, cli.count, options)?
+    };
     std::fs::create_dir_all(&cli.out)?;
     let pdf = cli.out.join(format!("{}.pdf", drawing.name));
     let truth = cli.out.join(format!("{}.truth.json", drawing.name));

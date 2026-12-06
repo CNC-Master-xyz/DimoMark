@@ -37,7 +37,8 @@ Rückgängig-Schritt.
 - **Kundenprofil**: der Name des Profils, das auf das Projekt angewendet wurde, **Ändern…** wendet
   ein anderes an, **Entfernen** nimmt es weg ([Kundenprofile](profiles.md)).
 - **Zeichnung**: die Zeichnungsdatei mit der Anzahl Blätter, der Änderungsstand und der
-  SHA-256-Fingerabdruck der Datei mit **Kopieren**.
+  SHA-256-Fingerabdruck der Datei mit **Kopieren**, und die Liste der Änderungsstände mit
+  **Neuer Änderungsstand…** und **Änderungsstände vergleichen** ([Änderungsstände der Zeichnung](revisions.md)).
 - **Fortschritt**: die Anzahl Merkmale und zu prüfender Merkmale, wie viele Teile für jedes
   Merkmal ein Ergebnis haben, das Gesamtergebnis und der letzte als ausgegeben exportierte Bericht.
 - **Bericht**: Berichtsnummer, Firma, geprüft von, freigegeben von und das Berichtsdatum
