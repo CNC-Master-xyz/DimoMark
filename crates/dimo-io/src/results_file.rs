@@ -10,6 +10,10 @@
 //!   shown as `10.00`); formulas are read as their last result. No macros, no links, nothing is
 //!   run, and a document type declaration is refused.
 //!
+//! A QIF document (FR-MEA-05, A.26) is told apart by its first character, `<`. It is read by
+//! [`crate::qif`] into one row per measurement, so every kind of file reaches the same import
+//! plan.
+//!
 //! What is in the table is decided by `dimo_core::result_import`; this module only reads.
 //! Limits: [`MAX_FILE_BYTES`], [`MAX_ROWS`] rows and [`MAX_COLUMNS`] columns.
 
@@ -17,6 +21,8 @@ use std::io::Read;
 
 use dimo_core::ResultTable;
 use dimo_core::result_import::{MAX_COLUMNS, MAX_ROWS};
+
+use crate::qif::{self, QifError, QifTargets};
 
 /// Largest file read, as for tolerance tables.
 pub const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
@@ -43,6 +49,8 @@ pub enum FileKind {
     },
     /// The first sheet of an `.xlsx` workbook.
     Spreadsheet,
+    /// A QIF document: one row per measurement (characteristic, serial, value).
+    Qif,
 }
 
 /// How the bytes of a text file were turned into text.
@@ -83,10 +91,23 @@ pub enum ResultFileError {
     /// The spreadsheet is damaged or not what it says.
     #[error("the spreadsheet cannot be read: {0}")]
     Damaged(String),
+    /// A QIF document that cannot be read.
+    #[error("the QIF document cannot be read: {0}")]
+    Qif(QifError),
 }
 
-/// Reads `bytes` as a result file.
+/// Reads `bytes` as a result file. A QIF document is read without a project, so its
+/// measurements are matched by item name only; see [`read_result_file_for`].
 pub fn read_result_file(bytes: &[u8]) -> Result<ResultFile, ResultFileError> {
+    read_result_file_for(bytes, &QifTargets::default())
+}
+
+/// Reads `bytes` as a result file; a QIF document is matched against `targets`, the
+/// characteristics of the open project.
+pub fn read_result_file_for(
+    bytes: &[u8],
+    targets: &QifTargets,
+) -> Result<ResultFile, ResultFileError> {
     if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_FILE_BYTES {
         return Err(ResultFileError::TooLarge);
     }
@@ -99,6 +120,12 @@ pub fn read_result_file(bytes: &[u8]) -> Result<ResultFile, ResultFileError> {
     if bytes.starts_with(&[0xD0, 0xCF, 0x11, 0xE0]) {
         return Err(ResultFileError::Unsupported);
     }
+    if is_xml(bytes) {
+        return Ok(ResultFile {
+            table: read_qif(bytes, targets)?,
+            kind: FileKind::Qif,
+        });
+    }
     let (text, encoding) = decode_text(bytes)?;
     let delimiter = find_delimiter(&text);
     Ok(ResultFile {
@@ -107,6 +134,40 @@ pub fn read_result_file(bytes: &[u8]) -> Result<ResultFile, ResultFileError> {
             delimiter,
             encoding,
         },
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// QIF
+
+/// True if the first character after a byte order mark and white space is `<`.
+fn is_xml(bytes: &[u8]) -> bool {
+    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    bytes
+        .iter()
+        .find(|b| !b.is_ascii_whitespace())
+        .is_some_and(|b| *b == b'<')
+}
+
+/// The text of an XML file: UTF-8, else Windows-1252 as for text files.
+fn xml_text(bytes: &[u8]) -> String {
+    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    match std::str::from_utf8(bytes) {
+        Ok(text) => text.to_owned(),
+        Err(_) => bytes
+            .iter()
+            .map(|&b| match b {
+                0x80..=0x9F => CP1252_HIGH[usize::from(b - 0x80)],
+                _ => char::from(b),
+            })
+            .collect(),
+    }
+}
+
+fn read_qif(bytes: &[u8], targets: &QifTargets) -> Result<ResultTable, ResultFileError> {
+    qif::read_results(&xml_text(bytes), targets).map_err(|e| match e {
+        QifError::TooManyRows => ResultFileError::TooManyRows,
+        other => ResultFileError::Qif(other),
     })
 }
 
@@ -253,6 +314,9 @@ fn part(archive: &mut Archive<'_>, name: &str) -> Result<Option<String>, ResultF
 }
 
 fn parse_xml(text: &str) -> Result<roxmltree::Document<'_>, ResultFileError> {
+    if qif::nested_too_deep(text) {
+        return Err(damaged("the XML is nested too deeply"));
+    }
     let options = roxmltree::ParsingOptions {
         allow_dtd: false,
         nodes_limit: 8_000_000,

@@ -7,6 +7,7 @@
 //! - [`autosave`]: autosave of projects that were never saved, in the app data folder.
 //! - [`lock`]: guard against two instances editing the same project.
 //! - [`results_file`]: result files (CSV, XLSX) read into a table of cells (A.4).
+//! - [`qif`]: QIF plans and results, a subset (A.26).
 
 pub mod autosave;
 pub mod export;
@@ -15,4 +16,5 @@ pub mod lock;
 pub mod profile;
 pub mod profile_library;
 pub mod project;
+pub mod qif;
 pub mod results_file;

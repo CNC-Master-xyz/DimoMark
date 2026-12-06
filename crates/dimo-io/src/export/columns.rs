@@ -211,7 +211,7 @@ pub fn sheet_number(project: &Project, c: &Characteristic) -> Option<u32> {
     project.sheet(id).map(|s| s.index + 1)
 }
 
-fn kind_id(kind: CharacteristicKind) -> &'static str {
+pub(crate) fn kind_id(kind: CharacteristicKind) -> &'static str {
     use CharacteristicKind as K;
     match kind {
         K::Linear => "linear",
@@ -233,7 +233,7 @@ fn kind_id(kind: CharacteristicKind) -> &'static str {
     }
 }
 
-fn unit_id(unit: Unit) -> &'static str {
+pub(crate) fn unit_id(unit: Unit) -> &'static str {
     match unit {
         Unit::Mm => "mm",
         Unit::In => "in",
@@ -241,7 +241,7 @@ fn unit_id(unit: Unit) -> &'static str {
     }
 }
 
-fn classification_id(c: Classification) -> &'static str {
+pub(crate) fn classification_id(c: Classification) -> &'static str {
     match c {
         Classification::Critical => "critical",
         Classification::Major => "major",
