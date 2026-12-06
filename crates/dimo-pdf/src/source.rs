@@ -22,6 +22,7 @@ use crate::error::PdfError;
 use crate::image_source::ImageSource;
 use crate::raster::RgbaImage;
 use crate::region::RegionText;
+use crate::vector::VectorPaths;
 
 /// The kind of a source. Part of every tile cache key, so tiles of a PDF and of an image with
 /// the same bytes never mix.
@@ -99,6 +100,13 @@ pub trait RasterSource: Send + Sync + fmt::Debug {
         Ok(RegionText::default())
     }
 
+    /// The line work of a sheet in sheet space, for balloon placement (FR-BAL-08). The default
+    /// is none: a photo or scan has no vector lines.
+    fn vector_paths(&self, sheet: usize) -> Result<VectorPaths, PdfError> {
+        self.sheet_size(sheet)?;
+        Ok(VectorPaths::default())
+    }
+
     /// The image source behind this source, for the image editor (R.20); `None` for a PDF.
     /// The one place a source is asked for its concrete type: the editor works on decoded
     /// pages and edit settings that only an image has.
@@ -141,6 +149,10 @@ impl RasterSource for Document {
 
     fn region_text(&self, sheet: usize, region: OrientedBox) -> Result<RegionText, PdfError> {
         Document::region_text(self, sheet, region)
+    }
+
+    fn vector_paths(&self, sheet: usize) -> Result<VectorPaths, PdfError> {
+        Document::vector_paths(self, sheet)
     }
 }
 

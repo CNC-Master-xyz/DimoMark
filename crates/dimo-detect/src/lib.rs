@@ -45,6 +45,7 @@ pub mod notes;
 pub mod pipeline;
 pub mod read;
 pub mod reinterpret;
+pub mod replace;
 mod spatial;
 pub mod symbols;
 pub mod tables;
@@ -66,6 +67,10 @@ pub use layout::{
     LayoutInput, LayoutOptions, LayoutWords, SheetLayout, analyze_layout, detect_layout,
 };
 pub use notes::NoteWords;
+pub use pipeline::placement::{
+    BalloonRequest, PlacedBalloon, PlacementContext, Placer, Scene, default_balloon_size,
+    place_balloons,
+};
 pub use pipeline::{
     DETECT_ENGINE, DetectContext, DetectScope, DetectionResult, SheetDetection, SheetInput,
     UncoveredReason, UncoveredText, detect_sheet, detect_sheet_with, detect_tokens,
@@ -77,5 +82,6 @@ pub use reinterpret::{
     LegChange, LegOutcome, Reinterpretation, general_tolerance_update, reinterpret,
     set_shorter_leg, sheet_of, sheet_unit,
 };
+pub use replace::{SheetContent, replace_balloons};
 pub use symbols::SymbolSets;
 pub use tables::{TableContent, VariableLookup, VariableTable, find_variable_table, read_tables};
