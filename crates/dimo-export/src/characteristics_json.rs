@@ -326,32 +326,12 @@ fn source_of(project: &Project, source: &SourceRegion) -> Option<ListSource> {
 
 /// The zone of `at` on `sheet`: `None` without a valid grid or outside its frame.
 fn zone_of(sheet: &Sheet, at: Point) -> Option<ListZone> {
-    let grid: &ZoneGrid = sheet.zone_grid.as_ref().filter(|g| g.validate().is_ok())?;
-    let frame = grid.frame;
-    let cell = |value: f64, start: f64, length: f64, count: usize| -> Option<usize> {
-        if !(value >= start && value <= start + length) {
-            return None;
-        }
-        let steps = (0..count)
-            .take_while(|i| {
-                let edge = start
-                    + length * f64::from(u32::try_from(*i + 1).unwrap_or(u32::MAX))
-                        / f64::from(u32::try_from(count).unwrap_or(u32::MAX));
-                value >= edge
-            })
-            .count();
-        Some(steps.min(count - 1))
-    };
-    let column = cell(at.x, frame.origin.x, frame.size.width, grid.columns())?;
-    let row = cell(at.y, frame.origin.y, frame.size.height, grid.rows())?;
-    let (column, row) = (
-        grid.column_labels.get(column)?.clone(),
-        grid.row_labels.get(row)?.clone(),
-    );
+    let grid: &ZoneGrid = sheet.zone_grid.as_ref()?;
+    let (row, column) = grid.zone_at(at)?;
     Some(ListZone {
         label: format!("{row}{column}"),
-        column,
-        row,
+        column: column.to_owned(),
+        row: row.to_owned(),
     })
 }
 

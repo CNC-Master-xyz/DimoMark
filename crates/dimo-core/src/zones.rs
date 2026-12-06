@@ -176,6 +176,36 @@ impl ZoneGrid {
         }
         grid
     }
+
+    /// The zone of `at` as `(row label, column label)`: `None` for a grid that does not
+    /// validate or a point outside its frame. A point on the line between two zones belongs to
+    /// the right or lower one; the far frame edge belongs to the last zone.
+    pub fn zone_at(&self, at: Point) -> Option<(&str, &str)> {
+        if self.validate().is_err() {
+            return None;
+        }
+        let frame = self.frame;
+        let cell = |value: f64, start: f64, length: f64, count: usize| -> Option<usize> {
+            if !(value >= start && value <= start + length) {
+                return None;
+            }
+            let steps = (0..count)
+                .take_while(|i| {
+                    let edge = start
+                        + length * f64::from(u32::try_from(*i + 1).unwrap_or(u32::MAX))
+                            / f64::from(u32::try_from(count).unwrap_or(u32::MAX));
+                    value >= edge
+                })
+                .count();
+            Some(steps.min(count - 1))
+        };
+        let column = cell(at.x, frame.origin.x, frame.size.width, self.columns())?;
+        let row = cell(at.y, frame.origin.y, frame.size.height, self.rows())?;
+        Some((
+            self.row_labels.get(row)?.as_str(),
+            self.column_labels.get(column)?.as_str(),
+        ))
+    }
 }
 
 /// A request of the zone grid editor.
@@ -393,5 +423,37 @@ mod tests {
         .unwrap_or_else(|e| panic!("{e}"));
         let form = zone_grid_form(edit);
         assert_eq!(form.grid.row_labels, strings(&["A", "B"]));
+    }
+
+    #[test]
+    fn finds_the_zone_of_a_point() {
+        let grid = ZoneGrid {
+            frame: Rect {
+                origin: Point { x: 10.0, y: 20.0 },
+                size: Size {
+                    width: 300.0,
+                    height: 100.0,
+                },
+            },
+            column_labels: strings(&["1", "2", "3"]),
+            row_labels: strings(&["A", "B"]),
+        };
+        let at = |x, y| grid.zone_at(Point { x, y });
+        assert_eq!(at(15.0, 25.0), Some(("A", "1")));
+        assert_eq!(
+            at(110.0, 70.0),
+            Some(("B", "2")),
+            "on a line: the next zone"
+        );
+        assert_eq!(
+            at(310.0, 120.0),
+            Some(("B", "3")),
+            "far edge: the last zone"
+        );
+        assert_eq!(at(5.0, 25.0), None);
+        assert_eq!(at(15.0, 121.0), None);
+        let mut bad = grid.clone();
+        bad.row_labels.clear();
+        assert_eq!(bad.zone_at(Point { x: 15.0, y: 25.0 }), None);
     }
 }
