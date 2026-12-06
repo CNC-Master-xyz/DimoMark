@@ -1,0 +1,60 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing. Do not attach confidential customer drawings. Describe the problem
+        instead, or use a drawing you made yourself or may publish.
+  - type: input
+    id: version
+    attributes:
+      label: DimoMark version
+      description: Shown in About DimoMark, for example 0.2.0-alpha.1.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps. Say if you used the demo drawing.
+    validations:
+      required: true
+  - type: textarea
+    id: drawing
+    attributes:
+      label: Drawing
+      description: >
+        Only attach a drawing if you have the right to publish it. Otherwise describe the callout
+        text and the sheet kind (PDF with text layer, outlined PDF, scan or photo).
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: >
+        In About DimoMark choose Copy diagnostics and paste the text here. Your name, company name
+        and home folder are replaced.
+      render: text

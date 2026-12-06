@@ -4,7 +4,19 @@ DimoMark is an open-source **drawing ballooning and inspection planning** deskto
 
 It reads engineering drawings (vector PDF, outlined PDF, scanned raster), finds every inspectable characteristic, numbers it with a balloon, interprets its tolerance, and produces the inspection documents a supplier needs: ballooned drawing, characteristic list, first article and initial sample reports, measurement records.
 
-Status: **M0 Foundations**. Specification complete, implementation starting. Progress: [docs/plan/STATUS.md](docs/plan/STATUS.md).
+Status: **pre-release 0.2.0-alpha.1, for testers**. It is not a finished product: expect wrong proposals and rough edges. Read the [release notes](docs/release/0.2.0-alpha.1.md) for install steps, known limits and what to test. Progress: [docs/plan/STATUS.md](docs/plan/STATUS.md).
+
+## What the alpha does
+
+- Balloons by hand (box or click) and automatic detection in PDF text and vector drawings, with a review queue and a coverage view.
+- Reads nominal values, fits, written tolerances, notes and feature control frames, and works out the limits from ISO 286 and ISO 2768-1 or your own tables.
+- Automatic balloon placement, numbering strategies, drawing revisions with comparison, customer profiles.
+- Result import from CSV and XLSX, pass or fail per part.
+- Exports: ballooned PDF, characteristic list (CSV, Excel, JSON), check sheet, inspection report, first article forms, initial sample report, your own Excel templates.
+- Command line tool `dimo` for batch use.
+- Not yet: OCR for scans and photos (they can be ballooned by hand), signed installers.
+
+[Changelog](CHANGELOG.md), [release notes](docs/release/0.2.0-alpha.1.md), user guide in [English](docs/user/en/README.md) and [Deutsch](docs/user/de/README.md).
 
 ## Guiding principles
 

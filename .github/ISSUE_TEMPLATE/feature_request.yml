@@ -1,0 +1,21 @@
+name: Feature request
+description: Describe a problem you want DimoMark to solve
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What do you need to do, and what makes it hard today? Describe the task, not another tool.
+    validations:
+      required: true
+  - type: textarea
+    id: standard
+    attributes:
+      label: Standard or customer requirement involved
+      description: Optional. Name the public standard or describe the requirement.
+  - type: textarea
+    id: ideas
+    attributes:
+      label: Ideas for a solution
+      description: Optional.
