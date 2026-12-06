@@ -33,7 +33,7 @@ Zeichnung, wo in den anderen Reitern die Merkmalstabelle steht, die Überprüfun
   Sicherheit folgen Blatt und Lage auf dem Blatt, von oben nach unten und von links nach rechts.
   Von Hand gesetzte Merkmale haben keine Erkennungssicherheit und stehen vorn.
 - **Blatt** beschränkt die Liste auf ein Blatt, **Anzeigen** auf einen Zustand. Die Zahlen über
-  der Liste gelten für die gefilterte Liste.
+  der Liste zählen jeden Zustand auf dem gewählten Blatt oder auf allen Blättern.
 - Wählst du eine Zeile, zeigt die Zeichnung ihre Quelle: Die Ansicht fährt hin, zoomt bei einer
   kleinen Quelle hinein und umrandet sie.
 

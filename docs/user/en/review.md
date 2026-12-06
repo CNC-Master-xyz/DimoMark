@@ -31,8 +31,8 @@ where the characteristic table is on the other tabs, and the review card on the 
 - The queue is sorted by confidence, lowest first. Entries with the same confidence follow the
   sheet and the position on the sheet, top to bottom and left to right. Characteristics you
   placed by hand have no confidence and come first.
-- **Sheet** limits the queue to one sheet, **Show** to one state. The counts above the list are
-  the counts of the filtered queue.
+- **Sheet** limits the queue to one sheet, **Show** to one state. The counts above the list
+  count every state on the chosen sheet, or on all sheets.
 - Selecting a row shows its source on the drawing: the view moves to it and zooms in if the
   source is small, and the source is outlined.
 

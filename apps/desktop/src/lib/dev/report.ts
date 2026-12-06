@@ -89,8 +89,8 @@ export interface SmokeReport {
   /** Limits and rule of each characteristic in number order (M3 decision 22). */
   limits: ({ number: string } & ReportedLimits)[];
   /**
-   * Review queue (A.10): the counts of the filtered queue, the entries in queue order with
-   * state and confidence, the active entry, pending proposals and ignored regions of the
+   * Review queue (A.10): the counts per state for the sheet filter, the entries in queue order
+   * with state and confidence, the active entry, pending proposals and ignored regions of the
    * project, and the coverage of the shown sheet while it is on.
    */
   review: {

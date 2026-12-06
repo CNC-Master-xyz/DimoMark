@@ -53,7 +53,8 @@
  *   typing and leaving the field would (input and change events), e.g. the shorter leg (T2.9a).
  * - `check`: `[label, checked]` sets the check box (or turns on the radio button) of the label
  *   that starts with this text.
- * - `wait`: milliseconds; `mark` writes a line. `report` writes two lines from one reading of
+ * - `wait`: milliseconds; `mark` writes a line; `time` writes a line with the page clock in ms,
+ *   to measure the steps between two of them (A.10: keys on a queue of 500). `report` writes two lines from one reading of
  *   the app (`report.ts`): the text line `<label>: ...` and `report-json <label> {...}` with
  *   the same facts in sections (balloons, selection, card, exports, numbering, limits, ...).
  * - `alerts`: writes a line with the rendered text of every visible alert (`role="alert"`),
@@ -127,6 +128,7 @@ export type UiStep =
   | { wait: number }
   | { until: string | Record<string, unknown> }
   | { mark: string }
+  | { time: string }
   | { alerts: string }
   | { report: string };
 
@@ -518,9 +520,15 @@ async function run(step: UiStep): Promise<void> {
       return id === null ? undefined : document.getElementById(id)?.textContent.trim();
     };
     // A disabled button ignores the click, so the step waits until it is enabled, for example
-    // a command that needs the drawing still loading.
+    // a command that needs the drawing still loading. Command buttons stay focusable while
+    // disabled (`aria-disabled`, T3.15); they do not count either, so of two buttons with one
+    // label the one that acts is clicked (A.10: Ignore of the ribbon and of the coverage list).
     const button = await waitFor(() => {
-      const buttons = [...scope().querySelectorAll<HTMLButtonElement>("button:enabled")];
+      const buttons = [
+        ...scope().querySelectorAll<HTMLButtonElement>(
+          "button:enabled:not([aria-disabled='true'])",
+        ),
+      ];
       return (
         buttons.find((b) => b.textContent.trim() === step.button) ??
         buttons.find((b) => b.getAttribute("aria-label") === step.button) ??
@@ -686,6 +694,8 @@ async function run(step: UiStep): Promise<void> {
     }
   } else if ("mark" in step) {
     await log(`mark ${step.mark}`);
+  } else if ("time" in step) {
+    await log(`time ${step.time} ${performance.now().toFixed(0)} ms`);
   } else if ("alerts" in step) {
     const texts = [...document.querySelectorAll<HTMLElement>('[role="alert"]')]
       .filter((e) => e.offsetParent !== null)
