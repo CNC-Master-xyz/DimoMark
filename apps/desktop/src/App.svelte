@@ -37,6 +37,14 @@
   import { viewport } from "$lib/stores/viewport.svelte";
   import { onMount, untrack } from "svelte";
   import { measureUi } from "$lib/measure/measure-ui.svelte";
+  import DetectDialog from "$lib/review/DetectDialog.svelte";
+  import { detectionStore } from "$lib/stores/detection.svelte";
+
+  /** A.12: the sheet on screen, which the Detect dialog offers to read alone. */
+  const shownForDetect = $derived.by(() => {
+    const sheet = projectStore.sheets[documentStore.sheet];
+    return sheet ? { id: sheet.id, number: documentStore.sheet + 1 } : undefined;
+  });
 
   /** The Review area shows the drawing with the review queue and card (A.10). */
   const reviewing = $derived(view.current === "review");
@@ -88,6 +96,7 @@
         stops.push(await projectStore.connect());
         stops.push(await exportStore.connect());
         stops.push(await revisionStore.connect());
+        stops.push(await detectionStore.connect());
       } catch {
         return; // Outside Tauri, for example in a plain browser.
       }
@@ -192,3 +201,4 @@
 <ImageEditor />
 <RevisionImportDialog />
 <FirstRunDialog />
+<DetectDialog shown={shownForDetect} sheetCount={projectStore.sheets.length} />

@@ -20,6 +20,7 @@
 {#snippet tools()}
   <CommandButton id="select_tool" size="large" />
   <CommandButton id="place_tool" size="large" />
+  <CommandButton id="detect" size="large" />
 {/snippet}
 
 {#snippet balloon()}
