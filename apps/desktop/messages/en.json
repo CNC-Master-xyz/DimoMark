@@ -1247,5 +1247,7 @@
   "revision_state_unchanged": "Unchanged",
   "revision_state_changed": "Changed",
   "revision_state_new": "New",
-  "revision_state_removed": "Removed"
+  "revision_state_removed": "Removed",
+  "cmd_place_again": "Place balloons again",
+  "cmd_place_again_desc": "Moves the selected balloons to free space next to their callouts, clear of text, lines and other balloons. The leaders keep their ends."
 }

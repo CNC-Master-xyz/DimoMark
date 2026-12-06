@@ -18,6 +18,7 @@ pub mod logging;
 pub mod measurement;
 pub mod numbering;
 pub mod opener;
+pub mod placement;
 pub mod profiles;
 pub mod project;
 pub mod recent;
@@ -132,7 +133,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             update::open_release_page,
             dev::dev_startup,
             dev::dev_report_frame_times,
-            dev::dev_log
+            dev::dev_log,
+            placement::replace_balloons
         ])
         .events(collect_events![
             ipc::JobProgress,

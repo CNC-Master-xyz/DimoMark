@@ -30,6 +30,7 @@ import { guideStore } from "$lib/stores/guide.svelte";
 import { imageEditor } from "$lib/stores/image-editor.svelte";
 import { resultImport } from "$lib/stores/result-import.svelte";
 import { numberingStore } from "$lib/stores/numbering.svelte";
+import { placeAgain } from "$lib/stores/place-again.svelte";
 import { profileStore } from "$lib/stores/profiles.svelte";
 import { projectStore } from "$lib/stores/project.svelte";
 import { revisionStore } from "$lib/stores/revisions.svelte";
@@ -364,6 +365,13 @@ export const COMMANDS = {
     run: () => {
       view.projectDialog = "numbering";
     },
+  },
+  place_again: {
+    label: () => m.cmd_place_again(),
+    icon: icons.placeAgain,
+    description: () => m.cmd_place_again_desc(),
+    disabled: () => needSelection() ?? (placeAgain.busy ? m.reason_busy() : null),
+    run: () => placeAgain.run(selection.ids),
   },
   update_limits: {
     label: () => m.cmd_update_limits(),

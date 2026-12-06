@@ -418,6 +418,12 @@ export const commands = {
 	 *  Release builds: does nothing.
 	 */
 	devLog: (message: string) => __TAURI_INVOKE<void>("dev_log", { message }),
+	/**
+	 *  Places the balloons of the characteristics `ids` again, clear of text, line work and other
+	 *  balloons, as one undo step (FR-BAL-08). Leaders keep their anchors. Also sent as
+	 *  `project-patched`; the patch is empty if every balloon is where it should be.
+	 */
+	replaceBalloons: (ids: CharId[]) => typedError<ProjectPatched, CommandError>(__TAURI_INVOKE("replace_balloons", { ids })),
 };
 
 /** Events */

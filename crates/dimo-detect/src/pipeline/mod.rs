@@ -19,7 +19,8 @@
 //! 5. **Reading** ([`crate::read::read_callout`], stages 6 and 7). The same parse and
 //!    interpretation as box select and typed text, with the caller's [`Interpreter`].
 //! 6. **Confidence** ([`confidence`], stage 8), per field and overall.
-//! 7. **Placement** ([`placement`]). A fixed offset until task A.11.
+//! 7. **Placement** ([`placement`], stage 9). Every proposal gets its balloon next to the callout,
+//!    clear of text, line work and other balloons, once all proposals are known.
 //!
 //! Text that does not parse as a dimension is never turned into a proposal here. It is
 //! returned in [`DetectionResult::uncovered`], which the coverage view shows (FR-REV-05).
@@ -51,7 +52,7 @@ use crate::read::read_callout;
 
 use confidence::{Evidence, SourceKind, score};
 use evidence::{LINE_REACH_EM, LineIndex};
-use placement::fixed_offset_placement;
+use placement::{PlacementContext, fixed_offset_placement, place_proposals};
 use special::{SpecialInput, SpecialStage, default_stage};
 
 /// Engine name of the auto detect pipeline, stored on its proposals after the parser and the
@@ -110,6 +111,8 @@ pub struct DetectContext<'a> {
     /// The stage for callouts that are not plain dimensions. [`special::default_stage`] unless
     /// the caller has another.
     pub special: &'a dyn SpecialStage,
+    /// Balloons that stand on the sheet already and the size of new ones (FR-BAL-08).
+    pub placement: PlacementContext<'a>,
 }
 
 impl<'a> DetectContext<'a> {
@@ -130,6 +133,7 @@ impl<'a> DetectContext<'a> {
             existing: &[],
             ignored: &[],
             special: default_stage(),
+            placement: PlacementContext::new(),
         }
     }
 }
@@ -428,6 +432,9 @@ pub fn detect_tokens(
         })
         .collect();
 
+    // Step 7: balloons, now that every callout and every obstacle is known.
+    place_proposals(&mut proposals, input, context);
+
     DetectionResult {
         proposals,
         links,
@@ -658,10 +665,8 @@ mod tests {
         assert_eq!(first.source.text_source, TextSource::PdfText);
         assert_eq!(first.source.raw_text.as_deref(), Some("Ø30 H7 +0.1 -0.2"));
         assert_eq!(first.parse_hints, [ParseHint::StackedLinesJoined]);
-        assert_eq!(
-            first.placement,
-            fixed_offset_placement(&first.source.region)
-        );
+        // Stage 9: the balloons stand clear of every run and of each other.
+        assert_balloons_clear(&result, &fixture.runs);
         assert!(first.validate().is_ok());
         let names: Vec<&str> = first.engines.iter().map(|e| e.name.as_str()).collect();
         assert_eq!(
@@ -773,6 +778,71 @@ mod tests {
         assert_eq!(texts(&third), ["50", "(42)"]);
         assert_eq!(third.skipped_existing, 1);
         assert_eq!(third.uncovered.len(), 1);
+    }
+
+    /// No balloon box covers a run or another balloon, and every balloon lies on the sheet.
+    fn assert_balloons_clear(result: &DetectionResult, runs: &[RegionRun]) {
+        let half = placement::default_balloon_size().width / 2.0;
+        let boxes: Vec<Rect> = result
+            .proposals
+            .iter()
+            .map(|p| {
+                let c = p.proposal.placement.position;
+                Rect::new(c.x - half, c.y - half, 2.0 * half, 2.0 * half)
+            })
+            .collect();
+        let apart = |a: &Rect, b: &Rect| {
+            a.origin.x + a.size.width <= b.origin.x
+                || b.origin.x + b.size.width <= a.origin.x
+                || a.origin.y + a.size.height <= b.origin.y
+                || b.origin.y + b.size.height <= a.origin.y
+        };
+        for (i, a) in boxes.iter().enumerate() {
+            assert!(a.origin.x >= 0.0 && a.origin.y >= 0.0);
+            assert!(a.origin.x + a.size.width <= SIZE.width);
+            assert!(a.origin.y + a.size.height <= SIZE.height);
+            for r in runs {
+                assert!(apart(a, &r.run.bbox), "balloon {i} covers {:?}", r.run.text);
+            }
+            for b in &boxes[i + 1..] {
+                assert!(apart(a, b), "balloon {i} touches another");
+            }
+        }
+    }
+
+    // FR-BAL-08: an existing balloon on the sheet is an obstacle for the new ones.
+    #[test]
+    fn existing_balloons_are_obstacles() {
+        let fixture = sample();
+        let sheet = sheet_id();
+        let free = fixture.detect(
+            &DetectContext::new(sheet, &CalloutOnly, Unit::Mm, 1),
+            &DetectScope::Sheet,
+        );
+        let existing: Vec<placement::PlacedBalloon> = free
+            .proposals
+            .iter()
+            .map(|p| placement::PlacedBalloon {
+                position: p.proposal.placement.position,
+                anchor: p.proposal.placement.anchor,
+                size: placement::default_balloon_size(),
+            })
+            .collect();
+        let again = fixture.detect(
+            &DetectContext {
+                placement: PlacementContext {
+                    balloons: &existing,
+                    ..PlacementContext::new()
+                },
+                ..DetectContext::new(sheet, &CalloutOnly, Unit::Mm, 2)
+            },
+            &DetectScope::Sheet,
+        );
+        assert_eq!(again.proposals.len(), free.proposals.len());
+        for (a, b) in again.proposals.iter().zip(&free.proposals) {
+            assert_ne!(a.proposal.placement.position, b.proposal.placement.position);
+        }
+        assert_balloons_clear(&again, &fixture.runs);
     }
 
     fn other_sheet() -> SheetId {

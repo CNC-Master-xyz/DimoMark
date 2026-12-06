@@ -28,6 +28,7 @@
     <BalloonStyleButton />
     <CommandButton id="delete_selection" />
   </div>
+  <CommandButton id="place_again" size="large" />
 {/snippet}
 
 {#snippet numbering()}

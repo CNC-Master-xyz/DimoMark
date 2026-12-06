@@ -122,3 +122,6 @@ open_release_page
 dev_startup
 dev_report_frame_times
 dev_log
+
+# placement
+replace_balloons

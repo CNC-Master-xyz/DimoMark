@@ -1247,5 +1247,7 @@
   "revision_state_unchanged": "Unverändert",
   "revision_state_changed": "Geändert",
   "revision_state_new": "Neu",
-  "revision_state_removed": "Entfallen"
+  "revision_state_removed": "Entfallen",
+  "cmd_place_again": "Ballons neu platzieren",
+  "cmd_place_again_desc": "Setzt die ausgewählten Ballons auf freie Flächen neben ihre Beschriftung, ohne Text, Linien und andere Ballons zu verdecken. Die Bezugslinien behalten ihr Ende."
 }

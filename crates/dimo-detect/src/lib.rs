@@ -35,6 +35,12 @@
 //!
 //! A.20 adds [`revision`]: the comparison of a new drawing revision with the current one, the
 //! carry over plan and the one batch command that imports it (FR-RVC-01 to FR-RVC-03).
+//!
+//! A.11 adds balloon placement (FR-BAL-08, spec 08 stage 9): [`pipeline::placement`] puts the
+//! balloon of every auto detect proposal into free space next to its callout, clear of text,
+//! line work and other balloons ([`place_balloons`]), and [`replace_balloons`] computes new
+//! positions for the balloons of existing characteristics, to be applied as one
+//! `Command::MoveBalloons`.
 
 pub mod annotations;
 pub mod box_select;
@@ -48,6 +54,7 @@ pub mod notes;
 pub mod pipeline;
 pub mod read;
 pub mod reinterpret;
+pub mod replace;
 pub mod revision;
 mod spatial;
 pub mod symbols;
@@ -70,6 +77,10 @@ pub use layout::{
     LayoutInput, LayoutOptions, LayoutWords, SheetLayout, analyze_layout, detect_layout,
 };
 pub use notes::NoteWords;
+pub use pipeline::placement::{
+    BalloonRequest, PlacedBalloon, PlacementContext, Placer, Scene, default_balloon_size,
+    place_balloons,
+};
 pub use pipeline::{
     DETECT_ENGINE, DetectContext, DetectScope, DetectionResult, SheetDetection, SheetInput,
     UncoveredReason, UncoveredText, detect_sheet, detect_sheet_with, detect_tokens,
@@ -81,5 +92,6 @@ pub use reinterpret::{
     LegChange, LegOutcome, Reinterpretation, general_tolerance_update, reinterpret,
     set_shorter_leg, sheet_of, sheet_unit,
 };
+pub use replace::{SheetContent, replace_balloons};
 pub use symbols::SymbolSets;
 pub use tables::{TableContent, VariableLookup, VariableTable, find_variable_table, read_tables};
