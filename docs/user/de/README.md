@@ -6,18 +6,18 @@ entscheidet über i.O. oder n.i.O. Es exportiert ein Prüfblatt, einen Prüfberi
 Ballons und eine Merkmalsliste. Alles bleibt auf deinem Computer.
 
 > **Alpha.** Dies ist die Vorabversion 0.2.0-alpha.1. Bekannte Grenzen und was zu testen ist,
-> steht in den Release Notes (`docs/release/0.2.0-alpha.1.md` im Repository, englisch). Die Sätze unten, nach
-> denen DimoMark die Zeichnung nicht selbstständig durchsucht, beschreiben die frühere Version:
-> Diese Alpha erkennt Merkmale im PDF-Text und zeigt sie in der
-> [Prüfliste](review.md).
+> steht in den Release Notes (`docs/release/0.2.0-alpha.1.md` im Repository, englisch).
 
-Diese Version ist für das **unterstützte Ballonieren**: Du ziehst einen Rahmen um ein Maß und DimoMark
+**Erkennen** im Reiter **Überprüfen** durchsucht den PDF-Text der Zeichnung und legt die Funde als
+Vorschläge in die [Überprüfungsliste](review.md). Nichts wird zum Merkmal, bevor du es annimmst. Scans
+und Fotos haben keinen PDF-Text, dort findet die Erkennung in dieser Version nichts.
+
+Du kannst auch von Hand ballonieren: Du ziehst einen Rahmen um ein Maß und DimoMark
 liest seinen PDF-Text, oder du klickst ein Merkmal an und tippst den Wert so, wie er aufgedruckt
 ist. DimoMark liest Nennmaß, Passung und aufgedruckte Toleranzen aus dem Text, bestimmt die
 Grenzwerte (zuerst aufgedruckte Toleranzen, dann die Passungstabelle nach ISO 286, dann
 Allgemeintoleranz und Regeln des Projekts), erklärt, woher sie stammen, und übernimmt
-Nummerierung, Liste, Speichern und Exporte. DimoMark durchsucht die Zeichnung noch nicht
-selbstständig. Ohne Allgemeintoleranz im Projekt wird ein Maß ohne Toleranz als "Keine Toleranz
+Nummerierung, Liste, Speichern und Exporte. Ohne Allgemeintoleranz im Projekt wird ein Maß ohne Toleranz als "Keine Toleranz
 festgelegt" markiert; wähle eine im Feld **Allgemeintoleranz** des Reiters **Start** oder
 **Zeichnung**, oder trage seine Grenzwerte in der Merkmalstabelle ein.
 

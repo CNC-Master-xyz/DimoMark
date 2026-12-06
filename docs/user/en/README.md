@@ -5,18 +5,18 @@ balloon, keeps the list of characteristics, takes the values you measured on you
 decides pass or fail. It exports a check sheet, an inspection report, a ballooned PDF and a
 characteristic list. Everything stays on your computer.
 
-> **Alpha.** This is the pre-release 0.2.0-alpha.1. Read the
-> release notes (`docs/release/0.2.0-alpha.1.md` in the repository) for the known limits and what to test. The
-> sentences below that say the app does not search the drawing by itself describe the earlier
-> version: this alpha detects characteristics in PDF text and shows them in the
-> [review queue](review.md).
+> **Alpha.** This is the pre-release 0.2.0-alpha.1. Read the release notes
+> (`docs/release/0.2.0-alpha.1.md` in the repository) for the known limits and what to test.
 
-This version is for **assisted ballooning**: you drag a box around a dimension and DimoMark reads its
+**Detect** on the **Review** tab searches the PDF text of the drawing and puts what it finds
+into the [review queue](review.md) as proposals. Nothing becomes a characteristic until you
+accept it. Scans and photos have no PDF text, so detection finds nothing there in this version.
+
+You can also balloon by hand: you drag a box around a dimension and DimoMark reads its
 PDF text, or you click a feature and type the value as it is printed. DimoMark reads nominal value,
 fit and written tolerances from the text, works out the limits (written tolerances first, then
 the ISO 286 fit table, then the general tolerance and the rules of the project), explains where
-they come from, and takes care of numbering, the list, saving and the exports. DimoMark does not
-search the drawing by itself yet. Without a general tolerance in the project, a dimension without
+they come from, and takes care of numbering, the list, saving and the exports. Without a general tolerance in the project, a dimension without
 tolerance is marked "No tolerance defined"; choose one in the **General tolerance** field of the
 **Home** or **Drawing** tab, or enter its limits in the characteristic table.
 
