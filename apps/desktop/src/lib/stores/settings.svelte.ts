@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     open_after_export: false,
     first_article_format: "pdf",
     initial_sample_format: "pdf",
+    report_template: null,
   },
   first_run_done: false,
   guide_open: false,

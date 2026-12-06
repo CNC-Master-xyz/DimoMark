@@ -50,6 +50,11 @@ export const REPORT_FORMATS: readonly ExportFormat[] = [
   "initial_sample_xlsx",
 ];
 
+/** True if `format` is a report, the only exports a template set applies to. */
+function isReport(format: ExportFormat): boolean {
+  return REPORT_FORMATS.includes(format);
+}
+
 /** The export format of report `kind` in file `format`. */
 export function reportExport(kind: ReportDocument, format: ReportFormat): ExportFormat {
   return `${kind}_${format}`;
@@ -129,6 +134,12 @@ export class ExportStore {
   pending = $state<PendingWarnings | null>(null);
   /** The report the Report ribbon acts on (T3.15). View state only. */
   document = $state<ReportDocument>("inspection_report");
+  /**
+   * The report template set of the user the reports use (A.22): the id of an installed set,
+   * `null` for the bundled one. View state; the report templates store keeps it in step with
+   * the remembered choice and the customer profile.
+   */
+  template = $state<string | null>(null);
   readonly #api: ExportApi;
 
   constructor(api: ExportApi = tauriApi) {
@@ -200,6 +211,7 @@ export class ExportStore {
         blank_columns: prefs.blank_columns,
         issued,
         open_after: prefs.open_after_export,
+        template: isReport(format) ? this.template : null,
       });
       if (result.status === "error") {
         this.startError[format] = result.error;

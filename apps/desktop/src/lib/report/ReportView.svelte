@@ -1,5 +1,6 @@
 <script lang="ts">
   import EmptyState from "$lib/components/EmptyState.svelte";
+  import ErrorDetails from "$lib/components/ErrorDetails.svelte";
   import { commandErrorMessage, errorDetail, m } from "$lib/i18n";
   import { icons } from "$lib/icons";
   import Pane from "$lib/pane/Pane.svelte";
@@ -56,6 +57,7 @@
     void projectStore.session;
     void projectStore.revision;
     void exportStore.document;
+    void exportStore.template;
     void settingsStore.current;
     untrack(() => {
       if (open) {
@@ -109,6 +111,12 @@
           >
         {/if}
       </div>
+      {#if store.previewError}
+        <!-- A broken template says which file and line: shown, not only in a tooltip (FR-EXP-07). -->
+        <div class="shrink-0 border-b border-border bg-surface px-4 py-2 text-sm text-danger">
+          <ErrorDetails detail={errorDetail(store.previewError)} />
+        </div>
+      {/if}
       <div bind:this={area} class="min-h-0 flex-1 overflow-auto">
         {#if project.characteristics.length === 0}
           <div class="mx-auto mt-6 max-w-2xl rounded-xl border border-border bg-surface">

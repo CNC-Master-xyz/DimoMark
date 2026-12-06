@@ -9,15 +9,22 @@
   import { exportStore as appExport, type ExportStore } from "$lib/stores/export.svelte";
   import { view } from "$lib/stores/view.svelte";
   import { reportView as appReportView, type ReportViewStore } from "./report-view.svelte";
+  import ReportTemplateCard from "./ReportTemplateCard.svelte";
+  import {
+    reportTemplates as appTemplates,
+    type ReportTemplateStore,
+  } from "./report-templates.svelte";
 
   interface Props {
     /** The Report tab state; the app's unless a test passes its own. */
     store?: ReportViewStore;
     /** The export jobs; the app's unless a test passes its own. */
     exports?: ExportStore;
+    /** The report templates; the app's unless a test passes its own. */
+    templates?: ReportTemplateStore;
   }
 
-  let { store = appReportView, exports = appExport }: Props = $props();
+  let { store = appReportView, exports = appExport, templates = appTemplates }: Props = $props();
 
   /**
    * "Before you issue the report" (T3.19, mockup "Report tab", M3 decisions 15 to 17): what Rust
@@ -223,6 +230,8 @@
         <ErrorDetails detail={errorDetail(store.checksError)} />
       </div>
     {/if}
+
+    <ReportTemplateCard store={templates} />
 
     <div class="mt-auto flex flex-col gap-2 border-t border-border p-4">
       {#if pending}
