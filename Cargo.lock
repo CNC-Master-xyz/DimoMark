@@ -1190,6 +1190,7 @@ dependencies = [
  "insta",
  "roxmltree 0.21.1",
  "rust_decimal",
+ "rust_xlsxwriter",
  "schemars 1.2.2",
  "serde",
  "serde_json",

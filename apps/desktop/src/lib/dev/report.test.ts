@@ -68,6 +68,8 @@ function empty(): SmokeReport {
       blocked: false,
       refused: null,
       done: null,
+      error: null,
+      busy: false,
     },
   };
 }

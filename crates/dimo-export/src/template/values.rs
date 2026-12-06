@@ -289,6 +289,46 @@ impl Values {
 mod tests {
     use super::*;
 
+    /// The words of the placeholders are the words of the bundled report labels (D-32): a
+    /// change of a label must change the table here, or this test fails.
+    #[test]
+    #[allow(clippy::expect_used, reason = "test")]
+    fn words_are_the_words_of_the_bundled_labels() {
+        let set = dimo_report::TemplateSet::bundled("dimo-default").expect("bundled template");
+        let file = set.labels_file().expect("labels file");
+        let labels = String::from_utf8(set.files().get(file).expect("labels content").clone())
+            .expect("utf8");
+        for (language, words) in [("en", &EN), ("de", &DE)] {
+            // The text of one sub table such as `[en.verdicts]`, up to the next table.
+            let section = |name: &str| {
+                let from = labels
+                    .find(&format!("[{language}.{name}]"))
+                    .expect("sub table");
+                let tail = &labels[from + 1..];
+                &tail[..tail.find("\n[").unwrap_or(tail.len())]
+            };
+            let line = |section: &str, key: &str, word: &str| {
+                assert!(
+                    section.contains(&format!("{key} = \"{word}\"")),
+                    "{language}: {key} = {word}"
+                );
+            };
+            let verdicts = section("verdicts");
+            line(verdicts, "pass", words.pass);
+            line(verdicts, "fail", words.fail);
+            line(verdicts, "open", words.open);
+            line(verdicts, "not_evaluated", words.not_evaluated);
+            line(verdicts, "missing", words.missing);
+            let attributes = section("attributes");
+            line(attributes, "ok", words.ok);
+            line(attributes, "not_ok", words.not_ok);
+            let rules = section("rules");
+            for (key, word) in words.rules {
+                line(rules, key, word);
+            }
+        }
+    }
+
     #[test]
     fn numbers_keep_their_digits() {
         let cases = [

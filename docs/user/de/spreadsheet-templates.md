@@ -14,7 +14,7 @@ Tabellenblätter, Spaltenbreiten und Druckeinstellungen deiner Datei bleiben, wi
 3. Wähle **Vorlagendatei wählen**. DimoMark liest die Datei und zeigt, was es gefunden hat: die
    Platzhalter mit der Anzahl ihrer Verwendungen, die Zeilen, die für jedes Merkmal wiederholt
    werden, und Probleme.
-4. Wähle **Exportieren** und gib an, wo das Ergebnis gespeichert wird. Die Sprache des Exports
+4. Wähle **Gefüllte Kopie exportieren** und gib an, wo das Ergebnis gespeichert wird. Die Sprache des Exports
    (Option **Sprache** über den Karten) bestimmt die Wörter (`i.O.` oder `OK`) und das
    Dezimalzeichen von Zahlen, die Teil eines längeren Textes sind.
 

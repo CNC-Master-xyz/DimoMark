@@ -3,7 +3,12 @@
 //! program is involved: the file is written part by part, so a test can name every feature.
 
 #![allow(dead_code, reason = "each test crate uses a part of the builder")]
-#![allow(clippy::unwrap_used, clippy::expect_used, reason = "test support")]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::format_push_string,
+    reason = "test support"
+)]
 
 use std::io::Write;
 

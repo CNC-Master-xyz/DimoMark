@@ -1179,7 +1179,7 @@
   "template_description": "Use your own Excel check sheet. Write placeholders such as {example} into the cells, and DimoMark fills a copy with the data of this project. The template file is not changed.",
   "template_choose": "Choose template file",
   "template_choose_other": "Choose another file",
-  "template_export": "Export",
+  "template_export": "Export filled copy",
   "template_forget": "Forget template",
   "template_file": "Template: {name}",
   "template_waiting": "Waiting for the file dialog.",

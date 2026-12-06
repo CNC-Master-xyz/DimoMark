@@ -494,3 +494,54 @@ fn the_template_strings_are_what_the_builder_documents() {
     assert_eq!(STRINGS[7], "{{c.number}}");
     assert_eq!(STRINGS[21], "Nominal {{c.nominal}} {{c.unit}}");
 }
+
+/// A template written by a workbook library instead of by the test builder: its parts and
+/// attributes are those of a real writer, so the fill is not only right for the builder's XML.
+#[test]
+fn a_workbook_from_a_writer_library_is_filled() {
+    use rust_xlsxwriter::{Format, Workbook};
+
+    let mut workbook = Workbook::new();
+    let sheet = workbook.add_worksheet();
+    sheet.set_name("Check").unwrap();
+    let bold = Format::new().set_bold();
+    let number = Format::new().set_num_format("0.000");
+    sheet
+        .merge_range(0, 0, 0, 3, "Part {{part_number}} {{part_name}}", &bold)
+        .unwrap();
+    sheet.write_string(2, 0, "No.").unwrap();
+    sheet.write_string(2, 1, "Nominal").unwrap();
+    sheet.write_string(2, 2, "Result").unwrap();
+    sheet.write_string(3, 0, "{{c.number}}").unwrap();
+    sheet
+        .write_string_with_format(3, 1, "{{c.nominal}}", &number)
+        .unwrap();
+    sheet
+        .write_string_with_format(3, 2, "{{c.result.1}}", &number)
+        .unwrap();
+    sheet.write_formula(3, 3, "=IF(C4>0,1,0)").unwrap();
+    sheet.write_string(4, 0, "Total").unwrap();
+    sheet.write_formula(4, 3, "=SUM(D4:D4)").unwrap();
+    let template = Template::open(workbook.save_to_buffer().unwrap()).unwrap();
+    assert!(!template.scan().blocked());
+    assert_eq!(template.scan().blocks.len(), 1);
+
+    let bytes = fill(&template, &fixture::project(), Language::En);
+    let rows = table(&bytes);
+    assert_eq!(cell(&rows, "A1"), "Part BR-2041 Bracket, left");
+    for (i, number) in NUMBERS.iter().enumerate() {
+        assert_eq!(cell(&rows, &format!("A{}", 4 + i)), *number, "row {i}");
+    }
+    assert_eq!(cell(&rows, "B4"), "30");
+    assert_eq!(cell(&rows, "C4"), "30.010");
+    assert_eq!(cell(&rows, "A12"), "Total");
+    let xml = part(&bytes, "xl/worksheets/sheet1.xml");
+    assert!(xml.contains("<f>SUM(D4:D11)</f>"), "{xml}");
+    assert!(xml.contains("<f>IF(C11&gt;0,1,0)</f>"), "{xml}");
+    assert!(xml.contains("<mergeCell ref=\"A1:D1\"/>"), "{xml}");
+    // A number is a number cell and keeps the style of its template cell.
+    assert!(xml.contains("<v>30.010</v>"), "{xml}");
+    // The result opens again as a template with nothing left to fill.
+    let again = Template::open(bytes).unwrap();
+    assert_eq!(again.scan().placeholders, []);
+}

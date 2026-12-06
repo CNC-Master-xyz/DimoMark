@@ -13,7 +13,7 @@ widths and print setup of your file stay as they are.
 3. Choose **Choose template file**. DimoMark reads the file and shows what it found: the
    placeholders with how often they are used, the rows that are repeated for every
    characteristic, and problems.
-4. Choose **Export** and say where to save the result. The language of the export (option
+4. Choose **Export filled copy** and say where to save the result. The language of the export (option
    **Language** above the cards) decides the words (`i.O.` or `OK`) and the decimal separator of
    numbers that are part of a longer text.
 

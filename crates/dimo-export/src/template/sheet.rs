@@ -731,7 +731,7 @@ impl Emitter<'_> {
             match (t_attr, t) {
                 (Some(a), None) => edits.replace(with_space(ctx.text, a.range()), ""),
                 (Some(a), Some(t)) if a.value() != t => {
-                    edits.replace(a.range(), format!("t=\"{t}\""))
+                    edits.replace(a.range(), format!("t=\"{t}\""));
                 }
                 _ => {}
             }
@@ -915,7 +915,9 @@ fn merge_cells(node: Node<'_, '_>, map: &RowMap, edits: &mut Edits) {
     }
     let mut out = format!("<mergeCells count=\"{}\">", refs.len());
     for r in &refs {
-        out.push_str(&format!("<mergeCell ref=\"{r}\"/>"));
+        out.push_str("<mergeCell ref=\"");
+        out.push_str(r);
+        out.push_str("\"/>");
     }
     out.push_str("</mergeCells>");
     edits.replace(node.range(), out);

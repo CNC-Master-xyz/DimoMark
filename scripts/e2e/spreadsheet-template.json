@@ -1,0 +1,31 @@
+[
+  { "mark": "spreadsheet template start" },
+  { "button": "Open sample project" },
+  { "until": { "measure": { "samples": 2, "results": 48 } } },
+  { "show": "file:export" },
+  { "wait": 600 },
+  { "report": "export pane" },
+
+  { "mark": "first pick: a check sheet with two placeholders that do not exist" },
+  { "button": "Choose template file" },
+  { "until": { "template": { "file": "example.xlsx", "blocked": false } } },
+  { "report": "chosen" },
+  { "button": "Export filled copy" },
+  { "until": { "template": { "done": "sample-project_example.xlsx" } } },
+  { "report": "exported" },
+
+  { "mark": "second pick: an old .xls file is refused and the first template stays" },
+  { "button": "Choose another file" },
+  { "until": { "template": { "refused": "unsupported" } } },
+  { "report": "refused xls" },
+
+  { "mark": "third pick: an Excel table next to the repeated row blocks the export" },
+  { "button": "Choose another file" },
+  { "until": { "template": { "file": "with-table.xlsx", "blocked": true, "refused": null } } },
+  { "report": "blocked" },
+
+  { "mark": "fourth pick: a file that is not a workbook" },
+  { "button": "Choose another file" },
+  { "until": { "template": { "refused": "not_spreadsheet" } } },
+  { "report": "refused broken" }
+]

@@ -494,6 +494,8 @@ function gather(): SmokeReport {
       blocked: templateStore.info?.blocked ?? false,
       refused: (templateStore.exportRefusal ?? templateStore.refusal)?.reason ?? null,
       done: templateStore.done?.fileName ?? null,
+      error: templateStore.error?.kind ?? null,
+      busy: templateStore.busy,
     },
   };
 }

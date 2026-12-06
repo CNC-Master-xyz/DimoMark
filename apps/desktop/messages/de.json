@@ -1179,7 +1179,7 @@
   "template_description": "Nutze dein eigenes Excel-Prüfblatt. Schreibe Platzhalter wie {example} in die Zellen, und DimoMark füllt eine Kopie mit den Daten dieses Projekts. Die Vorlagendatei wird nicht verändert.",
   "template_choose": "Vorlagendatei wählen",
   "template_choose_other": "Andere Datei wählen",
-  "template_export": "Exportieren",
+  "template_export": "Gefüllte Kopie exportieren",
   "template_forget": "Vorlage vergessen",
   "template_file": "Vorlage: {name}",
   "template_waiting": "Warte auf den Dateidialog.",

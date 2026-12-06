@@ -10,6 +10,8 @@
 //! repeated row: refused), `old.xls` (not a workbook this version reads) and `broken.xlsx`
 //! (not a ZIP file).
 
+#![allow(clippy::print_stderr, reason = "an example prints its usage")]
+
 #[path = "../tests/common/template_builder.rs"]
 mod template_builder;
 

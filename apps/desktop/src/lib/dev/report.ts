@@ -154,6 +154,10 @@ export interface SmokeReport {
     refused: string | null;
     /** The written file of the last export, `null` before one. */
     done: string | null;
+    /** Error kind of the last failed command, `null` if it worked. */
+    error: string | null;
+    /** True while the file dialog is open or a call runs. */
+    busy: boolean;
   };
 }
 
