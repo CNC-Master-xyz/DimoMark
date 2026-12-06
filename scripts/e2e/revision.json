@@ -1,0 +1,279 @@
+[
+  {
+    "mark": "revision start"
+  },
+  {
+    "key": "b"
+  },
+  {
+    "drag": [
+      [59.0, 105.1],
+      [122.6, 126.1]
+    ]
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "until": {
+      "balloons": [{}]
+    }
+  },
+  {
+    "drag": [
+      [313.0, 106.7],
+      [334.1, 122.7]
+    ]
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "until": {
+      "balloons": [{}, {}]
+    }
+  },
+  {
+    "drag": [
+      [567.0, 106.7],
+      [598.0, 122.7]
+    ]
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "until": {
+      "balloons": [{}, {}, {}]
+    }
+  },
+  {
+    "drag": [
+      [313.0, 233.8],
+      [363.2, 254.8]
+    ]
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "until": {
+      "balloons": [{}, {}, {}, {}]
+    }
+  },
+  {
+    "drag": [
+      [567.0, 235.4],
+      [592.5, 251.4]
+    ]
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "until": {
+      "balloons": [{}, {}, {}, {}, {}]
+    }
+  },
+  {
+    "drag": [
+      [59.0, 362.6],
+      [118.1, 383.6]
+    ]
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "until": {
+      "balloons": [{}, {}, {}, {}, {}, {}]
+    }
+  },
+  {
+    "drag": [
+      [567.0, 364.2],
+      [584.1, 380.2]
+    ]
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "until": {
+      "balloons": [{}, {}, {}, {}, {}, {}, {}]
+    }
+  },
+  {
+    "drag": [
+      [59.0, 492.9],
+      [80.1, 508.9]
+    ]
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "until": {
+      "balloons": [{}, {}, {}, {}, {}, {}, {}, {}]
+    }
+  },
+  {
+    "drag": [
+      [313.0, 492.9],
+      [345.7, 508.9]
+    ]
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "until": {
+      "balloons": [{}, {}, {}, {}, {}, {}, {}, {}, {}]
+    }
+  },
+  {
+    "report": "ballooned"
+  },
+  {
+    "show": "file:info"
+  },
+  {
+    "wait": 500
+  },
+  {
+    "report": "info"
+  },
+  {
+    "button": "New revision…"
+  },
+  {
+    "until": {
+      "revisions": {
+        "import": "ready"
+      }
+    }
+  },
+  {
+    "report": "planned"
+  },
+  {
+    "fill": ["Revision", "B"]
+  },
+  {
+    "button": "Import"
+  },
+  {
+    "until": {
+      "revisions": {
+        "count": 2,
+        "current": "B",
+        "comparison": true
+      }
+    }
+  },
+  {
+    "until": {
+      "view": {
+        "current": "drawing"
+      }
+    }
+  },
+  {
+    "wait": 800
+  },
+  {
+    "report": "imported"
+  },
+  {
+    "button": "Take new"
+  },
+  {
+    "until": {
+      "revisions": {
+        "items": ["new:-", "new:-", "check:3", "check:5", "check:7", "removed:4"]
+      }
+    }
+  },
+  {
+    "button": "Accept"
+  },
+  {
+    "until": {
+      "revisions": {
+        "items": ["new:-", "check:3", "check:5", "check:7", "removed:4"]
+      }
+    }
+  },
+  {
+    "button": "Reject"
+  },
+  {
+    "until": {
+      "revisions": {
+        "items": ["check:3", "check:5", "check:7", "removed:4"]
+      }
+    }
+  },
+  {
+    "button": "Checked"
+  },
+  {
+    "until": {
+      "revisions": {
+        "items": ["check:5", "check:7", "removed:4"]
+      }
+    }
+  },
+  {
+    "button": "Checked"
+  },
+  {
+    "until": {
+      "revisions": {
+        "items": ["check:7", "removed:4"]
+      }
+    }
+  },
+  {
+    "button": "Checked"
+  },
+  {
+    "until": {
+      "revisions": {
+        "items": ["removed:4"]
+      }
+    }
+  },
+  {
+    "button": "Delete characteristic"
+  },
+  {
+    "until": {
+      "revisions": {
+        "items": []
+      }
+    }
+  },
+  {
+    "report": "reviewed"
+  },
+  {
+    "key": "s",
+    "mod": true
+  },
+  {
+    "wait": 1000
+  },
+  {
+    "show": "file:export"
+  },
+  {
+    "button": "Export PDF…"
+  },
+  {
+    "until": "ballooned_pdf done"
+  },
+  {
+    "report": "exported"
+  }
+]

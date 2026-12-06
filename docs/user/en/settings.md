@@ -31,7 +31,8 @@ personal settings are under **Options** and are never saved in a project.
   and the decimal place rules and company tables of the project. **Change on the Drawing tab**
   takes you to the place where you change the rules.
 - **Drawing**: the drawing file with its number of sheets, the revision, and the SHA-256
-  fingerprint of the file with **Copy**.
+  fingerprint of the file with **Copy**, and the list of drawing revisions with **New revision…**
+  and **Compare revisions** ([Drawing revisions](revisions.md)).
 - **Progress**: the number of characteristics and of characteristics to inspect, how many parts
   have a result for every characteristic, the overall result, and the last report exported as
   issued.

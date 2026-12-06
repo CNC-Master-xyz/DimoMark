@@ -34,7 +34,8 @@ Rückgängig-Schritt.
   Zeichnung) sowie die Dezimalregeln und die Firmentabellen des Projekts. **Im
   Reiter Zeichnung ändern** bringt dich dorthin, wo du die Regeln änderst.
 - **Zeichnung**: die Zeichnungsdatei mit der Anzahl Blätter, der Änderungsstand und der
-  SHA-256-Fingerabdruck der Datei mit **Kopieren**.
+  SHA-256-Fingerabdruck der Datei mit **Kopieren**, und die Liste der Änderungsstände mit
+  **Neuer Änderungsstand…** und **Änderungsstände vergleichen** ([Änderungsstände der Zeichnung](revisions.md)).
 - **Fortschritt**: die Anzahl Merkmale und zu prüfender Merkmale, wie viele Teile für jedes
   Merkmal ein Ergebnis haben, das Gesamtergebnis und der letzte als ausgegeben exportierte Bericht.
 - **Bericht**: Berichtsnummer, Firma, geprüft von, freigegeben von und das Berichtsdatum
