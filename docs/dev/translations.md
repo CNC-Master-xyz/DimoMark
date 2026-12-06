@@ -146,6 +146,22 @@ with "du"; short hints may use the infinitive ("Leer lassen"), never "Sie".
 | reference dimension, basic dimension | Hilfsmaß, theoretisch genaues Maß | |
 | history | Verlauf | |
 
+### Review
+
+| English | German | Notes |
+|---|---|---|
+| review queue | Überprüfungsliste | List of the Review tab, lowest confidence first (A.10) |
+| review card | Überprüfungskarte | Source and read values of the active entry |
+| proposed, accepted, verified, rejected | vorgeschlagen, übernommen, verifiziert, abgelehnt | States of a proposal or characteristic (FR-REV-01) |
+| open (to review) | offen | Proposed or accepted, not verified yet |
+| Accept, Reject, Verify, Ignore | Übernehmen, Ablehnen, Verifizieren, Ignorieren | Commands of the Review tab |
+| Accept above threshold, threshold | Ab Schwelle übernehmen, Schwelle | Batch accept |
+| Reject sheet, Discard rejected | Blatt ablehnen, Abgelehnte verwerfen | Batch commands |
+| confidence, unsure (field) | Erkennungssicherheit, unsicher | How sure DimoMark is of what it read, in percent; never "Konfidenz" |
+| coverage, uncovered text | Abdeckung, nicht erfasster Text | Drawing text no characteristic covers (FR-REV-05) |
+| ignored text | ignorierter Text | Text marked as needing no characteristic |
+| Make characteristic | Merkmal anlegen | From an uncovered text |
+
 ### Tolerances
 
 | English | German | Notes |

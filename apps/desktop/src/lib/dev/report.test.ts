@@ -58,6 +58,16 @@ function empty(): SmokeReport {
     numbering: { strategy: "sheet_zone", ghosts: [], zones: null, views: 0 },
     tools: { tool: "select", on: [] },
     limits: [],
+    review: {
+      counts: null,
+      entries: 0,
+      first: [],
+      active: null,
+      pending: 0,
+      rejected: 0,
+      ignored: 0,
+      coverage: null,
+    },
     ribbon: { groups: [], more: false, tall: [], width: 1280 },
     revisions: {
       count: 1,

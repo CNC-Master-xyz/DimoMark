@@ -17,7 +17,7 @@
 
 use dimo_core::{
     CharId, Command, LockReason, Project, ReportFormat, ReportInfo, ReportInfoField, ReportKind,
-    Sha256Hex, TemplateRef, measurement_state,
+    Sha256Hex, TemplateRef, measurement_state, review_backlog,
 };
 use serde::{Deserialize, Serialize};
 
@@ -127,6 +127,10 @@ pub fn issue_command(project: &Project, printed: &ReportInfo, file: IssuedFile) 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent warnings, each shown as its own line; no state machine"
+)]
 pub struct ReportWarnings {
     /// Limits of at least one printed characteristic come from a draft table (D-43).
     pub draft_limits: bool,
@@ -136,12 +140,16 @@ pub struct ReportWarnings {
     /// Limits or result type of a characteristic changed after the last issued report (M3
     /// decision 16).
     pub limits_changed: bool,
+    /// Inspection report: characteristics are not verified yet, or pending proposals wait in
+    /// the review queue (FR-REV-07). Always false for the check sheet, which is printed for
+    /// measuring and is no statement about the part.
+    pub unreviewed: bool,
 }
 
 impl ReportWarnings {
     /// True if any warning applies.
     pub const fn any(self) -> bool {
-        self.draft_limits || self.open_results || self.limits_changed
+        self.draft_limits || self.open_results || self.limits_changed || self.unreviewed
     }
 }
 
@@ -157,6 +165,7 @@ pub fn report_warnings(
         draft_limits: model.flags.draft_limits,
         open_results: model.flags.open_results,
         limits_changed,
+        unreviewed: kind == ReportKind::InspectionReport && !review_backlog(project).is_empty(),
     })
 }
 
@@ -196,6 +205,10 @@ pub struct ReportChecks {
     /// Listed characteristics whose limits or result type changed after the last issued report
     /// (decision 16).
     pub changed_rows: u32,
+    /// Characteristics of the project that are not verified yet (FR-REV-07), listed or not.
+    pub unverified: u32,
+    /// Pending proposals in the review queue that are not rejected (FR-REV-07).
+    pub pending_proposals: u32,
     /// Header fields that would still be empty on the issued report, in header order.
     pub missing_fields: Vec<ReportField>,
 }
@@ -215,6 +228,7 @@ pub fn report_checks(
     let filled = issued_info(&project.report_info, defaults);
     let state = measurement_state(project);
     let warnings = report_warnings(project, kind, !changed.is_empty())?;
+    let backlog = review_backlog(project);
     let measured = |id: &CharId| state.rows.iter().any(|r| r.characteristic == *id);
     let inspection = kind == ReportKind::InspectionReport;
     let mut missing_fields = Vec::new();
@@ -240,6 +254,8 @@ pub fn report_checks(
         },
         draft_rows: count(state.rows.iter().filter(|r| r.draft).count()),
         changed_rows: count(changed.iter().filter(|id| measured(id)).count()),
+        unverified: backlog.unverified,
+        pending_proposals: backlog.pending,
         missing_fields,
     })
 }

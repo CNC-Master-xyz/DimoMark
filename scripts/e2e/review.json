@@ -1,0 +1,49 @@
+[
+  { "mark": "review start" },
+  { "show": "tab:review" },
+  { "until": { "review": { "pending": 24, "entries": 24 } } },
+  { "report": "filled" },
+
+  { "focus": "[data-testid=review-list]" },
+  { "key": "Enter" },
+  { "until": { "review": { "pending": 23, "entries": 24 }, "balloons": [{}] } },
+  { "report": "accepted" },
+
+  { "key": "e" },
+  { "fill": ["Text", "E2E edited"] },
+  { "wait": 500 },
+  { "focus": "[data-testid=review-list]" },
+  { "key": "a" },
+  { "until": { "review": { "pending": 22 }, "balloons": [{}, { "text": "E2E edited" }] } },
+  { "report": "edited" },
+
+  { "key": "r" },
+  { "until": { "review": { "pending": 21, "rejected": 1 } } },
+  { "report": "rejected" },
+
+  { "key": "i" },
+  { "until": { "review": { "pending": 20, "ignored": 1 } } },
+  { "report": "ignored proposal" },
+
+  { "select": ["Show", "accepted"] },
+  { "until": { "review": { "entries": 2 } } },
+  { "focus": "[data-testid=review-list]" },
+  { "key": "v" },
+  { "until": { "review": { "entries": 1 } } },
+  { "select": ["Show", "verified"] },
+  { "until": { "review": { "entries": 1, "counts": { "verified": 1 } } } },
+  { "report": "verified" },
+
+  { "button": "Coverage" },
+  { "wait": 1500 },
+  { "report": "coverage" },
+  { "button": "Ignore" },
+  { "until": { "review": { "ignored": 2 } } },
+  { "wait": 500 },
+  { "report": "ignored text" },
+
+  { "key": "z", "mod": true },
+  { "until": { "review": { "ignored": 1 } } },
+  { "report": "undone" },
+  { "mark": "review done" }
+]

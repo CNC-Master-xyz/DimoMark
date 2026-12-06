@@ -28,6 +28,8 @@
  *   waiting for a field (`\n` is Enter). In a text field each character is inserted as a real
  *   key would; on the drawing the key goes to its key handling (T2.7a, typing right after a
  *   placing click).
+ * - `focus`: gives the focus to the first element that matches this CSS selector, for example
+ *   `[data-testid=review-list]` before the keys of the review queue (A.10).
  * - `button`: clicks the button whose text is this label (or, for icon buttons, whose
  *   `aria-label` is, or whose `aria-labelledby` element has this text, like the start screen
  *   cards, or else whose `title` is, such as the path of a recent project). Only enabled
@@ -51,7 +53,8 @@
  *   typing and leaving the field would (input and change events), e.g. the shorter leg (T2.9a).
  * - `check`: `[label, checked]` sets the check box (or turns on the radio button) of the label
  *   that starts with this text.
- * - `wait`: milliseconds; `mark` writes a line. `report` writes two lines from one reading of
+ * - `wait`: milliseconds; `mark` writes a line; `time` writes a line with the page clock in ms,
+ *   to measure the steps between two of them (A.10: keys on a queue of 500). `report` writes two lines from one reading of
  *   the app (`report.ts`): the text line `<label>: ...` and `report-json <label> {...}` with
  *   the same facts in sections (balloons, selection, card, exports, numbering, limits, ...).
  * - `alerts`: writes a line with the rendered text of every visible alert (`role="alert"`),
@@ -87,6 +90,7 @@ import { numberingStore } from "$lib/stores/numbering.svelte";
 import { resultImport } from "$lib/stores/result-import.svelte";
 import { profileStore } from "$lib/stores/profiles.svelte";
 import { projectStore } from "$lib/stores/project.svelte";
+import { reviewStore } from "$lib/stores/review.svelte";
 import { selection } from "$lib/stores/selection.svelte";
 import { settingsStore } from "$lib/stores/settings.svelte";
 import { FILE_PANES, isView, view } from "$lib/stores/view.svelte";
@@ -113,6 +117,7 @@ export type UiStep =
   | ({ drag: [Pair, Pair] } & Mods & Pause)
   | { type: string }
   | { keys: string }
+  | { focus: string }
   | { button: string }
   | ({ row: number } & Mods)
   | { cell: [number, number] }
@@ -127,6 +132,7 @@ export type UiStep =
   | { wait: number }
   | { until: string | Record<string, unknown> }
   | { mark: string }
+  | { time: string }
   | { alerts: string }
   | { report: string };
 
@@ -473,6 +479,24 @@ function gather(): SmokeReport {
       lower: c.lower_limit ?? null,
       rule: c.derivation?.rule.rule ?? null,
     })),
+    review: {
+      counts: reviewStore.queue?.counts ?? null,
+      entries: reviewStore.entries.length,
+      first: reviewStore.entries
+        .slice(0, 8)
+        .map(
+          (e) =>
+            `${e.item.type}:${e.state}:${e.confidence === null ? "-" : String(e.confidence.overall)}`,
+        ),
+      active: reviewStore.activeKey,
+      pending: (project?.proposals ?? []).filter((p) => !p.rejected).length,
+      rejected: (project?.proposals ?? []).filter((p) => p.rejected).length,
+      ignored: projectStore.sheets.reduce((n, s) => n + s.ignored_regions.length, 0),
+      coverage:
+        reviewStore.coverage === null
+          ? null
+          : { runs: reviewStore.coverage.runs, uncovered: reviewStore.coverage.uncovered.length },
+    },
     ribbon: {
       groups: rowGroups.map((g) => ({ name: g.dataset.group ?? "?", width: g.offsetWidth })),
       more: document.querySelector("[data-ribbon-more]") !== null,
@@ -532,6 +556,13 @@ async function run(step: UiStep): Promise<void> {
   } else if ("keys" in step) {
     await typeKeys(step.keys);
     await sleep(STEP_PAUSE_MS);
+  } else if ("focus" in step) {
+    const element = await waitFor(
+      () => document.querySelector<HTMLElement>(step.focus),
+      `element "${step.focus}" to focus`,
+    );
+    element.focus();
+    await sleep(STEP_PAUSE_MS);
   } else if ("button" in step) {
     // Icon only buttons of the title bar are found by their accessible name (T3.15), the cards
     // of the start screen by the title they are labelled by (T3.17).
@@ -540,9 +571,15 @@ async function run(step: UiStep): Promise<void> {
       return id === null ? undefined : document.getElementById(id)?.textContent.trim();
     };
     // A disabled button ignores the click, so the step waits until it is enabled, for example
-    // a command that needs the drawing still loading.
+    // a command that needs the drawing still loading. Command buttons stay focusable while
+    // disabled (`aria-disabled`, T3.15); they do not count either, so of two buttons with one
+    // label the one that acts is clicked (A.10: Ignore of the ribbon and of the coverage list).
     const button = await waitFor(() => {
-      const buttons = [...scope().querySelectorAll<HTMLButtonElement>("button:enabled")];
+      const buttons = [
+        ...scope().querySelectorAll<HTMLButtonElement>(
+          "button:enabled:not([aria-disabled='true'])",
+        ),
+      ];
       return (
         buttons.find((b) => b.textContent.trim() === step.button) ??
         buttons.find((b) => b.getAttribute("aria-label") === step.button) ??
@@ -708,6 +745,8 @@ async function run(step: UiStep): Promise<void> {
     }
   } else if ("mark" in step) {
     await log(`mark ${step.mark}`);
+  } else if ("time" in step) {
+    await log(`time ${step.time} ${performance.now().toFixed(0)} ms`);
   } else if ("alerts" in step) {
     const texts = [...document.querySelectorAll<HTMLElement>('[role="alert"]')]
       .filter((e) => e.offsetParent !== null)

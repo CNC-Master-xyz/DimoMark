@@ -25,6 +25,7 @@ festgelegt" markiert; wähle eine im Feld **Allgemeintoleranz** des Reiters **St
 | [Merkmalstabelle](characteristics.md) | Werte, Auswahl, Bearbeiten, Reihenfolge ändern |
 | [Blätter: Drehung, Einheit und Maßstab](sheets.md) | Eigenschaften jedes Blatts |
 | [Nummerierungsstrategien, Zonen und Ansichten](numbering.md) | Nach Zone, Ansicht oder Art nummerieren, Vorschau, Unternummern, gesperrte Nummerierung |
+| [Vorschläge und Abdeckung überprüfen](review.md) | Überprüfungsliste, Überprüfungskarte, Tasten, mehrere auf einmal, Text ohne Merkmal |
 | [Projekt- und Berichtsdaten](project-details.md) | Teil, Kunde, Änderungsstand, Zeichnungs-Hash, Berichtskopf und Freigabefelder |
 | [Ergebnisse eingeben](measuring.md) | Teile, Messwerttabelle, Eingabe mit der Tastatur, Einfügen, Markierungen für i.O. und n.i.O., Ergebnisarten |
 | [Projekte](projects.md) | Neu, öffnen, speichern, automatische Sicherung, Wiederherstellung |

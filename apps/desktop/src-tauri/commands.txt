@@ -55,6 +55,15 @@ propose_from_region
 read_callout_text
 set_typed_callout_text
 
+# review
+review_queue
+review_backlog
+review_batch_sizes
+review_explanation
+review_batch
+sheet_coverage_of
+coverage_counts
+
 # numbering
 preview_numbering
 zone_grid_form

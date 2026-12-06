@@ -110,6 +110,9 @@ describe("command registry (ADR 0007, M3 decisions 26 and 27)", () => {
   it("zooms only while the drawing is shown", () => {
     openProject();
     expect(disabledReason("zoom_in")).toBeNull();
+    // The Review area shows the drawing too (A.10).
+    view.setTab("review");
+    expect(disabledReason("zoom_in")).toBeNull();
     view.setTab("measure");
     expect(disabledReason("zoom_in")).toBe(m.reason_not_drawing());
   });

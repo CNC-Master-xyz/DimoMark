@@ -15,13 +15,15 @@ import ReportPane from "./ReportPane.svelte";
 import { ReportViewStore } from "./report-view.svelte";
 
 const CHECKS: ReportChecks = {
-  warnings: { draft_limits: true, open_results: true, limits_changed: false },
+  warnings: { draft_limits: true, open_results: true, limits_changed: false, unreviewed: true },
   samples: 3,
   rows: 6,
   missing_values: 2,
   not_evaluated: 0,
   draft_rows: 9,
   changed_rows: 0,
+  unverified: 4,
+  pending_proposals: 2,
   missing_fields: ["report_number", "inspected_by"],
 };
 
@@ -88,6 +90,11 @@ describe("Report pane (T3.19)", () => {
       { id: "values", ok: false, text: "Missing values: 2. Go to Measure" },
       { id: "draft", ok: false, text: "Rows with limits from a draft tolerance table: 9." },
       {
+        id: "review",
+        ok: false,
+        text: "Not reviewed yet: 4 characteristics not verified, 2 open proposals. Open the review queue",
+      },
+      {
         id: "fields",
         ok: false,
         text: "Still empty in the report header: Report number, Inspected by. Open File > Info",
@@ -101,10 +108,13 @@ describe("Report pane (T3.19)", () => {
       missing_values: 0,
       draft_rows: 0,
       missing_fields: [],
+      unverified: 0,
+      pending_proposals: 0,
     };
     const report = render(done, "inspection_report");
     expect(report.items().map((i) => [i.id, i.ok])).toEqual([
       ["values", true],
+      ["review", true],
       ["fields", true],
     ]);
     if (component) {
@@ -115,6 +125,7 @@ describe("Report pane (T3.19)", () => {
     expect(sheet.items().map((i) => [i.id, i.ok])).toEqual([
       ["blank", true],
       ["changed", false],
+      ["review", false],
       ["fields", false],
     ]);
   });
@@ -136,6 +147,8 @@ describe("Report pane (T3.19)", () => {
     flushSync();
     const dialog = root.querySelector("[role=alertdialog]");
     expect(dialog?.textContent).toContain("Some limits come from tolerance tables");
+    // FR-REV-07: what is not reviewed, with the way to the queue.
+    expect(dialog?.textContent).toContain("not verified or proposals are not reviewed");
     expect(started).toEqual([]);
     const confirm = [...root.querySelectorAll("button")].find(
       (b) => b.textContent.trim() === "Export anyway",
@@ -150,6 +163,16 @@ describe("Report pane (T3.19)", () => {
       expect(labels).toContain("Cancel export");
       expect(labels).not.toContain("Save copy (not issued)");
     });
+  });
+
+  it("leads from the review check to the review queue (FR-REV-07)", () => {
+    const { root } = render(CHECKS, "inspection_report");
+    const go = [...root.querySelectorAll("button")].find(
+      (b) => b.textContent.trim() === "Open the review queue",
+    );
+    go?.click();
+    flushSync();
+    expect(view.current).toBe("review");
   });
 
   it("saves a copy without asking", async () => {

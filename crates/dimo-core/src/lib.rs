@@ -40,6 +40,7 @@ pub mod project;
 pub mod proposal;
 pub mod report;
 pub mod result_import;
+pub mod review;
 pub mod sheet;
 pub mod sheet_map;
 pub mod source;
@@ -112,6 +113,10 @@ pub use result_import::{
     ImportMapping, ImportPlan, ImportPreview, ImportProfile, MappingProblem, ProfileNameError,
     ResultTable, check_profile_name, detect_decimal, normalize_number, plan_import,
     suggest_mapping,
+};
+pub use review::{
+    ReviewBacklog, ReviewBatch, ReviewCounts, ReviewEntry, ReviewFilter, ReviewItem, ReviewQueue,
+    ReviewStateFilter, review_backlog, review_queue,
 };
 pub use sheet::{
     DrawingRevision, IgnoredRegion, Rotation, Scale, Sha256Hex, Sheet, SheetField, SheetKind,

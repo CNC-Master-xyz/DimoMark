@@ -169,6 +169,39 @@ export const commands = {
 	 *  ([`set_typed_text`], M2 decision 5). Also sent as `project-patched`.
 	 */
 	setTypedCalloutText: (id: CharId, text: string) => typedError<ProjectPatched, CommandError>(__TAURI_INVOKE("set_typed_callout_text", { id, text })),
+	/**
+	 *  The review queue of the open project for `filter`: pending proposals and characteristics
+	 *  not verified yet, lowest confidence first (FR-REV-01, FR-REV-02).
+	 */
+	reviewQueue: (filter: ReviewFilter) => typedError<ReviewQueue, CommandError>(__TAURI_INVOKE("review_queue", { filter })),
+	/**
+	 *  What is left to review before export (FR-REV-07): unverified characteristics and pending
+	 *  proposals.
+	 */
+	reviewBacklog: () => typedError<ReviewBacklog, CommandError>(__TAURI_INVOKE("review_backlog")),
+	/**
+	 *  How many proposals each batch step would act on, for the buttons of the Review tab: accept
+	 *  at or above `threshold` and discard rejected on `sheet` (`null` for all), reject on
+	 *  `reject_sheet`.
+	 */
+	reviewBatchSizes: (threshold: Permille, sheet: string | null, rejectSheet: string | null) => typedError<ReviewBatchSizes, CommandError>(__TAURI_INVOKE("review_batch_sizes", { threshold, sheet, rejectSheet })),
+	/**
+	 *  The explanation of the limits of queue entry `item` in `language` (FR-TOL-08), for the
+	 *  review card; `null` without a derivation.
+	 */
+	reviewExplanation: (item: ReviewItem, language: Language) => typedError<string | null, CommandError>(__TAURI_INVOKE("review_explanation", { item, language })),
+	/**
+	 *  Runs a batch step of the review queue (accept above a threshold, reject a sheet, discard
+	 *  rejected) as one undo step. Also sent as `project-patched`.
+	 */
+	reviewBatch: (batch: ReviewBatch) => typedError<ProjectPatched, CommandError>(__TAURI_INVOKE("review_batch", { batch })),
+	/**
+	 *  The coverage of `sheet` (FR-REV-05): drawing text that no characteristic, pending proposal
+	 *  or ignored region covers. The page text is read once per drawing and kept.
+	 */
+	sheetCoverageOf: (sheet: SheetId) => typedError<SheetCoverage, CommandError>(__TAURI_INVOKE("sheet_coverage_of", { sheet })),
+	/**  Uncovered text per sheet of the current drawing (FR-REV-05), for the sheet tabs. */
+	coverageCounts: () => typedError<CoverageCount[], CommandError>(__TAURI_INVOKE("coverage_counts")),
 	/**  The order and numbers `strategy` would give, without changing the project (FR-BAL-05). */
 	previewNumbering: (strategy: NumberingStrategy) => typedError<NumberingPreview, CommandError>(__TAURI_INVOKE("preview_numbering", { strategy })),
 	/**
@@ -439,6 +472,8 @@ export const events = {
 
 /* Constants */
 export const BALLOON_METRICS = {"box_padding_share":0.25,"circle_text_share":0.78,"digit_em":0.6,"flag_min_width_share":1.5,"flag_point_share":0.5,"font_share":0.5,"narrow_em":0.3,"units_per_mm":2.834645669291339} as const;
+
+export const DEFAULT_ACCEPT_THRESHOLD = 900 as const;
 
 export const MAX_BLANK_COLUMNS = 10 as const;
 
@@ -1730,6 +1765,16 @@ export type CornerStart = {
 	proposed: SheetCorners | null,
 	/**  The corners of the whole page. */
 	page: SheetCorners,
+};
+
+/**  Uncovered text runs of one sheet, for the badge on its sheet tab. */
+export type CoverageCount = {
+	/**  The sheet. */
+	sheet: SheetId,
+	/**  Whether the sheet has a text layer. */
+	has_text: boolean,
+	/**  Text runs that nothing covers. */
+	uncovered: number,
 };
 
 /**
@@ -3899,6 +3944,10 @@ export type ReportChecks = {
 	 *  (decision 16).
 	 */
 	changed_rows: number,
+	/**  Characteristics of the project that are not verified yet (FR-REV-07), listed or not. */
+	unverified: number,
+	/**  Pending proposals in the review queue that are not rejected (FR-REV-07). */
+	pending_proposals: number,
 	/**  Header fields that would still be empty on the issued report, in header order. */
 	missing_fields: ReportField[],
 };
@@ -3991,6 +4040,12 @@ export type ReportWarnings = {
 	 *  decision 16).
 	 */
 	limits_changed: boolean,
+	/**
+	 *  Inspection report: characteristics are not verified yet, or pending proposals wait in
+	 *  the review queue (FR-REV-07). Always false for the check sheet, which is printed for
+	 *  measuring and is no statement about the part.
+	 */
+	unreviewed: boolean,
 };
 
 /**  One cell of the measurement grid: a sample and a characteristic. */
@@ -4135,6 +4190,144 @@ value: string } |
 /**  OK or not OK. */
 value: AttributeValue };
 
+/**  What is left to review before export (FR-REV-07). */
+export type ReviewBacklog = {
+	/**  Characteristics that are proposed or accepted, not verified (and not rejected). */
+	unverified: number,
+	/**  Pending proposals that are not rejected. */
+	pending: number,
+};
+
+/**
+ *  A batch step of the review queue, built by Rust from the project (rule 2) and run as one
+ *  undo step.
+ */
+export type ReviewBatch = 
+/**
+ *  Accepts every pending proposal that is not rejected and has an overall confidence of at
+ *  least `threshold`, on `sheet` or on all sheets, in reading order (the numbering order of
+ *  the new balloons). Proposals without a confidence are never accepted this way.
+ */
+{ type: "accept_above"; 
+/**  Lowest overall confidence that is accepted. */
+threshold: Permille; 
+/**  Only this sheet; `null` for all. */
+sheet: SheetId | null } | 
+/**  Rejects every pending proposal on `sheet` that is not rejected yet. */
+{ type: "reject_sheet"; 
+/**  The sheet. */
+sheet: SheetId } | 
+/**  Removes the rejected proposals, on `sheet` or on all sheets. */
+{ type: "discard_rejected"; 
+/**  Only this sheet; `null` for all. */
+sheet: SheetId | null };
+
+/**
+ *  How many proposals each batch step would act on, for the labels and the disabled state of
+ *  its buttons. The same selection as [`batch_command`], so a button never names a count the
+ *  step does not act on.
+ */
+export type ReviewBatchSizes = {
+	/**  [`ReviewBatch::AcceptAbove`] with the given threshold and sheet filter. */
+	accept_above: number,
+	/**  [`ReviewBatch::RejectSheet`] on the given sheet; 0 without one. */
+	reject_sheet: number,
+	/**  [`ReviewBatch::DiscardRejected`] with the sheet filter. */
+	discard_rejected: number,
+};
+
+/**  Number of entries per review state. */
+export type ReviewCounts = {
+	/**  Pending proposals not rejected, and characteristics with the state proposed. */
+	proposed: number,
+	/**  Accepted characteristics. */
+	accepted: number,
+	/**  Verified characteristics. */
+	verified: number,
+	/**  Rejected proposals and rejected characteristics. */
+	rejected: number,
+};
+
+/**
+ *  One entry of the review queue (FR-REV-02, FR-REV-03). The fields themselves are read from
+ *  the proposal or characteristic the entry names; the entry carries what the queue shows and
+ *  sorts by.
+ */
+export type ReviewEntry = {
+	/**  The proposal or characteristic. */
+	item: ReviewItem,
+	/**  Review state (FR-REV-01). */
+	state: CharacteristicStatus,
+	/**
+	 *  The sheet the entry is on: the sheet of its source region, else the sheet of its first
+	 *  balloon on the current drawing; `null` if it has neither.
+	 */
+	sheet: SheetId | null,
+	/**
+	 *  The source region the text was read from, if any (FR-CHR-09). The queue pans and zooms
+	 *  the viewport to it, the card shows its crop.
+	 */
+	region: OrientedBox | null,
+	/**  Display number of a characteristic; `null` for a proposal. */
+	number: string | null,
+	/**  Kind. */
+	kind: CharacteristicKind,
+	/**  The text as read. */
+	requirement_text: string,
+	/**  Confidence overall and per field; `null` if none was given. */
+	confidence: Confidence | null,
+	/**  Fields with a confidence below [`LOW_CONFIDENCE`], in field order. */
+	low_fields: ConfidenceField[],
+	/**  Why the text could not be parsed (proposals only). */
+	parse_error: ParseIssue | null,
+	/**  Assumptions of the parser to check (proposals only). */
+	parse_hints: ParseHint[],
+};
+
+/**  The filter of the queue: a sheet and a state. */
+export type ReviewFilter = {
+	/**  Only entries on this sheet; `null` for all sheets. */
+	sheet: SheetId | null,
+	/**  Only entries in these states. */
+	state: ReviewStateFilter,
+};
+
+/**  What a queue entry stands for. */
+export type ReviewItem = 
+/**  A pending proposal of the project. */
+{ type: "proposal"; 
+/**  The proposal. */
+id: ProposalId } | 
+/**  A characteristic of the project. */
+{ type: "characteristic"; 
+/**  The characteristic. */
+id: CharId };
+
+/**  The review queue for one filter. */
+export type ReviewQueue = {
+	/**  The entries that pass the filter, in review order (lowest confidence first). */
+	entries: ReviewEntry[],
+	/**  Entries per state on the filtered sheet (or all sheets), whatever the state filter. */
+	counts: ReviewCounts,
+	/**  Entries per state of the whole project. */
+	total: ReviewCounts,
+};
+
+/**  Which entries the queue lists. */
+export type ReviewStateFilter = 
+/**  Proposed and accepted: everything that is not verified or rejected yet. */
+"open" | 
+/**  Pending proposals and characteristics with the state proposed. */
+"proposed" | 
+/**  Accepted characteristics. */
+"accepted" | 
+/**  Verified characteristics. */
+"verified" | 
+/**  Rejected proposals and rejected characteristics. */
+"rejected" | 
+/**  Every entry. */
+"all";
+
 /**  The revision before the current one, laid over it (FR-RVC-02). */
 export type RevisionComparison = {
 	/**  The revision compared with. */
@@ -4208,7 +4401,7 @@ export type RevisionPlan = {
 	/**  Proposals for new dimensions, added as pending proposals. */
 	new: Proposal[],
 	/**  New text that is no dimension. */
-	uncovered: UncoveredText[],
+	uncovered: RevisionUncoveredText[],
 	/**  Pending proposals on the sheets of the old revision, discarded by the import. */
 	discarded_proposals: ProposalId[],
 	/**  Counts for the summary. */
@@ -4234,6 +4427,16 @@ export type RevisionState =
 "removed" | 
 /**  First seen on the current revision. */
 "new";
+
+/**  New text that is not a parseable dimension, left for the user (coverage, FR-REV-05). */
+export type RevisionUncoveredText = {
+	/**  The new sheet. */
+	sheet: SheetId,
+	/**  Region around the text. */
+	region: OrientedBox,
+	/**  The text. */
+	text: string,
+};
 
 /**
  *  Clockwise rotation used to view a sheet, in 90 degree steps (FR-DOC-05).
@@ -4415,6 +4618,18 @@ export type SheetCorners = {
 	bottom_right: ImagePoint,
 	/**  Bottom left corner of the sheet. */
 	bottom_left: ImagePoint,
+};
+
+/**  The coverage of one sheet. */
+export type SheetCoverage = {
+	/**  The sheet. */
+	sheet: SheetId,
+	/**  Whether the sheet has a text layer. Without one nothing can be checked. */
+	has_text: boolean,
+	/**  Text runs that count (zone labels taken out). */
+	runs: number,
+	/**  Runs that nothing covers, in content order. */
+	uncovered: UncoveredText[],
 };
 
 /**
@@ -4920,14 +5135,15 @@ export type TypedCallout = {
 	notes: InterpreterNote[],
 };
 
-/**  New text that is not a parseable dimension, left for the user (coverage, FR-REV-05). */
+/**  A piece of drawing text that nothing covers. */
 export type UncoveredText = {
-	/**  The new sheet. */
-	sheet: SheetId,
-	/**  Region around the text. */
-	region: OrientedBox,
-	/**  The text. */
+	/**  The text of the run. */
 	text: string,
+	/**
+	 *  The run as a region in sheet space, turned with the text and padded by
+	 *  [`RUN_PADDING`]: what "make characteristic" reads and "ignore" stores.
+	 */
+	region: OrientedBox,
 };
 
 /**  Unit of a nominal value and its limits. */

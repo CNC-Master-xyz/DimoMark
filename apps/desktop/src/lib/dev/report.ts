@@ -128,6 +128,22 @@ export interface SmokeReport {
   tools: { tool: string; on: string[] };
   /** Limits and rule of each characteristic in number order (M3 decision 22). */
   limits: ({ number: string } & ReportedLimits)[];
+  /**
+   * Review queue (A.10): the counts per state for the sheet filter, the entries in queue order
+   * with state and confidence, the active entry, pending proposals and ignored regions of the
+   * project, and the coverage of the shown sheet while it is on.
+   */
+  review: {
+    counts: { proposed: number; accepted: number; verified: number; rejected: number } | null;
+    entries: number;
+    /** The first entries of the queue: `<type>:<state>:<permille or ->`. */
+    first: string[];
+    active: string | null;
+    pending: number;
+    rejected: number;
+    ignored: number;
+    coverage: { runs: number; uncovered: number } | null;
+  };
   /** Ribbon fit (T3.20): the groups in the row, "More", labels on more than two lines. */
   ribbon: {
     groups: { name: string; width: number }[];

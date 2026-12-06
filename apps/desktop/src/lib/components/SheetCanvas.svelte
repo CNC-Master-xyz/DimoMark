@@ -71,6 +71,11 @@
     empty?: Snippet;
     /** The canvas element, for its owner (focus, shortcut scope). */
     element?: HTMLElement | null;
+    /**
+     * Tiles another view of the same document needs (the review card's crop, A.10): sent with
+     * this canvas's interest so neither cancels the other, never drawn here.
+     */
+    extra?: { doc: string | null; ranges: readonly TileRange[] };
   }
 
   let {
@@ -83,6 +88,7 @@
     overlay,
     empty,
     element = $bindable(null),
+    extra,
   }: Props = $props();
 
   /** Tiles requested around the visible ones, so short pans show no empty tiles. */
@@ -158,14 +164,16 @@
       requested = null;
       return;
     }
-    const key = rangesKey(doc, ranges);
+    const more = extra !== undefined && extra.doc === doc ? extra.ranges : [];
+    const sent = more.length === 0 ? ranges : [...ranges, ...more];
+    const key = rangesKey(doc, sent);
     if (key === untrack(() => requested?.key)) {
       return;
     }
     const sequence = ++interestSequence;
     const target = doc;
     void commands
-      .setTileInterest(target, ranges)
+      .setTileInterest(target, sent)
       .catch(() => undefined)
       .finally(() => {
         if (sequence === interestSequence) {

@@ -5,6 +5,7 @@
   import HomeRibbon from "./HomeRibbon.svelte";
   import MeasureRibbon from "./MeasureRibbon.svelte";
   import ReportRibbon from "./ReportRibbon.svelte";
+  import ReviewRibbon from "./ReviewRibbon.svelte";
   import ViewRibbon from "./ViewRibbon.svelte";
 
   /**
@@ -104,12 +105,10 @@
         <MeasureRibbon />
       {:else if view.tab === "report"}
         <ReportRibbon />
+      {:else if view.tab === "review"}
+        <ReviewRibbon />
       {:else if view.tab === "view"}
         <ViewRibbon />
-      {:else}
-        <p class="flex min-h-[6.5rem] items-center px-3 text-sm text-text-muted">
-          {m.view_planned()}
-        </p>
       {/if}
     </div>
   {/if}

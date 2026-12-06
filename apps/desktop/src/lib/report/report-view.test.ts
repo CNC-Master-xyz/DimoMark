@@ -7,13 +7,15 @@ import type { Result } from "$lib/ipc/result";
 const VIEW: ReportView = { kind: "inspection_report", language: "en", blank_columns: 3 };
 
 const CHECKS: ReportChecks = {
-  warnings: { draft_limits: false, open_results: true, limits_changed: false },
+  warnings: { draft_limits: false, open_results: true, limits_changed: false, unreviewed: false },
   samples: 2,
   rows: 5,
   missing_values: 2,
   not_evaluated: 0,
   draft_rows: 0,
   changed_rows: 0,
+  unverified: 0,
+  pending_proposals: 0,
   missing_fields: [],
 };
 

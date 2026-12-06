@@ -117,6 +117,24 @@ Active while the measurement grid of the Measure tab has the focus. Typing a cha
 | Grid: paste a block of values | `⌘V` | `Ctrl+V` |
 <!-- /shortcuts -->
 
+## Review queue
+
+Active while the review queue or the review card of the Review tab has the focus, and on the
+drawing of the Review tab. In a field of the card the keys type; `Esc` goes back to the queue.
+See [Review proposals and coverage](review.md).
+
+<!-- shortcuts:review -->
+| Action | macOS | Windows and Linux |
+|---|---|---|
+| Review: accept and go to the next | `↵` or `A` | `↵` or `A` |
+| Review: edit the fields | `E` | `E` |
+| Review: reject and go to the next | `R` or `Del` | `R` or `Del` |
+| Review: mark as verified | `V` | `V` |
+| Review: ignore the text | `I` | `I` |
+| Review: next entry | `J` or `↓` | `J` or `↓` |
+| Review: previous entry | `K` or `↑` | `K` or `↑` |
+<!-- /shortcuts -->
+
 ## Box select card and typed values
 
 These keys work while the proposal card of a box select, or the value field of a balloon, is

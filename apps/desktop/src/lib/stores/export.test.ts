@@ -13,6 +13,7 @@ const NO_WARNINGS: ReportWarnings = {
   draft_limits: false,
   open_results: false,
   limits_changed: false,
+  unreviewed: false,
 };
 
 /** Rust's side of the export: records requests and lets the test send job events. */

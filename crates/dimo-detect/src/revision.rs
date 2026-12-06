@@ -229,7 +229,7 @@ pub struct RemovedItem {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "snake_case")]
-pub struct UncoveredText {
+pub struct RevisionUncoveredText {
     /// The new sheet.
     pub sheet: SheetId,
     /// Region around the text.
@@ -279,7 +279,7 @@ pub struct RevisionPlan {
     /// Proposals for new dimensions, added as pending proposals.
     pub new: Vec<Proposal>,
     /// New text that is no dimension.
-    pub uncovered: Vec<UncoveredText>,
+    pub uncovered: Vec<RevisionUncoveredText>,
     /// Pending proposals on the sheets of the old revision, discarded by the import.
     pub discarded_proposals: Vec<ProposalId>,
     /// Counts for the summary.
@@ -1169,7 +1169,7 @@ pub fn plan_revision(
                     .map(|&j| new_text_of(new_t, &new_runs, j))
                     .collect::<Vec<_>>()
                     .join(" ");
-                uncovered.push(UncoveredText {
+                uncovered.push(RevisionUncoveredText {
                     sheet: pairing.new_sheet,
                     region,
                     text,

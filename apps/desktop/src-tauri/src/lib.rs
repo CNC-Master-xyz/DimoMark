@@ -25,6 +25,7 @@ pub mod recent;
 pub mod recognition;
 pub mod report;
 pub mod result_import;
+pub mod review;
 pub mod revision;
 pub mod session;
 pub mod settings;
@@ -49,6 +50,10 @@ pub fn bindings_path() -> PathBuf {
 }
 
 /// Collects every command, event, type and constant the frontend may use.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one flat list of every command, event and type"
+)]
 pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         // One TypeScript type per Rust type. The domain types serialize and deserialize alike
@@ -86,6 +91,13 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             recognition::propose_from_region,
             recognition::read_callout_text,
             recognition::set_typed_callout_text,
+            review::review_queue,
+            review::review_backlog,
+            review::review_batch_sizes,
+            review::review_explanation,
+            review::review_batch,
+            review::sheet_coverage_of,
+            review::coverage_counts,
             numbering::preview_numbering,
             numbering::zone_grid_form,
             tolerance::tolerance_tables,
@@ -153,6 +165,11 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .constant("BALLOON_METRICS", dimo_core::BALLOON_METRICS)
         // Largest number of blank result columns of a check sheet (M3 decision 12).
         .constant("MAX_BLANK_COLUMNS", dimo_report::MAX_BLANK_COLUMNS)
+        // The threshold the batch accept of the review queue offers first (A.10).
+        .constant(
+            "DEFAULT_ACCEPT_THRESHOLD",
+            dimo_core::review::DEFAULT_ACCEPT_THRESHOLD.get(),
+        )
 }
 
 /// Writes the TypeScript bindings of `builder` to `path`.
@@ -237,6 +254,7 @@ pub fn run() -> tauri::Result<()> {
             app.manage(report::PreviewState::default());
             app.manage(image_edit::ImagePreviewState::default());
             app.manage(revision::RevisionState::default());
+            app.manage(review::TextCache::default());
             // Settings of the user in the app config directory (T1.9).
             let settings_path = dev::dev_folder("config", app.path().app_config_dir().ok())
                 .map(|dir| dir.join(settings::SETTINGS_FILE));

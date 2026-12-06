@@ -6,18 +6,17 @@
   import PropertiesPane from "$lib/components/PropertiesPane.svelte";
   import DeleteCharacteristicsDialog from "$lib/components/DeleteCharacteristicsDialog.svelte";
   import ImageEditor from "$lib/components/ImageEditor.svelte";
-  import EmptyState from "$lib/components/EmptyState.svelte";
   import FirstRunDialog from "$lib/components/FirstRunDialog.svelte";
   import GuidePane from "$lib/components/GuidePane.svelte";
   import SetupPane from "$lib/components/SetupPane.svelte";
   import StartScreen from "$lib/components/StartScreen.svelte";
   import UnsavedChangesDialog from "$lib/components/UnsavedChangesDialog.svelte";
   import Viewport from "$lib/components/Viewport.svelte";
-  import { m } from "$lib/i18n";
-  import { icons } from "$lib/icons";
   import MeasureView from "$lib/measure/MeasureView.svelte";
   import RevisionCompare from "$lib/revision/RevisionCompare.svelte";
   import RevisionImportDialog from "$lib/revision/RevisionImportDialog.svelte";
+  import ReviewCard from "$lib/review/ReviewCard.svelte";
+  import ReviewQueue from "$lib/review/ReviewQueue.svelte";
   import FilePage from "$lib/shell/FilePage.svelte";
   import ImportResultsDialog from "$lib/measure/ImportResultsDialog.svelte";
   import ProjectSettingsDialog from "$lib/shell/ProjectSettingsDialog.svelte";
@@ -38,6 +37,9 @@
   import { viewport } from "$lib/stores/viewport.svelte";
   import { onMount, untrack } from "svelte";
   import { measureUi } from "$lib/measure/measure-ui.svelte";
+
+  /** The Review area shows the drawing with the review queue and card (A.10). */
+  const reviewing = $derived(view.current === "review");
 
   // The row filters of the Measure tab and the open pane tool belong to the project they were
   // set for. The stores that mirror Rust (tolerance tables, numbering preview) follow the
@@ -124,10 +126,12 @@
     <div class="flex min-h-0 min-w-0 flex-1 flex-col">
       <!-- The drawing stays mounted while another area is shown, so tiles, zoom and table
        scrolling are kept. Hidden panes stay mounted for the same reason. Without a project the
-       start screen covers it (T3.17); the drawing keeps its size underneath. -->
+       start screen covers it (T3.17); the drawing keeps its size underneath. The Review area
+       (A.10) shows the same drawing with the review queue below it and the review card on its
+       right. -->
       <div
         class="relative flex min-h-0 flex-1"
-        style:display={view.current === "drawing" ? null : "none"}
+        style:display={view.current === "drawing" || reviewing ? null : "none"}
       >
         {#if !projectStore.isOpen}
           <div class="absolute inset-0 z-40 flex">
@@ -140,21 +144,29 @@
             confirmation={false}
           />
           <Viewport />
-          <div class="contents" style:display={view.showTable ? null : "none"}>
+          <div class="contents" style:display={view.showTable && !reviewing ? null : "none"}>
             <TablePanel />
           </div>
+          {#if reviewing && projectStore.isOpen}
+            <ReviewQueue />
+          {/if}
         </div>
         <!-- A.20: the comparison of two drawing revisions covers the drawing while open. -->
         <RevisionCompare />
         <!-- The setup pane of a new project takes the place of the properties pane (decision 23). -->
-        <SetupPane sheetCount={projectStore.sheets.length} />
+        <div class="contents" style:display={reviewing ? "none" : null}>
+          <SetupPane sheetCount={projectStore.sheets.length} />
+        </div>
         <div
           class="contents"
-          style:display={view.showSidePanel && !setupStore.visible ? null : "none"}
+          style:display={view.showSidePanel && !setupStore.visible && !reviewing ? null : "none"}
           inert={!projectStore.isOpen}
         >
           <PropertiesPane />
         </div>
+        {#if reviewing && projectStore.isOpen}
+          <ReviewCard />
+        {/if}
       </div>
       {#if view.current === "measure"}
         <MeasureView />
@@ -162,17 +174,6 @@
         <ReportView />
       {:else if view.current === "file"}
         <FilePage />
-      {:else if view.current === "review"}
-        <section class="flex flex-1 overflow-auto bg-bg" aria-label={m.tab_review()}>
-          <EmptyState
-            icon={icons.review}
-            title={m.review_title()}
-            text={m.review_text()}
-            actions={projectStore.isOpen
-              ? [{ command: "place_tool" }]
-              : [{ command: "new_project" }, { command: "open_project" }]}
-          />
-        </section>
       {/if}
     </div>
     {#if view.current !== "file"}

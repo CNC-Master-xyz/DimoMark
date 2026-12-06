@@ -4,7 +4,7 @@
 // A `report` step of a UI script writes two lines: the text line that scripts/e2e-smoke.sh picks
 // apart with regular expressions, and `ui: report-json <label> {...}` with the same reading as
 // one JSON object (sections: measure, card, view, exports, project, guide, balloons, selection,
-// focus, editor, numbering, tools, limits, ribbon; see apps/desktop/src/lib/dev/report.ts).
+// focus, editor, numbering, tools, limits, review, ribbon; see apps/desktop/src/lib/dev/report.ts).
 //
 // Usage: node scripts/e2e/report.mjs <log file> <label> [path]
 //   path   dot separated, for example `project.locked`, `balloons.length`, `card.proposals.0.rule`

@@ -66,6 +66,13 @@
     },
   };
 
+  const goReview = {
+    label: m.review_open_queue(),
+    run: () => {
+      view.setTab("review");
+    },
+  };
+
   const items = $derived.by((): Check[] => {
     const c = checks;
     if (c === null) {
@@ -112,6 +119,20 @@
         text: m.report_check_changed({ count: String(c.changed_rows) }),
       });
     }
+    // FR-REV-07: what is left in the review queue.
+    list.push(
+      c.unverified > 0 || c.pending_proposals > 0
+        ? {
+            id: "review",
+            ok: false,
+            text: m.report_check_unreviewed({
+              unverified: String(c.unverified),
+              pending: String(c.pending_proposals),
+            }),
+            action: goReview,
+          }
+        : { id: "review", ok: true, text: m.report_check_reviewed() },
+    );
     list.push(
       c.missing_fields.length > 0
         ? {
@@ -223,6 +244,19 @@
             {/if}
             {#if pending.warnings.limits_changed}
               <li>{m.export_warning_changed()}</li>
+            {/if}
+            {#if pending.warnings.unreviewed}
+              <li>
+                {m.export_warning_unreviewed()}
+                <button
+                  type="button"
+                  class={linkClass}
+                  onclick={() => {
+                    exports.dismissPending();
+                    view.setTab("review");
+                  }}>{m.review_open_queue()}</button
+                >
+              </li>
             {/if}
           </ul>
           <div class="flex flex-wrap gap-2">

@@ -44,6 +44,7 @@
 
 pub mod annotations;
 pub mod box_select;
+pub mod coverage;
 pub mod evaluation;
 pub mod flags;
 pub mod frames;
@@ -66,6 +67,7 @@ pub use annotations::{
     UnmatchedFlag, detect_annotations, link_annotations,
 };
 pub use box_select::{BoxSelectContext, Proposed, box_select, box_select_with_notes};
+pub use coverage::{SheetCoverage, SheetText, read_sheet_text, sheet_coverage};
 pub use grouping::{
     GroupQuality, Grouping, TokenCluster, TokenGroup, cluster_tokens, group_tokens,
 };
