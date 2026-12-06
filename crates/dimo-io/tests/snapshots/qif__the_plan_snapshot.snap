@@ -222,7 +222,7 @@ expression: "qif::document(&fixture::project(), false)"
         <Name>5</Name>
         <CharacteristicNominalId>1000005</CharacteristicNominalId>
         <CharacteristicDefinitionId>2000005</CharacteristicDefinitionId>
-        <Attributes n="5">
+        <Attributes n="6">
           <AttributeStr>
             <Name>DimoMark.CharacteristicId</Name>
             <Value>00000000-0000-0000-0000-000000000007</Value>
@@ -242,6 +242,10 @@ expression: "qif::document(&fixture::project(), false)"
           <AttributeStr>
             <Name>DimoMark.Unit</Name>
             <Value>mm</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.UpperLimit</Name>
+            <Value>1.6</Value>
           </AttributeStr>
         </Attributes>
       </AttributeCharacteristicItem>

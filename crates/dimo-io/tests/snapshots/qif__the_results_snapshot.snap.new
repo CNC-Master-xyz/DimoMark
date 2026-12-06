@@ -1,0 +1,543 @@
+---
+source: crates/dimo-io/tests/qif.rs
+assertion_line: 40
+expression: "qif::document(&fixture::project(), true)"
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<QIFDocument xmlns="http://qifstandards.org/xsd/qif3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" versionQIF="3.0.0" idMax="5300006">
+  <QPId>a5e2dab0-d0af-851f-9145-954dbd5017c2</QPId>
+  <Header>
+    <Application>
+      <Name>DimoMark</Name>
+    </Application>
+  </Header>
+  <FileUnits>
+    <PrimaryUnits>
+      <LinearUnit>
+        <SIUnitName>meter</SIUnitName>
+        <UnitConversion>
+          <Factor>0.001</Factor>
+        </UnitConversion>
+        <UnitName>mm</UnitName>
+      </LinearUnit>
+      <AngularUnit>
+        <SIUnitName>radian</SIUnitName>
+        <UnitConversion>
+          <Factor>0.017453292519943295</Factor>
+        </UnitConversion>
+        <UnitName>degree</UnitName>
+      </AngularUnit>
+    </PrimaryUnits>
+  </FileUnits>
+  <Product>
+    <PartSet n="1">
+      <Part id="1">
+        <Name>Bracket, left</Name>
+        <Number>BR-2041</Number>
+        <Revision>B</Revision>
+        <Attributes n="2">
+          <AttributeStr>
+            <Name>DimoMark.Customer</Name>
+            <Value>Example Machines Ltd</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Order</Name>
+            <Value>PO 88-1203</Value>
+          </AttributeStr>
+        </Attributes>
+      </Part>
+    </PartSet>
+  </Product>
+  <Characteristics>
+    <CharacteristicNominals n="8">
+      <DiameterCharacteristicNominal id="1000001">
+        <TargetValue>30</TargetValue>
+      </DiameterCharacteristicNominal>
+      <LinearCharacteristicNominal id="1000002">
+        <TargetValue>12.5</TargetValue>
+      </LinearCharacteristicNominal>
+      <AngleOfIntersectionCharacteristicNominal id="1000003">
+        <TargetValue>45</TargetValue>
+      </AngleOfIntersectionCharacteristicNominal>
+      <AttributeCharacteristicNominal id="1000004"/>
+      <AttributeCharacteristicNominal id="1000005"/>
+      <LinearCharacteristicNominal id="1000006">
+        <TargetValue>80</TargetValue>
+      </LinearCharacteristicNominal>
+      <LinearCharacteristicNominal id="1000007">
+        <TargetValue>20.00</TargetValue>
+      </LinearCharacteristicNominal>
+      <LinearCharacteristicNominal id="1000008">
+        <TargetValue>-12.70</TargetValue>
+      </LinearCharacteristicNominal>
+    </CharacteristicNominals>
+    <CharacteristicDefinitions n="8">
+      <DiameterCharacteristicDefinition id="2000001">
+        <Tolerance>
+          <MaxValue>30.021</MaxValue>
+          <MinValue>30.000</MinValue>
+        </Tolerance>
+      </DiameterCharacteristicDefinition>
+      <LinearCharacteristicDefinition id="2000002">
+        <Tolerance>
+          <MaxValue>12.6</MaxValue>
+          <MinValue>12.3</MinValue>
+        </Tolerance>
+      </LinearCharacteristicDefinition>
+      <AngleOfIntersectionCharacteristicDefinition id="2000003">
+        <Tolerance>
+          <MaxValue>45.5</MaxValue>
+          <MinValue>44.5</MinValue>
+        </Tolerance>
+      </AngleOfIntersectionCharacteristicDefinition>
+      <AttributeCharacteristicDefinition id="2000004"/>
+      <AttributeCharacteristicDefinition id="2000005"/>
+      <LinearCharacteristicDefinition id="2000006"/>
+      <LinearCharacteristicDefinition id="2000007">
+        <Tolerance>
+          <MaxValue>20.05</MaxValue>
+          <MinValue>19.95</MinValue>
+        </Tolerance>
+      </LinearCharacteristicDefinition>
+      <LinearCharacteristicDefinition id="2000008">
+        <Tolerance>
+          <MaxValue>-10.16</MaxValue>
+          <MinValue>-15.24</MinValue>
+        </Tolerance>
+      </LinearCharacteristicDefinition>
+    </CharacteristicDefinitions>
+    <CharacteristicItems n="8">
+      <DiameterCharacteristicItem id="3000001">
+        <Name>1</Name>
+        <CharacteristicNominalId>1000001</CharacteristicNominalId>
+        <CharacteristicDefinitionId>2000001</CharacteristicDefinitionId>
+        <Attributes n="7">
+          <AttributeStr>
+            <Name>DimoMark.CharacteristicId</Name>
+            <Value>00000000-0000-0000-0000-000000000004</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Kind</Name>
+            <Value>diameter</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Requirement</Name>
+            <Value>⌀30 H7</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Fit</Name>
+            <Value>H7</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Method</Name>
+            <Value>CMM</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Gauge</Name>
+            <Value>Bore gauge 18-35</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Unit</Name>
+            <Value>mm</Value>
+          </AttributeStr>
+        </Attributes>
+      </DiameterCharacteristicItem>
+      <LinearCharacteristicItem id="3000002">
+        <Name>2</Name>
+        <CharacteristicNominalId>1000002</CharacteristicNominalId>
+        <CharacteristicDefinitionId>2000002</CharacteristicDefinitionId>
+        <Attributes n="5">
+          <AttributeStr>
+            <Name>DimoMark.CharacteristicId</Name>
+            <Value>00000000-0000-0000-0000-000000000003</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Kind</Name>
+            <Value>linear</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Requirement</Name>
+            <Value>12.5 +0.1/-0.2</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Method</Name>
+            <Value>Caliper</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Unit</Name>
+            <Value>mm</Value>
+          </AttributeStr>
+        </Attributes>
+      </LinearCharacteristicItem>
+      <AngleOfIntersectionCharacteristicItem id="3000003">
+        <Name>3</Name>
+        <CharacteristicNominalId>1000003</CharacteristicNominalId>
+        <CharacteristicDefinitionId>2000003</CharacteristicDefinitionId>
+        <Attributes n="4">
+          <AttributeStr>
+            <Name>DimoMark.CharacteristicId</Name>
+            <Value>00000000-0000-0000-0000-000000000005</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Kind</Name>
+            <Value>angle</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Requirement</Name>
+            <Value>45°</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Unit</Name>
+            <Value>deg</Value>
+          </AttributeStr>
+        </Attributes>
+      </AngleOfIntersectionCharacteristicItem>
+      <AttributeCharacteristicItem id="3000004">
+        <Name>4</Name>
+        <CharacteristicNominalId>1000004</CharacteristicNominalId>
+        <CharacteristicDefinitionId>2000004</CharacteristicDefinitionId>
+        <Attributes n="5">
+          <AttributeStr>
+            <Name>DimoMark.CharacteristicId</Name>
+            <Value>00000000-0000-0000-0000-000000000006</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Kind</Name>
+            <Value>thread</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Requirement</Name>
+            <Value>2X M8x1.25-6H</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Gauge</Name>
+            <Value>Thread plug gauge M8</Value>
+          </AttributeStr>
+          <AttributeInt>
+            <Name>DimoMark.Quantity</Name>
+            <Value>2</Value>
+          </AttributeInt>
+        </Attributes>
+      </AttributeCharacteristicItem>
+      <AttributeCharacteristicItem id="3000005">
+        <Name>5</Name>
+        <CharacteristicNominalId>1000005</CharacteristicNominalId>
+        <CharacteristicDefinitionId>2000005</CharacteristicDefinitionId>
+        <Attributes n="6">
+          <AttributeStr>
+            <Name>DimoMark.CharacteristicId</Name>
+            <Value>00000000-0000-0000-0000-000000000007</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Kind</Name>
+            <Value>surface_texture</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Requirement</Name>
+            <Value>Ra 1.6</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Method</Name>
+            <Value>Roughness tester</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Unit</Name>
+            <Value>mm</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.UpperLimit</Name>
+            <Value>1.6</Value>
+          </AttributeStr>
+        </Attributes>
+      </AttributeCharacteristicItem>
+      <LinearCharacteristicItem id="3000006">
+        <Name>6</Name>
+        <CharacteristicNominalId>1000006</CharacteristicNominalId>
+        <CharacteristicDefinitionId>2000006</CharacteristicDefinitionId>
+        <Attributes n="4">
+          <AttributeStr>
+            <Name>DimoMark.CharacteristicId</Name>
+            <Value>00000000-0000-0000-0000-000000000008</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Kind</Name>
+            <Value>linear</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Requirement</Name>
+            <Value>80</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Unit</Name>
+            <Value>mm</Value>
+          </AttributeStr>
+        </Attributes>
+      </LinearCharacteristicItem>
+      <LinearCharacteristicItem id="3000007">
+        <Name>8</Name>
+        <CharacteristicNominalId>1000007</CharacteristicNominalId>
+        <CharacteristicDefinitionId>2000007</CharacteristicDefinitionId>
+        <Attributes n="4">
+          <AttributeStr>
+            <Name>DimoMark.CharacteristicId</Name>
+            <Value>00000000-0000-0000-0000-00000000000a</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Kind</Name>
+            <Value>linear</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Requirement</Name>
+            <Value>20.00</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Unit</Name>
+            <Value>mm</Value>
+          </AttributeStr>
+        </Attributes>
+      </LinearCharacteristicItem>
+      <LinearCharacteristicItem id="3000008">
+        <Name>10</Name>
+        <CharacteristicNominalId>1000008</CharacteristicNominalId>
+        <CharacteristicDefinitionId>2000008</CharacteristicDefinitionId>
+        <Attributes n="4">
+          <AttributeStr>
+            <Name>DimoMark.CharacteristicId</Name>
+            <Value>00000000-0000-0000-0000-00000000000c</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Kind</Name>
+            <Value>linear</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Requirement</Name>
+            <Value>-0.5 offset</Value>
+          </AttributeStr>
+          <AttributeStr>
+            <Name>DimoMark.Unit</Name>
+            <Value>in</Value>
+          </AttributeStr>
+        </Attributes>
+      </LinearCharacteristicItem>
+    </CharacteristicItems>
+  </Characteristics>
+  <MeasurementResultsSet n="3">
+    <MeasurementResults id="4000001">
+      <InspectionTraceability>
+        <SerialNumber>S-001</SerialNumber>
+      </InspectionTraceability>
+      <MeasuredCharacteristics>
+        <CharacteristicMeasurements n="8">
+          <DiameterCharacteristicMeasurement id="5100001">
+            <CharacteristicItemId>3000001</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>PASS</CharacteristicStatusEnum>
+            </Status>
+            <Value>30.010</Value>
+          </DiameterCharacteristicMeasurement>
+          <LinearCharacteristicMeasurement id="5100002">
+            <CharacteristicItemId>3000002</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>PASS</CharacteristicStatusEnum>
+            </Status>
+            <Value>12.45</Value>
+          </LinearCharacteristicMeasurement>
+          <AngleOfIntersectionCharacteristicMeasurement id="5100003">
+            <CharacteristicItemId>3000003</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>PASS</CharacteristicStatusEnum>
+            </Status>
+            <Value>45.2</Value>
+          </AngleOfIntersectionCharacteristicMeasurement>
+          <AttributeCharacteristicMeasurement id="5100004">
+            <CharacteristicItemId>3000004</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>PASS</CharacteristicStatusEnum>
+            </Status>
+          </AttributeCharacteristicMeasurement>
+          <AttributeCharacteristicMeasurement id="5100005">
+            <CharacteristicItemId>3000005</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>PASS</CharacteristicStatusEnum>
+            </Status>
+            <Value>0.8</Value>
+          </AttributeCharacteristicMeasurement>
+          <LinearCharacteristicMeasurement id="5100006">
+            <CharacteristicItemId>3000006</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>UNKNOWN</CharacteristicStatusEnum>
+            </Status>
+            <Value>80.12</Value>
+          </LinearCharacteristicMeasurement>
+          <LinearCharacteristicMeasurement id="5100007">
+            <CharacteristicItemId>3000007</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>PASS</CharacteristicStatusEnum>
+            </Status>
+            <Value>20.00</Value>
+          </LinearCharacteristicMeasurement>
+          <LinearCharacteristicMeasurement id="5100008">
+            <CharacteristicItemId>3000008</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>PASS</CharacteristicStatusEnum>
+            </Status>
+            <Value>-12.700</Value>
+          </LinearCharacteristicMeasurement>
+        </CharacteristicMeasurements>
+      </MeasuredCharacteristics>
+      <Attributes n="4">
+        <AttributeStr>
+          <Name>DimoMark.Date</Name>
+          <Value>2026-10-08</Value>
+        </AttributeStr>
+        <AttributeStr>
+          <Name>DimoMark.Inspector</Name>
+          <Value>A. Weber</Value>
+        </AttributeStr>
+        <AttributeStr>
+          <Name>DimoMark.Gauges</Name>
+          <Value>Caliper 150, CMM</Value>
+        </AttributeStr>
+        <AttributeStr>
+          <Name>DimoMark.Comment</Name>
+          <Value>first part</Value>
+        </AttributeStr>
+      </Attributes>
+    </MeasurementResults>
+    <MeasurementResults id="4000002">
+      <InspectionTraceability>
+        <SerialNumber>S-002</SerialNumber>
+      </InspectionTraceability>
+      <MeasuredCharacteristics>
+        <CharacteristicMeasurements n="7">
+          <DiameterCharacteristicMeasurement id="5200001">
+            <CharacteristicItemId>3000001</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>PASS</CharacteristicStatusEnum>
+            </Status>
+            <Value>30.000</Value>
+          </DiameterCharacteristicMeasurement>
+          <LinearCharacteristicMeasurement id="5200002">
+            <CharacteristicItemId>3000002</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>FAIL</CharacteristicStatusEnum>
+            </Status>
+            <Value>12.61</Value>
+          </LinearCharacteristicMeasurement>
+          <AngleOfIntersectionCharacteristicMeasurement id="5200003">
+            <CharacteristicItemId>3000003</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>PASS</CharacteristicStatusEnum>
+            </Status>
+            <Value>44.5</Value>
+          </AngleOfIntersectionCharacteristicMeasurement>
+          <AttributeCharacteristicMeasurement id="5200004">
+            <CharacteristicItemId>3000004</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>FAIL</CharacteristicStatusEnum>
+            </Status>
+          </AttributeCharacteristicMeasurement>
+          <AttributeCharacteristicMeasurement id="5200005">
+            <CharacteristicItemId>3000005</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>PASS</CharacteristicStatusEnum>
+            </Status>
+            <Value>1.6</Value>
+          </AttributeCharacteristicMeasurement>
+          <LinearCharacteristicMeasurement id="5200006">
+            <CharacteristicItemId>3000006</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>UNKNOWN</CharacteristicStatusEnum>
+            </Status>
+            <Value>79.95</Value>
+          </LinearCharacteristicMeasurement>
+          <LinearCharacteristicMeasurement id="5200007">
+            <CharacteristicItemId>3000008</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>PASS</CharacteristicStatusEnum>
+            </Status>
+            <Value>-11.430</Value>
+          </LinearCharacteristicMeasurement>
+        </CharacteristicMeasurements>
+      </MeasuredCharacteristics>
+      <Attributes n="3">
+        <AttributeStr>
+          <Name>DimoMark.Date</Name>
+          <Value>2026-10-08</Value>
+        </AttributeStr>
+        <AttributeStr>
+          <Name>DimoMark.Inspector</Name>
+          <Value>A. Weber</Value>
+        </AttributeStr>
+        <AttributeStr>
+          <Name>DimoMark.Gauges</Name>
+          <Value>Caliper 150, CMM</Value>
+        </AttributeStr>
+      </Attributes>
+    </MeasurementResults>
+    <MeasurementResults id="4000003">
+      <InspectionTraceability>
+        <SerialNumber>S-003</SerialNumber>
+      </InspectionTraceability>
+      <MeasuredCharacteristics>
+        <CharacteristicMeasurements n="6">
+          <DiameterCharacteristicMeasurement id="5300001">
+            <CharacteristicItemId>3000001</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>PASS</CharacteristicStatusEnum>
+            </Status>
+            <Value>30.021</Value>
+          </DiameterCharacteristicMeasurement>
+          <LinearCharacteristicMeasurement id="5300002">
+            <CharacteristicItemId>3000002</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>PASS</CharacteristicStatusEnum>
+            </Status>
+            <Value>12.30</Value>
+          </LinearCharacteristicMeasurement>
+          <AttributeCharacteristicMeasurement id="5300003">
+            <CharacteristicItemId>3000004</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>PASS</CharacteristicStatusEnum>
+            </Status>
+          </AttributeCharacteristicMeasurement>
+          <AttributeCharacteristicMeasurement id="5300004">
+            <CharacteristicItemId>3000005</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>FAIL</CharacteristicStatusEnum>
+            </Status>
+            <Value>1.7</Value>
+          </AttributeCharacteristicMeasurement>
+          <LinearCharacteristicMeasurement id="5300005">
+            <CharacteristicItemId>3000007</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>FAIL</CharacteristicStatusEnum>
+            </Status>
+            <Value>19.94</Value>
+          </LinearCharacteristicMeasurement>
+          <LinearCharacteristicMeasurement id="5300006">
+            <CharacteristicItemId>3000008</CharacteristicItemId>
+            <Status>
+              <CharacteristicStatusEnum>PASS</CharacteristicStatusEnum>
+            </Status>
+            <Value>-15.24</Value>
+          </LinearCharacteristicMeasurement>
+        </CharacteristicMeasurements>
+      </MeasuredCharacteristics>
+      <Attributes n="3">
+        <AttributeStr>
+          <Name>DimoMark.Date</Name>
+          <Value>2026-10-09</Value>
+        </AttributeStr>
+        <AttributeStr>
+          <Name>DimoMark.Inspector</Name>
+          <Value>A. Weber</Value>
+        </AttributeStr>
+        <AttributeStr>
+          <Name>DimoMark.Gauges</Name>
+          <Value>Caliper 150, CMM</Value>
+        </AttributeStr>
+      </Attributes>
+    </MeasurementResults>
+  </MeasurementResultsSet>
+</QIFDocument>
