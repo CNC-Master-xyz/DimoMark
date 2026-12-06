@@ -58,6 +58,7 @@ const REJECT: Texts<RejectReason> = {
   invalid_profile: m.refusal_invalid_profile,
   invalid_import: m.refusal_invalid_import,
   missing_drawing: m.refusal_missing_drawing,
+  duplicate_sheet_pairing: m.refusal_duplicate_sheet_pairing,
   nothing_to_undo: m.refusal_nothing_to_undo,
   nothing_to_redo: m.refusal_nothing_to_redo,
   internal: m.refusal_internal,

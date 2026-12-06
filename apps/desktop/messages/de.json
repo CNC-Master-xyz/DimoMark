@@ -1348,5 +1348,6 @@
   "cmd_first_article_desc": "Formblätter 1 bis 3 der Erstteilprüfung mit den Messwerten jedes Teils. Ein Entwurf, den du gegen die Vorgaben des Kunden prüfst.",
   "export_initial_sample_title": "Erstmusterprüfbericht",
   "cmd_initial_sample_desc": "Erstmusterprüfbericht: ein Deckblatt und die Maßergebnisse jedes Musters. Ein Entwurf, den du gegen die Vorgaben des Kunden prüfst.",
-  "reason_form_not_issuable": "Formblätter lassen sich noch nicht ausstellen. Nutze Kopie speichern."
+  "reason_form_not_issuable": "Formblätter lassen sich noch nicht ausstellen. Nutze Kopie speichern.",
+  "refusal_duplicate_sheet_pairing": "Ein altes Blatt lässt sich nur mit einem neuen Blatt vergleichen."
 }

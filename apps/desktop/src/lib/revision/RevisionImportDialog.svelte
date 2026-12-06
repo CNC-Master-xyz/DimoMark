@@ -136,8 +136,11 @@
                   }}
                 >
                   {#each { length: ready.view.old_sheet_count }, old (old)}
-                    <option value={String(old)}
-                      >{m.revision_sheet({ number: String(old + 1) })}</option
+                    <option
+                      value={String(old)}
+                      disabled={plan.pairs.some(
+                        (p, other) => other !== index && p.old_index === old,
+                      )}>{m.revision_sheet({ number: String(old + 1) })}</option
                     >
                   {/each}
                   <option value={NONE}>{m.revision_pair_none()}</option>
