@@ -227,6 +227,7 @@ fn detect_truth_sheets(
                     unit: Unit::Mm,
                     ignored: Vec::new(),
                     scope: DetectScope::Sheet,
+                    balloons: Vec::new(),
                 })
                 .collect();
             let context = DocumentContext {

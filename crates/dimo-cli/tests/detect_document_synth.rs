@@ -52,6 +52,7 @@ fn detect(engine: &PdfEngine, pdf: Vec<u8>) -> DocumentDetection {
             unit: Unit::Mm,
             ignored: Vec::new(),
             scope: DetectScope::Sheet,
+            balloons: Vec::new(),
         })
         .collect();
     let context = DocumentContext::new(&CalloutOnly, 1);

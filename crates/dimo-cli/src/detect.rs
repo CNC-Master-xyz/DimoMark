@@ -22,8 +22,8 @@ use dimo_core::{Command, Environment, Project, Proposal, SheetId};
 use dimo_detect::layout::{SheetLayout, TitleFieldKind};
 use dimo_detect::pipeline::UncoveredReason;
 use dimo_detect::{
-    DocumentContext, DocumentDetection, DocumentError, ToleranceEngine, detect_document,
-    document_sheets, existing_regions,
+    DocumentContext, DocumentDetection, DocumentError, ToleranceEngine, balloon_size,
+    detect_document, document_sheets, existing_regions,
 };
 use dimo_io::lock::LockOwner;
 use dimo_io::project::{NewProject, ProjectFile, ProjectSession, create_from_drawing_file};
@@ -161,7 +161,8 @@ fn interpreter(
 
 /// Runs the detection job on the sheets of the current revision of the project of `session`;
 /// with `only_sheet` (from 1) on that sheet only. What the project has already (characteristics,
-/// pending and rejected proposals) is not proposed again.
+/// pending and rejected proposals) is not proposed again, and the new balloons keep clear of the
+/// balloons that stand on each sheet ([`dimo_detect::placed_balloons`]).
 pub fn detect_sheets(
     engine: &PdfEngine,
     session: &ProjectSession,
@@ -216,6 +217,7 @@ pub fn detect_sheets(
         thickness: project.settings.tolerance.thickness,
         existing: &existing,
         critical_markers: &markers,
+        balloon_size: balloon_size(project),
         ..DocumentContext::new(&interpreter, job_id)
     };
     let found =
