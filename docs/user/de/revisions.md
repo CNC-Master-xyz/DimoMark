@@ -42,7 +42,9 @@ die beiden aus: an gleicher Stelle, nach dem übereinstimmenden Text oder nach d
 Spalte **Übereinstimmung** zeigt, wie viel Text gleich ist, wie die Blätter ausgerichtet wurden
 und ob die Blattgröße abweicht. Ist eine Zuordnung falsch, wähle ein anderes altes Blatt oder
 **Kein altes Blatt**; DimoMark plant den Import neu. Ein neues Blatt ohne altes Blatt bekommt alle
-seine Maße als neue Vorschläge.
+seine Maße als neue Vorschläge. Ein altes Blatt wird nur mit einem neuen Blatt verglichen: ein altes
+Blatt, das ein anderes neues Blatt nutzt, lässt sich erst wählen, wenn du dieses Blatt auf
+**Kein altes Blatt** setzt.
 
 Die Zuordnung, die du wählst, gilt für den Import. Der Vergleich, den du später öffnest, ordnet
 die Blätter nach ihrer Reihenfolge zu.

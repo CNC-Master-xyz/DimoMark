@@ -458,9 +458,19 @@ pub fn raster_regions(
 // -------------------------------------------------------------------------------------------
 // Pairing and alignment
 
+/// The first old sheet index that `pairing` uses for more than one new sheet, `null` if every
+/// old sheet is paired at most once. [`plan_revision`] keeps its data per old sheet, so a
+/// pairing like this is refused (the app) and only the first new sheet gets the old sheet
+/// ([`pair_sheets`]).
+pub fn duplicate_pairing(pairing: &[Option<u32>]) -> Option<u32> {
+    let mut seen = BTreeSet::new();
+    pairing.iter().flatten().copied().find(|&o| !seen.insert(o))
+}
+
 /// Pairs the sheets of the new revision with those of the old one: by index, or as `pairing`
 /// says (entry `i` is the old sheet index of new sheet `i`, `null` for none; missing entries
-/// and indices out of range pair with nothing). Each pair gets its alignment; changed regions
+/// and indices out of range pair with nothing; an old sheet is paired once, by the first new
+/// sheet that names it). Each pair gets its alignment; changed regions
 /// are left empty for [`plan_revision`].
 pub fn pair_sheets(
     old: &DrawingRevision,
@@ -469,6 +479,7 @@ pub fn pair_sheets(
     new_text: &[SheetText],
     pairing: Option<&[Option<u32>]>,
 ) -> Vec<SheetPairing> {
+    let mut taken = BTreeSet::new();
     new.sheets
         .iter()
         .enumerate()
@@ -476,7 +487,9 @@ pub fn pair_sheets(
             let old_index = match pairing {
                 Some(p) => p.get(i).copied().flatten(),
                 None => u32::try_from(i).ok(),
-            };
+            }
+            // An old sheet is paired once, by the first new sheet that names it.
+            .filter(|&o| taken.insert(o));
             let old_sheet = old_index.and_then(|o| old.sheets.get(o as usize));
             let empty = SheetText::default();
             let new_t = new_text.get(i).unwrap_or(&empty);

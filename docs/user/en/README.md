@@ -6,7 +6,7 @@ decides pass or fail. It exports a check sheet, an inspection report, a balloone
 characteristic list. Everything stays on your computer.
 
 > **Alpha.** This is the pre-release 0.2.0-alpha.1. Read the
-> [release notes](../../release/0.2.0-alpha.1.md) for the known limits and what to test. The
+> release notes (`docs/release/0.2.0-alpha.1.md` in the repository) for the known limits and what to test. The
 > sentences below that say the app does not search the drawing by itself describe the earlier
 > version: this alpha detects characteristics in PDF text and shows them in the
 > [review queue](review.md).

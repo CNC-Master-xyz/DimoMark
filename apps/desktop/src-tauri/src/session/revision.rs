@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use dimo_core::{Command, Project, RevisionId};
+use dimo_core::{Command, Project, RevisionId, Sha256Hex};
 use dimo_io::project::open_revision;
 use dimo_pdf::{Opened, RasterSource};
 
@@ -95,8 +95,19 @@ impl AppSession {
             });
         }
         let open = self.open.as_mut().ok_or(CommandError::NoProject)?;
+        let hash = Sha256Hex::of(&bytes);
+        let already_there = open.project.drawing(&hash).is_some();
         open.project.insert_drawing(bytes);
-        self.execute_trusted(command)
+        let result = self.execute_trusted(command);
+        // A refused import must not leave its file in the project (it would stay in memory
+        // until the project is closed; a file of an existing revision stays).
+        if result.is_err()
+            && !already_there
+            && let Some(open) = self.open.as_mut()
+        {
+            open.project.remove_drawing(&hash);
+        }
+        result
     }
 
     /// The drawing of revision `id` of the open project, opened in the tile service of the

@@ -6,7 +6,7 @@ entscheidet über i.O. oder n.i.O. Es exportiert ein Prüfblatt, einen Prüfberi
 Ballons und eine Merkmalsliste. Alles bleibt auf deinem Computer.
 
 > **Alpha.** Dies ist die Vorabversion 0.2.0-alpha.1. Bekannte Grenzen und was zu testen ist,
-> steht in den [Release Notes](../../release/0.2.0-alpha.1.md) (englisch). Die Sätze unten, nach
+> steht in den Release Notes (`docs/release/0.2.0-alpha.1.md` im Repository, englisch). Die Sätze unten, nach
 > denen DimoMark die Zeichnung nicht selbstständig durchsucht, beschreiben die frühere Version:
 > Diese Alpha erkennt Merkmale im PDF-Text und zeigt sie in der
 > [Prüfliste](review.md).

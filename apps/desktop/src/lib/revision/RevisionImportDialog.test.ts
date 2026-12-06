@@ -48,14 +48,14 @@ async function render() {
   return { ...rust, revisions };
 }
 
-async function ready() {
+async function ready(view = importView()) {
   const setup = await render();
   await setup.revisions.start();
   flushSync();
   await vi.waitFor(() => {
     expect(document.querySelector("[data-testid=revision-progress]")).not.toBeNull();
   });
-  setup.finish({ id: 7, outcome: { state: "ready", import: importView() } });
+  setup.finish({ id: 7, outcome: { state: "ready", import: view } });
   flushSync();
   await vi.waitFor(() => {
     expect(document.querySelector("[data-testid=revision-summary]")).not.toBeNull();
@@ -92,6 +92,28 @@ describe("revision import dialog (A.20)", () => {
       flushSync();
       expect(document.body.textContent).toContain(m.revision_pair_unpaired());
     });
+  });
+
+  it("does not offer an old sheet that another new sheet is compared with", async () => {
+    const view = importView();
+    const first = view.plan.pairs[0];
+    if (!first) {
+      throw new Error("no pair");
+    }
+    view.plan.pairs.push({
+      ...first,
+      new_sheet: "00000000-0000-4000-8000-0000000000c2",
+      new_index: 1,
+      old_index: 1,
+    });
+    await ready(view);
+    const [one, two] = document.querySelectorAll<HTMLSelectElement>(
+      "[data-testid=revision-pairs] select",
+    );
+    const disabled = (select: HTMLSelectElement | undefined) =>
+      [...(select?.options ?? [])].filter((o) => o.disabled).map((o) => o.value);
+    expect(disabled(one)).toEqual(["1"]);
+    expect(disabled(two)).toEqual(["0"]);
   });
 
   it("imports with the typed label", async () => {

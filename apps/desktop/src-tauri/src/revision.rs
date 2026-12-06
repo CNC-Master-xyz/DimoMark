@@ -31,8 +31,8 @@ use dimo_core::characteristic::{FieldValue, RevisionState as CharRevisionState};
 use dimo_core::proposal::BalloonPlacement;
 use dimo_core::{CharId, Command, Language, RevisionId, Sha256Hex};
 use dimo_detect::revision::{
-    PlanInput, RevisionPlan, SheetPairing, SheetText, accept_change_values, import_command,
-    pair_sheets, plan_revision, raster_regions, sheet_text,
+    PlanInput, RevisionPlan, SheetPairing, SheetText, accept_change_values, duplicate_pairing,
+    import_command, pair_sheets, plan_revision, raster_regions, sheet_text,
 };
 use dimo_io::project::{ImportedDrawing, read_drawing};
 use dimo_pdf::compare::DiffOptions;
@@ -254,6 +254,15 @@ impl PendingImportHandle {
     /// Plans again with sheet pairs `pairing` (entry `i`: the old sheet index of new sheet
     /// `i`, `null` for none).
     pub fn replan(&mut self, pairing: &[Option<u32>]) -> Result<RevisionImportView, CommandError> {
+        if let Some(old) = duplicate_pairing(pairing) {
+            return Err(CommandError::Rejected {
+                reason: RejectReason::DuplicateSheetPairing,
+                message: format!(
+                    "old sheet {} is paired with more than one new sheet",
+                    old + 1
+                ),
+            });
+        }
         let p = &mut self.0;
         p.plan = build_plan(
             &p.basis,

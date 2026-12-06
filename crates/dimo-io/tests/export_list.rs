@@ -13,7 +13,9 @@ use dimo_core::{
     SheetId, SheetKind, Size, SourceRegion, TextSource, Timestamp, Unit,
 };
 use dimo_core::{DerivationHint, DerivationRule, TableRef, ToleranceDerivation};
-use dimo_io::export::{COLUMNS, CsvListExporter, ExportOptions, Exporter, XlsxListExporter};
+use dimo_io::export::{
+    COLUMNS, CsvListExporter, ExportOptions, Exporter, XlsxListExporter, list_rows,
+};
 use rust_decimal::Decimal;
 
 fn dec(text: &str) -> Option<Decimal> {
@@ -464,4 +466,47 @@ fn structured_numbers_export_as_text_in_number_order() {
         strings.contains(">2A<") && strings.contains(">2.1<"),
         "{strings}"
     );
+}
+
+/// FR-RVC-03: a characteristic removed by the current revision keeps its number and its results
+/// in the project, but the list leaves it out, like a rejected one.
+#[test]
+fn removed_characteristics_are_left_out_of_the_list() {
+    let mut project = project();
+    let before: Vec<CharId> = list_rows(&project).iter().map(|c| c.id).collect();
+    let removed = before[1];
+    let characteristic = project
+        .characteristics
+        .iter_mut()
+        .find(|c| c.id == removed)
+        .unwrap();
+    characteristic.revision_state = dimo_core::RevisionState::Removed;
+    // It has a result, which stays in the project.
+    let mut env = FixedEnvironment::new();
+    let sample = dimo_core::SampleId::from_uuid(env.new_uuid());
+    project.samples.push(dimo_core::Sample {
+        id: sample,
+        serial: "1".into(),
+        date: String::new(),
+        inspector: String::new(),
+        gauges: String::new(),
+        comment: String::new(),
+    });
+    project.results.push(dimo_core::MeasurementResult {
+        sample,
+        characteristic: removed,
+        value: dimo_core::ResultValue::Variable {
+            value: dimo_core::decimal::parse_decimal("12.5").unwrap(),
+        },
+        source: dimo_core::ResultSource::Manual,
+        comment: String::new(),
+    });
+
+    let after: Vec<CharId> = list_rows(&project).iter().map(|c| c.id).collect();
+    let expected: Vec<CharId> = before.iter().copied().filter(|id| *id != removed).collect();
+    assert_eq!(after, expected);
+    assert_eq!(project.results.len(), 1, "the result stays in the project");
+    let bytes = export(&CsvListExporter, &project, Language::En);
+    let mut reader = csv::Reader::from_reader(bytes.as_slice());
+    assert_eq!(reader.records().count(), expected.len());
 }

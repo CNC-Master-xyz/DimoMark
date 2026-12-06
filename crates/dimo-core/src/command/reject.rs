@@ -75,6 +75,8 @@ pub enum RejectReason {
     InvalidImport,
     /// The drawing file of a new revision is not stored in the project.
     MissingDrawing,
+    /// Two sheets of a new revision are compared with the same sheet of the old one (FR-RVC-03).
+    DuplicateSheetPairing,
     /// Undo without history.
     NothingToUndo,
     /// Redo without history.

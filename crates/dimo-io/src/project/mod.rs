@@ -170,6 +170,12 @@ impl ProjectFile {
         hash
     }
 
+    /// Drops the drawing file with this hash, e.g. one added for a revision that was then
+    /// refused. The caller makes sure no revision uses it.
+    pub fn remove_drawing(&mut self, hash: &Sha256Hex) {
+        self.drawings.remove(hash);
+    }
+
     /// The drawing file with this hash.
     pub fn drawing(&self, hash: &Sha256Hex) -> Option<&[u8]> {
         self.drawings.get(hash).map(Vec::as_slice)

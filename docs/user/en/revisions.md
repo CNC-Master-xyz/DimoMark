@@ -39,7 +39,9 @@ DimoMark pairs every new sheet with the old sheet that has the most text in comm
 two: at the same place, by the matching text, or by the sheet size. The **Match** column shows how
 much text is the same, how the sheets were aligned and whether the sheet size differs. If a pair
 is wrong, choose another old sheet or **No old sheet**; DimoMark plans the import again. A new
-sheet without an old sheet gets all its dimensions as new proposals.
+sheet without an old sheet gets all its dimensions as new proposals. An old sheet is compared with
+one new sheet only: an old sheet that another new sheet uses cannot be chosen until you set that
+sheet to **No old sheet**.
 
 The pairing you choose is used for the import. The comparison you open later pairs the sheets by
 their order.

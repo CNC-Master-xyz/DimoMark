@@ -4005,6 +4005,8 @@ export type RejectReason =
 "invalid_import" | 
 /**  The drawing file of a new revision is not stored in the project. */
 "missing_drawing" | 
+/**  Two sheets of a new revision are compared with the same sheet of the old one (FR-RVC-03). */
+"duplicate_sheet_pairing" | 
 /**  Undo without history. */
 "nothing_to_undo" | 
 /**  Redo without history. */

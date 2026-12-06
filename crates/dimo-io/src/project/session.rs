@@ -383,6 +383,12 @@ impl ProjectSession {
         self.file.insert_drawing(bytes)
     }
 
+    /// Drops a drawing file added with [`insert_drawing`](Self::insert_drawing) when the command
+    /// that was to use it was refused. Only for a file that no revision uses.
+    pub fn remove_drawing(&mut self, hash: &Sha256Hex) {
+        self.file.remove_drawing(hash);
+    }
+
     /// The hash of a drawing that `command` would add as a revision without its file in the
     /// project, `None` if all are present. Such a command must be refused, otherwise the
     /// project could not be saved.

@@ -13,8 +13,9 @@ use dimo_core::{
     AttributeValue, ChangeSource, CharId, Characteristic, CharacteristicField,
     CharacteristicStatus, Command, CommandError, DisplayNumber, Document, FixedEnvironment,
     LimitPosition, MeasurementResult, OverallVerdict, ResultEntry, ResultParseError, ResultSource,
-    ResultType, ResultValue, SampleId, ToleranceDerivation, Unit, Verdict, VerdictCounts,
-    characteristic_history, evaluate, limit_position, measured_characteristics, measurement_state,
+    ResultType, ResultValue, RevisionState, SampleId, ToleranceDerivation, Unit, Verdict,
+    VerdictCounts, characteristic_history, evaluate, limit_position, measured_characteristics,
+    measurement_state,
 };
 use proptest::prelude::*;
 use rust_decimal::Decimal;
@@ -330,6 +331,50 @@ fn measured_set_is_inspected_not_rejected_in_number_order() {
     let state = measurement_state(&project);
     let rows: Vec<CharId> = state.rows.iter().map(|r| r.characteristic).collect();
     assert_eq!(rows, [c[0], c[2], c[4]]);
+}
+
+/// FR-RVC-03: a characteristic removed by the current revision keeps its results in the project,
+/// but is no longer measured: not in the measured set, the grid rows or the progress.
+#[test]
+fn removed_characteristics_are_not_measured_but_keep_their_results() {
+    let (mut doc, mut env) = doc_with(2);
+    let (chars, samples) = ids(&doc);
+    set(
+        &mut doc,
+        &mut env,
+        &[
+            (samples[0], chars[0], "10.02"),
+            (samples[0], chars[2], "20.01"),
+        ],
+    );
+    let measured_before: Vec<CharId> = measured_characteristics(doc.project())
+        .iter()
+        .map(|c| c.id)
+        .collect();
+    assert_eq!(measured_before, chars);
+
+    doc.execute(
+        Command::UpdateFields {
+            ids: vec![chars[0]],
+            values: vec![FieldValue::RevisionState(RevisionState::Removed)],
+        },
+        &mut env,
+    )
+    .unwrap();
+    let project = doc.project();
+    let measured: Vec<CharId> = measured_characteristics(project)
+        .iter()
+        .map(|c| c.id)
+        .collect();
+    assert_eq!(measured, [chars[1], chars[2]]);
+    let rows: Vec<CharId> = measurement_state(project)
+        .rows
+        .iter()
+        .map(|r| r.characteristic)
+        .collect();
+    assert_eq!(rows, [chars[1], chars[2]]);
+    // The result of the removed one is still stored.
+    assert!(project.results.iter().any(|r| r.characteristic == chars[0]));
 }
 
 fn remove_limits(doc: &mut Document, env: &mut FixedEnvironment, id: CharId) {

@@ -1391,5 +1391,6 @@
   "template_reason_too_many_rows": "The project has more characteristics than the sheet can hold.",
   "template_reason_no_template": "Choose a template file first.",
   "template_reason_overwrites_template": "The target is the template file. Choose another name.",
-  "template_reason_failed": "The file could not be written."
+  "template_reason_failed": "The file could not be written.",
+  "refusal_duplicate_sheet_pairing": "An old sheet can be compared with one new sheet only."
 }

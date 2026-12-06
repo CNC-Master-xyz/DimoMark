@@ -1391,5 +1391,6 @@
   "template_reason_too_many_rows": "Das Projekt hat mehr Merkmale, als das Blatt aufnehmen kann.",
   "template_reason_no_template": "Wähle zuerst eine Vorlagendatei.",
   "template_reason_overwrites_template": "Das Ziel ist die Vorlagendatei. Wähle einen anderen Namen.",
-  "template_reason_failed": "Die Datei konnte nicht geschrieben werden."
+  "template_reason_failed": "Die Datei konnte nicht geschrieben werden.",
+  "refusal_duplicate_sheet_pairing": "Ein altes Blatt lässt sich nur mit einem neuen Blatt vergleichen."
 }
