@@ -886,7 +886,7 @@ pub fn plan_revision(
             continue;
         };
         let at = runs_in(&d.new_runs, &map_box(&d.map, &region, (0.0, 0.0)));
-        if key_of(&d.new_runs, &at) == e.key {
+        if key_of(&d.new_runs, &at) == e.key && same_place(d, &e.old_idx, &at) {
             for &j in &at {
                 d.claimed[j] = true;
             }
@@ -1299,6 +1299,20 @@ fn find_elsewhere(
         }
     }
     best.map(|(_, offset)| offset)
+}
+
+/// True if every new run `at` lies where an old run `old_idx` of the same text lies after the
+/// map. A region drawn loosely around a callout also holds the callout moved a little; that is
+/// a move, so the balloon follows it (FR-RVC-03).
+fn same_place(d: &PairData<'_>, old_idx: &[usize], at: &[usize]) -> bool {
+    at.iter().all(|&j| {
+        let r = &d.new_runs[j];
+        old_idx.iter().any(|&i| {
+            let o = &d.old_runs[i];
+            o.key == r.key
+                && distance(d.map.apply(o.center), r.center) <= place_tolerance(r.font_size)
+        })
+    })
 }
 
 /// Centers of the runs after `map`, by text.

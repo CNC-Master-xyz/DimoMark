@@ -69,8 +69,13 @@ fn owner() -> LockOwner {
     }
 }
 
-/// Revision A ballooned by box select on every truth region: characteristic `i` is truth `i`.
-fn ballooned(engine: &PdfEngine, env: &mut FixedEnvironment) -> (ProjectSession, Vec<String>) {
+/// Revision A ballooned by box select on every truth region grown by `margin`: characteristic
+/// `i` is truth `i`.
+fn ballooned(
+    engine: &PdfEngine,
+    env: &mut FixedEnvironment,
+    margin: f64,
+) -> (ProjectSession, Vec<String>) {
     let a = dimo_synth::generate(5, 12).unwrap();
     let created =
         create_from_drawing(a.pdf, "synth_5.pdf", engine, NewProject::default(), env).unwrap();
@@ -78,7 +83,7 @@ fn ballooned(engine: &PdfEngine, env: &mut FixedEnvironment) -> (ProjectSession,
     let sheet = session.project().revisions[0].sheets[0].id;
     let mut ids = Vec::new();
     for truth in &a.truth.characteristics {
-        let region = grown(&truth.region, 1.5);
+        let region = grown(&truth.region, margin);
         let text = created.source.region_text(0, region).unwrap();
         let placement = BalloonPlacement {
             position: Point {
@@ -124,6 +129,61 @@ fn normalized(text: &str) -> String {
     text.chars().filter(|c| !c.is_whitespace()).collect()
 }
 
+/// Regression (A.20, found in the real app): a box drawn loosely around a callout also holds the
+/// callout of the moved view, which was taken as unchanged, so its balloon stayed behind.
+#[test]
+fn loose_boxes_still_find_moved_dimensions() {
+    let Some(engine) = engine() else {
+        return;
+    };
+    let mut env = FixedEnvironment::new();
+    let (session, truth_ids) = ballooned(&engine, &mut env, 4.5);
+    let before = session.project().clone();
+    let (b, edits) = dimo_synth::generate_revision(5, 12).unwrap();
+    let (drawing, opened) = read_drawing(b.pdf, "synth_5_b.pdf", &engine, &mut env).unwrap();
+    let old = open_drawing(&session, &engine).unwrap();
+    let old_text = texts(old.source.as_ref());
+    let new_text = texts(opened.source.as_ref());
+    let pairs = pair_sheets(
+        before.current_revision().unwrap(),
+        &old_text,
+        &drawing.revision,
+        &new_text,
+        None,
+    );
+    let raster = raster_regions(
+        old.source.as_ref(),
+        opened.source.as_ref(),
+        &pairs,
+        &DiffOptions::default(),
+    )
+    .unwrap();
+    let plan = plan_revision(
+        &PlanInput {
+            project: &before,
+            revision: &drawing.revision,
+            old_text: &old_text,
+            new_text: &new_text,
+            interpreter: &CalloutOnly,
+            job_id: None,
+        },
+        pairs,
+        &raster,
+    );
+    for (c, id) in before.characteristics.iter().zip(&truth_ids) {
+        let outcome = plan
+            .carried
+            .iter()
+            .find(|x| x.id == c.id)
+            .map(|x| x.outcome);
+        if edits.moved.contains(id) {
+            assert_eq!(outcome, Some(CarryOutcome::Moved), "{id}");
+        } else if !edits.changed.contains(id) && !edits.removed.contains(id) {
+            assert_eq!(outcome, Some(CarryOutcome::Unchanged), "{id}");
+        }
+    }
+}
+
 #[test]
 #[allow(
     clippy::too_many_lines,
@@ -134,7 +194,7 @@ fn revision_b_is_compared_imported_undone_saved_and_exported() {
         return;
     };
     let mut env = FixedEnvironment::new();
-    let (mut session, truth_ids) = ballooned(&engine, &mut env);
+    let (mut session, truth_ids) = ballooned(&engine, &mut env, 1.5);
     let before = session.project().clone();
     let truth_of: BTreeMap<CharId, String> = before
         .characteristics
