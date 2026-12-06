@@ -9,6 +9,69 @@ Jede Entscheidung in diesem Reiter ist eine normale Änderung am Projekt: ⌘Z n
 eine Entscheidung über mehrere Einträge auf einmal (zum Beispiel **Ab Schwelle übernehmen**) ist
 ein Rückgängig-Schritt.
 
+## Erkennen: DimoMark Merkmale vorschlagen lassen
+
+**Erkennen** liest die Zeichnung und legt, was es findet, als Vorschläge in die
+Überprüfungsliste. Ein Vorschlag wird erst zum Merkmal, wenn du ihn übernimmst.
+
+1. Wähle **Erkennen** im Reiter **Überprüfen** oder im Reiter **Start** neben den Ballonwerkzeugen.
+2. Wähle **Dieses Blatt** oder **Alle Blätter**, dann **Erkennen**.
+3. Ein Balken zeigt den Fortschritt. **Abbrechen** beendet den Lauf; dann wird nichts hinzugefügt.
+4. Am Ende zeigt der Dialog, wie viele Vorschläge hinzugekommen sind, je Blatt, und
+   **Überprüfungsliste öffnen** führt zu ihnen.
+
+Alle Vorschläge eines Laufs sind ein Rückgängig-Schritt: ⌘Z entfernt sie alle. Ein zweiter Lauf
+schlägt nur Neues vor. Angaben, die das Projekt schon als Merkmal, als offenen oder als
+abgelehnten Vorschlag hat, werden übersprungen, und der Dialog zählt sie als „schon im Projekt“.
+Neue Ballons werden so gesetzt, dass sie die Ballons auf dem Blatt nicht überdecken.
+
+Änderst du das Projekt, während die Erkennung läuft, fügt der Lauf nichts hinzu und sagt das.
+Starte ihn dann erneut.
+
+Was die Erkennung aus dem PDF-Text der Zeichnung liest:
+
+- Maße mit Toleranzen und Passungen, auch Winkel, Radien, Durchmesser und Gewinde,
+- Form- und Lagetoleranzrahmen und theoretisch genaue Maße (der Rahmen wird mit seinem Maß
+  verknüpft),
+- Hinweise und Fahnenhinweise (eine Fahne wird mit ihrem Hinweis verknüpft),
+- das Schriftfeld: Teilenummer, Benennung, Allgemeintoleranz und weitere Felder.
+
+Was sie in dieser Version nicht liest:
+
+- **Scans, Fotos und Text als Kurven.** Sie haben keinen PDF-Text, und der Dialog sagt für jedes
+  solche Blatt, dass die Erkennung in dieser Version PDF-Text braucht. Setze ihre Ballons von
+  Hand.
+- **Gezeichnete Symbole**, zum Beispiel Oberflächensymbole oder Schweißsymbole. Die Zahl neben
+  einem Oberflächensymbol kann allein vorgeschlagen werden, als Maß ohne Toleranz. Lehne sie ab
+  oder ändere sie auf der Überprüfungskarte.
+
+Die Erkennung kann sich verlesen. Prüfe jeden Vorschlag auf der Zeichnung, bevor du ihn
+übernimmst: Die Liste zeigt die unsichersten Vorschläge zuerst.
+
+### Das Schriftfeld
+
+Hat die Erkennung ein Schriftfeld gelesen, das das Projekt noch nicht gespeichert hat, listet der
+Dialog seine Felder unter **Schriftfeld**. Eine Teilenummer, eine Benennung oder eine
+Allgemeintoleranz, die vom Projekt abweicht, bekommt ein Kästchen, mit dem Wert, den das Projekt
+bisher hat. Es ändert sich nichts, bis du **Für das Projekt verwenden** wählst. Dann:
+
+- kommen die angekreuzten Einstellungen in die Teileangaben und die Toleranzeinstellungen des
+  Projekts,
+- werden die Schriftfeldangaben jedes Blatts beim Blatt gespeichert (Werkstoff, Änderungsstand,
+  Maßstab, Projektionsmethode, Einheiten und Oberflächenangabe haben im Projekt keinen eigenen
+  Platz),
+- werden offene Vorschläge mit der neuen Allgemeintoleranz neu gelesen,
+
+alles als ein Rückgängig-Schritt. Bekämen Merkmale durch die neue Allgemeintoleranz andere
+Grenzwerte, bietet DimoMark an, sie anzupassen, wie wenn du sie im Reiter **Zeichnung** änderst.
+
+Eine Allgemeintoleranz, die DimoMark nicht versteht oder deren Tabelle diese Version nicht hat,
+wird angezeigt, lässt sich aber nicht ankreuzen. Die Einheit eines Blatts wird nie aus dem
+Schriftfeld übernommen; stelle sie im Reiter **Zeichnung** ein.
+
+Die Kommandozeile führt dieselbe Erkennung aus: siehe `dimo detect` unter
+[Kommandozeile](cli.md).
+
 ## Zustände
 
 | Zustand | Bedeutung |

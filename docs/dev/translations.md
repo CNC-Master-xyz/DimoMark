@@ -161,6 +161,10 @@ with "du"; short hints may use the infinitive ("Leer lassen"), never "Sie".
 | coverage, uncovered text | Abdeckung, nicht erfasster Text | Drawing text no characteristic covers (FR-REV-05) |
 | ignored text | ignorierter Text | Text marked as needing no characteristic |
 | Make characteristic | Merkmal anlegen | From an uncovered text |
+| Detect, detection | Erkennen, Erkennung | Auto detect of the whole drawing (A.12) |
+| This sheet, All sheets | Dieses Blatt, Alle Blätter | Scope of a detection run |
+| Use for the project | Für das Projekt verwenden | Takes over what the title block offers |
+| part name, projection, surface texture (title block field) | Teilebezeichnung, Projektionsmethode, Oberflächenangabe | Fields read from the title block |
 
 ### Tolerances
 

@@ -164,6 +164,13 @@ for example 500 to check a long queue). The script accepts with Enter, edits a f
 with A, rejects, ignores a proposal, verifies a characteristic, turns coverage on, ignores an
 uncovered text and undoes that once, waiting on the `review` section of the report each time.
 
+Auto detect (A.12) has its own script as well: `detect.json` with
+`DIMO_DEV_OPEN=corpus/drawings/test_drawing_1.pdf` and no `DIMO_DEV_SCRIPT`. It runs Detect from
+the Review tab on all sheets, waits for the `detect` section of the report to say `done`, runs it
+a second time (0 added: what the project has is not proposed again) and undoes the first run.
+The two `time` lines around the first run give the detection time as the user sees it; the
+Rust side writes a `detection` line with `millis`, `sheets` and `proposals` to the log as well.
+
 The first run after a build used to fail now and then while later runs passed (MF F8). Two
 causes, both fixed: Vite reused a dependency cache from older code, found new imports only when
 the app loaded them and reloaded the page (`optimized dependencies changed. reloading` in
@@ -185,7 +192,7 @@ A `report` step reads the app once and writes two lines to the log (MF D.9):
 
 - `ui: report-json <label> {...}`: one JSON object with a section per area (`measure`, `card`,
   `view`, `exports`, `project`, `balloons`, `selection`, `focus`, `editor`, `numbering`,
-  `tools`, `limits`, `ribbon`, `guide`, `import`, `profile`, `revisions`, `review`; the type is `SmokeReport` in `apps/desktop/src/lib/dev/report.ts`).
+  `tools`, `limits`, `ribbon`, `guide`, `import`, `profile`, `revisions`, `review`, `detect`; the type is `SmokeReport` in `apps/desktop/src/lib/dev/report.ts`).
   Read it with `node scripts/e2e/report.mjs <log> <label> [path]`, for example
   `node scripts/e2e/report.mjs "$WORK/main.log" final project.locked` or `balloons.length`.
   Write new checks against this line, and put new facts into a section of `SmokeReport`.
