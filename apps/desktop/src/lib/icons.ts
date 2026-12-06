@@ -71,6 +71,7 @@ import Ruler from "@lucide/svelte/icons/ruler";
 import Save from "@lucide/svelte/icons/save";
 import SaveAll from "@lucide/svelte/icons/save-all";
 import ScanSearch from "@lucide/svelte/icons/scan-search";
+import ScanText from "@lucide/svelte/icons/scan-text";
 import Settings from "@lucide/svelte/icons/settings";
 import Signpost from "@lucide/svelte/icons/signpost";
 import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
@@ -167,4 +168,5 @@ export const icons = {
   placeAgain: ArrowUpRight,
   firstArticle: BadgeCheck,
   initialSample: PackageCheck,
+  detect: ScanText,
 } satisfies Record<string, Icon>;

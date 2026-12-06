@@ -97,6 +97,7 @@ import { settingsStore } from "$lib/stores/settings.svelte";
 import { FILE_PANES, isView, view } from "$lib/stores/view.svelte";
 import { viewport } from "$lib/stores/viewport.svelte";
 import { ACTUAL_SIZE_SCALE, centerOn, sheetToScreen, type Point } from "$lib/viewport/view-math";
+import { detectionStore } from "$lib/stores/detection.svelte";
 
 type Pair = [number, number];
 
@@ -535,6 +536,27 @@ function gather(): SmokeReport {
       error: templateStore.error?.kind ?? null,
       busy: templateStore.busy,
     },
+    detect: detectState(),
+  };
+}
+
+/** The Detect dialog and the summary of its last run (A.12). */
+function detectState(): SmokeReport["detect"] {
+  const current = detectionStore.current;
+  const done = current.state === "done" ? current.summary : null;
+  return {
+    state: current.state,
+    added: done?.added ?? null,
+    sheets: (done?.sheets ?? []).map((s) =>
+      s.has_text
+        ? `${String(s.number)}:${String(s.added)}/${String(s.skipped_existing)}/${String(s.uncovered)}`
+        : `${String(s.number)}:no-text`,
+    ),
+    title_block: (done?.title_block?.fields ?? []).map((f) => `${f.key}=${f.text}`),
+    offered: (done?.title_block?.settings ?? []).map(
+      (s) => `${s.setting}${s.available ? "" : " (unavailable)"}`,
+    ),
+    take_over: detectionStore.takeOver.state,
   };
 }
 

@@ -1,0 +1,27 @@
+[
+  { "mark": "detect start" },
+  { "show": "tab:review" },
+  { "until": { "review": { "pending": 0 } } },
+  { "button": "Detect" },
+  { "until": { "detect": { "state": "choose" } } },
+  { "check": ["All sheets", true] },
+  { "time": "detect run" },
+  { "button": "Detect" },
+  { "until": { "detect": { "state": "done" } } },
+  { "time": "detect done" },
+  { "report": "detected" },
+
+  { "button": "Close" },
+  { "until": { "detect": { "state": "closed" } } },
+  { "button": "Detect" },
+  { "until": { "detect": { "state": "choose" } } },
+  { "button": "Detect" },
+  { "until": { "detect": { "state": "done", "added": 0 } } },
+  { "report": "second run" },
+  { "button": "Close" },
+
+  { "key": "z", "mod": true },
+  { "until": { "review": { "pending": 0 } } },
+  { "report": "undone" },
+  { "mark": "detect end" }
+]

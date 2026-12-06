@@ -8,11 +8,18 @@
 
   /**
    * Review tab (ADR 0007, A.10): decide on the active entry of the review queue, move through
-   * the queue, act on several proposals at once and show the coverage. The queue and the card
+   * the queue, act on several proposals at once and show the coverage. Detect (A.12) fills the
+   * queue with the proposals of the whole drawing. The queue and the card
    * below do the work; every command is one undo step (FR-REV-04).
    */
   const thresholdReason = $derived(disabledReason("review_coverage"));
 </script>
+
+{#snippet detect()}
+  <div class="flex flex-col gap-1">
+    <CommandButton id="detect" size="large" />
+  </div>
+{/snippet}
 
 {#snippet entry()}
   <div class="flex flex-col gap-1">
@@ -73,6 +80,7 @@
 
 <Ribbon
   groups={[
+    { id: "detect", label: m.ribbon_group_detect(), content: detect },
     { id: "review", label: m.ribbon_group_review(), content: entry },
     { id: "move", label: m.ribbon_group_move(), content: move },
     { id: "batch", label: m.ribbon_group_batch(), content: batch },

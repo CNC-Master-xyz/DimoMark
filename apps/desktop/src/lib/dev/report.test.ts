@@ -89,6 +89,14 @@ function empty(): SmokeReport {
       error: null,
       busy: false,
     },
+    detect: {
+      state: "closed",
+      added: null,
+      sheets: [],
+      title_block: [],
+      offered: [],
+      take_over: "idle",
+    },
   };
 }
 

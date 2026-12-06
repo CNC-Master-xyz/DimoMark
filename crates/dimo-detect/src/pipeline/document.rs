@@ -59,7 +59,7 @@ use crate::tables::{TableContent, VariableLookup};
 
 use super::annotation::{AnnotationStage, End, SheetPart, document_links};
 use super::confidence::SourceKind;
-use super::placement::PlacementContext;
+use super::placement::{PlacedBalloon, PlacementContext, default_balloon_size};
 use super::special::{SpecialInput, SpecialOutput, SpecialStage};
 use super::{
     DetectContext, DetectScope, DetectionResult, SheetInput, box_contains, detect_tokens,
@@ -79,10 +79,13 @@ pub struct DocumentSheet {
     pub ignored: Vec<OrientedBox>,
     /// What part of the sheet is looked at. [`DetectScope::Sheet`] for a whole sheet.
     pub scope: DetectScope,
+    /// Balloons that stand on the sheet already: obstacles for the balloons of the new
+    /// proposals (FR-BAL-08). [`placed_balloons`] of the project.
+    pub balloons: Vec<PlacedBalloon>,
 }
 
 impl DocumentSheet {
-    /// The whole sheet of the project, with its unit and ignored regions.
+    /// The whole sheet of the project, with its unit and ignored regions, without balloons.
     pub fn of(sheet: &Sheet) -> Self {
         Self {
             id: sheet.id,
@@ -90,16 +93,78 @@ impl DocumentSheet {
             unit: sheet.unit,
             ignored: sheet.ignored_regions.iter().map(|r| r.region).collect(),
             scope: DetectScope::Sheet,
+            balloons: Vec::new(),
         }
     }
 }
 
-/// The sheets of the current revision of `project`, whole, in page order.
+/// The sheets of the current revision of `project`, whole, in page order, each with the
+/// balloons that stand on it ([`placed_balloons`]).
 pub fn document_sheets(project: &Project) -> Vec<DocumentSheet> {
     project
         .current_revision()
-        .map(|r| r.sheets.iter().map(DocumentSheet::of).collect())
+        .map(|r| {
+            r.sheets
+                .iter()
+                .map(|sheet| DocumentSheet {
+                    balloons: placed_balloons(project, sheet.id),
+                    ..DocumentSheet::of(sheet)
+                })
+                .collect()
+        })
         .unwrap_or_default()
+}
+
+/// The balloons that stand on `sheet` of `project` (FR-BAL-08, A.12): those of the
+/// characteristics, each with its own size, and the ghost balloons of the pending proposals
+/// that are not rejected (the review layer draws those), with the size of
+/// [`balloon_size`]. Rejected proposals are not drawn and are no obstacle.
+pub fn placed_balloons(project: &Project, sheet: SheetId) -> Vec<PlacedBalloon> {
+    let style = &project.settings.balloon_style;
+    let characteristics = project
+        .balloons
+        .iter()
+        .filter(|b| b.sheet == sheet)
+        .map(|b| {
+            let number = project
+                .characteristic(b.characteristic)
+                .map(|c| c.number.to_string())
+                .unwrap_or_default();
+            let layout = style.with_override(&b.style).layout(&number);
+            PlacedBalloon {
+                position: b.position,
+                anchor: b.anchor,
+                size: Size {
+                    width: layout.width,
+                    height: layout.height,
+                },
+            }
+        });
+    let size = balloon_size(project);
+    let pending = project
+        .proposals
+        .iter()
+        .filter(|p| !p.rejected && p.proposal.source.sheet == sheet)
+        .map(|p| PlacedBalloon {
+            position: p.proposal.placement.position,
+            anchor: p.proposal.placement.anchor,
+            size,
+        });
+    characteristics.chain(pending).collect()
+}
+
+/// Number text the size of a new balloon is measured with: a balloon gets its number only when
+/// its proposal is accepted, and two digits cover most drawings.
+const SIZE_TEXT: &str = "88";
+
+/// Size of the balloon of a new proposal in sheet units: the project's default balloon style
+/// (D-24) with a two digit number.
+pub fn balloon_size(project: &Project) -> Size {
+    let layout = project.settings.balloon_style.layout(SIZE_TEXT);
+    Size {
+        width: layout.width,
+        height: layout.height,
+    }
 }
 
 /// The source regions a new detection must not propose again: those of the characteristics
@@ -133,11 +198,14 @@ pub struct DocumentContext<'a> {
     pub stage: &'a AnnotationStage,
     /// Settings of the layout analysis.
     pub layout: &'a LayoutOptions,
+    /// Size of the balloons of the new proposals: [`balloon_size`] of the project.
+    pub balloon_size: Size,
 }
 
 impl<'a> DocumentContext<'a> {
     /// A context with nothing in the project yet: no thickness, no existing regions, no
-    /// critical markers, the shipped annotation stage and layout settings.
+    /// critical markers, the shipped annotation stage and layout settings, balloons of the
+    /// default style (D-24).
     pub fn new(interpreter: &'a dyn Interpreter, job_id: u32) -> Self {
         static LAYOUT: OnceLock<LayoutOptions> = OnceLock::new();
         Self {
@@ -148,6 +216,7 @@ impl<'a> DocumentContext<'a> {
             critical_markers: &[],
             stage: AnnotationStage::shipped(),
             layout: LAYOUT.get_or_init(LayoutOptions::default),
+            balloon_size: default_balloon_size(),
         }
     }
 }
@@ -431,8 +500,10 @@ pub fn detect_prepared(
             ignored: &sheet.ignored,
             special: &stage,
             critical_markers: context.critical_markers,
-            // The balloons that stand on a sheet already are not known here yet (task A.12).
-            placement: PlacementContext::new(),
+            placement: PlacementContext {
+                balloons: &sheet.balloons,
+                size: context.balloon_size,
+            },
         };
         let result = detect_tokens(
             &SheetInput {
@@ -608,6 +679,7 @@ mod tests {
                 unit: Unit::Mm,
                 ignored: Vec::new(),
                 scope: DetectScope::Sheet,
+                balloons: Vec::new(),
             },
             size: SIZE,
             runs,
@@ -763,6 +835,78 @@ mod tests {
         let context = DocumentContext::new(&CalloutOnly, 1);
         let result = detect_prepared(&sheets, &context, &mut |_| {}, &|| true);
         assert!(matches!(result, Err(DocumentError::Cancelled)));
+    }
+
+    fn overlaps(a: Point, b: Point, size: Size) -> bool {
+        (a.x - b.x).abs() < size.width && (a.y - b.y).abs() < size.height
+    }
+
+    // A.12, FR-BAL-08: the balloon of a new proposal keeps clear of the balloons that stand on
+    // the sheet already.
+    #[test]
+    fn new_balloons_keep_clear_of_existing_ones() {
+        let mut env = FixedEnvironment::new();
+        let id = SheetId::from_uuid(env.new_uuid());
+        let sheet = |balloons: Vec<PlacedBalloon>| {
+            let mut s = prepared(id, 0, vec![run("30", 300.0, 300.0)], annotations(id));
+            s.sheet.balloons = balloons;
+            vec![s]
+        };
+        let context = DocumentContext::new(&CalloutOnly, 1);
+        let free = detect_prepared(&sheet(Vec::new()), &context, &mut |_| {}, &|| false).unwrap();
+        let first = free.proposals().next().unwrap().proposal.placement;
+        let size = context.balloon_size;
+        let standing = PlacedBalloon {
+            position: first.position,
+            anchor: first.anchor,
+            size,
+        };
+        let found =
+            detect_prepared(&sheet(vec![standing]), &context, &mut |_| {}, &|| false).unwrap();
+        let placed = found.proposals().next().unwrap().proposal.placement;
+        assert_eq!(texts(&found), ["30"]);
+        assert!(
+            !overlaps(placed.position, standing.position, size),
+            "{placed:?} on {standing:?}"
+        );
+    }
+
+    // The helpers read the balloons of a project: characteristics with their own size and
+    // pending proposals that are not rejected; the default size for new balloons.
+    #[test]
+    fn placed_balloons_of_a_project() {
+        use dimo_core::ProposalId;
+        use dimo_core::proposal::PendingProposal;
+        let sheets = two_sheets();
+        let first = sheets[0].sheet.id;
+        let mut env = FixedEnvironment::new();
+        let revision = dimo_core::DrawingRevision {
+            id: dimo_core::RevisionId::from_uuid(env.new_uuid()),
+            label: "A".into(),
+            file_name: "part.pdf".into(),
+            sha256: dimo_core::Sha256Hex::parse(&"0".repeat(64)).unwrap(),
+            source: dimo_core::DrawingSource::Pdf,
+            imported_at: dimo_core::Timestamp::parse("2026-01-01T00:00:00Z").unwrap(),
+            sheets: Vec::new(),
+        };
+        let mut project = Project::new(dimo_core::ProjectInfo::default(), revision);
+        let proposal_of = proposal;
+        let mut proposal = |text: &str, at: &RegionRun| PendingProposal {
+            id: ProposalId::from_uuid(env.new_uuid()),
+            rejected: false,
+            proposal: proposal_of(first, CharacteristicKind::Linear, text, at),
+        };
+        let shown = proposal("30", &sheets[0].runs[1]);
+        let mut rejected = proposal("31", &sheets[0].runs[0]);
+        rejected.rejected = true;
+        project.proposals = vec![shown.clone(), rejected];
+        let balloons = placed_balloons(&project, first);
+        assert_eq!(balloons.len(), 1);
+        assert_eq!(balloons[0].position, shown.proposal.placement.position);
+        assert_eq!(balloons[0].size, balloon_size(&project));
+        assert_eq!(placed_balloons(&project, sheets[1].sheet.id), []);
+        // The default style is a circle of 7 mm whatever the number.
+        assert_eq!(balloon_size(&project), default_balloon_size());
     }
 
     #[test]

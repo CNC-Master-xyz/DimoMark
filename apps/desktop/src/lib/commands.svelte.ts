@@ -24,6 +24,7 @@ import {
   type ShortcutAction,
 } from "$lib/shortcuts";
 import { balloonTools } from "$lib/stores/balloon-tools.svelte";
+import { detectionStore } from "$lib/stores/detection.svelte";
 import { documentStore } from "$lib/stores/document.svelte";
 import { canIssue, exportStore } from "$lib/stores/export.svelte";
 import { guideStore } from "$lib/stores/guide.svelte";
@@ -828,6 +829,17 @@ export const COMMANDS = {
     pressed: () => view.showSidePanel,
     run: () => {
       view.showSidePanel = !view.showSidePanel;
+    },
+  },
+
+  // A.12: auto detect, on the Review tab and next to Place balloon on Home.
+  detect: {
+    label: () => m.cmd_detect(),
+    icon: icons.detect,
+    description: () => m.cmd_detect_desc(),
+    disabled: () => needSheet() ?? (detectionStore.running ? m.reason_detect_running() : null),
+    run: () => {
+      detectionStore.open();
     },
   },
 } satisfies Record<string, CommandDef>;

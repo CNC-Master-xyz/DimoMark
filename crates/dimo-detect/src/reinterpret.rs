@@ -16,13 +16,16 @@
 //! [`general_tolerance_update`] picks the characteristics a new general tolerance applies to
 //! (T3.13, M3 decision 22) and reads exactly those again by the same rules, also as one step.
 //!
+//! [`general_tolerance_update_proposals`] does the same for the pending proposals of a
+//! detection run, when the general tolerance read from the title block is taken over (A.12).
+//!
 //! [`set_shorter_leg`] changes the shorter leg of one characteristic by the same rules: the
 //! text is read again with the new leg, limits edited by hand stay, and the leg is stored in
 //! the same command.
 
 use dimo_core::characteristic::{Characteristic, FieldValue};
 use dimo_core::derivation::{DerivationHint, DerivationRule, ToleranceDerivation};
-use dimo_core::{CharId, Command, Length, Project, Unit};
+use dimo_core::{CharId, Command, Length, Project, ProposalId, Unit};
 
 use dimo_tolerance::Measures;
 
@@ -212,18 +215,37 @@ fn tolerance_values(
     interpreter: &dyn Interpreter,
     leg: Option<Length>,
 ) -> Option<Vec<FieldValue>> {
-    if c.requirement_text.trim().is_empty() {
+    reading_values(
+        project,
+        &c.requirement_text,
+        c.derivation.as_ref(),
+        sheet_unit(project, c),
+        interpreter,
+        leg,
+    )
+}
+
+/// The tolerance fields for `text` read in `unit` with the shorter leg `leg`, `None` if it does
+/// not parse. `derivation` is the one stored with the text: a basic dimension frame found in
+/// the PDF is remembered there, and without one (never interpreted) kind, quantity and inspect
+/// come from the reading too.
+fn reading_values(
+    project: &Project,
+    text: &str,
+    derivation: Option<&ToleranceDerivation>,
+    unit: Unit,
+    interpreter: &dyn Interpreter,
+    leg: Option<Length>,
+) -> Option<Vec<FieldValue>> {
+    if text.trim().is_empty() {
         return None;
     }
     // A basic dimension frame found in the PDF is not in the text; the derivation remembers it.
-    let basic = c
-        .derivation
-        .as_ref()
-        .is_some_and(|d| d.hints.contains(&DerivationHint::BasicDimension));
+    let basic = derivation.is_some_and(|d| d.hints.contains(&DerivationHint::BasicDimension));
     let reading = read_callout(
-        &c.requirement_text,
+        text,
         basic,
-        sheet_unit(project, c),
+        unit,
         interpreter,
         &Measures::with_shorter_leg(leg).with_thickness(project.settings.tolerance.thickness),
     );
@@ -234,7 +256,7 @@ fn tolerance_values(
     // kind, quantity and inspect from the reading too, as typed text would; once read, they are
     // the user's.
     let mut values = Vec::new();
-    if c.derivation.is_none() {
+    if derivation.is_none() {
         values.extend([
             FieldValue::Kind(reading.kind),
             FieldValue::Quantity(reading.quantity),
@@ -252,6 +274,65 @@ fn tolerance_values(
         FieldValue::Derivation(reading.derivation),
     ]);
     Some(values)
+}
+
+/// The proposals a new general tolerance changes (A.12, ADR 0006).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ProposalUpdate {
+    /// One `update_proposal` per proposal in a batch, `None` if nothing changes.
+    pub command: Option<Command>,
+    /// The proposals whose values change.
+    pub proposals: Vec<ProposalId>,
+}
+
+/// The update of the pending proposals after the general tolerance changed (A.12), read with
+/// `interpreter` (the tolerance engine with the new settings), by the rules of
+/// [`general_tolerance_update`]: only proposals whose tolerance follows the general tolerance
+/// (rule "no tolerance defined" or a general tolerance), never limits a proposal got from its
+/// callout, and only where the values change. Rejected proposals stay as the user left them.
+/// Kind and the other fields stay. Changes nothing: execute the command.
+pub fn general_tolerance_update_proposals(
+    project: &Project,
+    interpreter: &dyn Interpreter,
+) -> ProposalUpdate {
+    let mut out = ProposalUpdate::default();
+    let mut commands = Vec::new();
+    for pending in project.proposals.iter().filter(|p| !p.rejected) {
+        let p = &pending.proposal;
+        let follows = p
+            .derivation
+            .as_ref()
+            .is_some_and(|d| d.rule == DerivationRule::NoToleranceDefined || is_general(d));
+        if !follows {
+            continue;
+        }
+        let unit = project.sheet(p.source.sheet).map_or(Unit::Mm, |s| s.unit);
+        let Some(values) = reading_values(
+            project,
+            &p.requirement_text,
+            p.derivation.as_ref(),
+            unit,
+            interpreter,
+            p.shorter_leg,
+        ) else {
+            continue;
+        };
+        let mut updated = p.clone();
+        if updated.set_values(&values).is_err() || updated == *p {
+            continue;
+        }
+        out.proposals.push(pending.id);
+        commands.push(Command::UpdateProposal {
+            id: pending.id,
+            values,
+            source: None,
+            placement: None,
+        });
+    }
+    if !commands.is_empty() {
+        out.command = Some(Command::Batch { commands });
+    }
+    out
 }
 
 /// Unit of the sheet the characteristic sits on (D-20): its first balloon, else its first
@@ -417,6 +498,65 @@ mod tests {
         let again = reinterpret(&project, &ids, &engine(Some("c")));
         execute(&mut project, &again.command.unwrap(), &mut env).unwrap();
         assert_eq!(limits(&project, ids[0]), (d("50.8"), d("49.2")));
+    }
+
+    // A.12: a general tolerance taken over after a detection run gives the pending proposals
+    // without tolerance their limits; explicit tolerances and rejected proposals stay.
+    #[test]
+    fn pending_proposals_follow_a_new_general_tolerance() {
+        use dimo_core::characteristic::{Origin, SourceRegion, TextSource};
+        use dimo_core::geometry::{OrientedBox, Point};
+        use dimo_core::proposal::{BalloonPlacement, PendingProposal, Proposal};
+        let (mut project, _, mut env) = project(&[]);
+        let sheet = project.revisions[0].sheets[0].id;
+        let none = engine(None);
+        let mut pending = |text: &str, rejected: bool| {
+            let at = Point { x: 100.0, y: 100.0 };
+            let mut proposal = Proposal::new(
+                SourceRegion {
+                    sheet,
+                    region: OrientedBox {
+                        center: at,
+                        size: Size {
+                            width: 20.0,
+                            height: 10.0,
+                        },
+                        angle: 0.0,
+                    },
+                    text_source: TextSource::PdfText,
+                    raw_text: Some(text.to_owned()),
+                },
+                Origin::AutoDetect,
+                BalloonPlacement {
+                    position: at,
+                    anchor: at,
+                },
+            );
+            let reading = read_callout(text, false, Unit::Mm, &none, &Measures::default());
+            proposal.set_values(&reading.field_values()).unwrap();
+            PendingProposal {
+                id: ProposalId::from_uuid(env.new_uuid()),
+                rejected,
+                proposal,
+            }
+        };
+        let plain = pending("50", false);
+        let explicit = pending("20 +0.1 -0", false);
+        let rejected = pending("60", true);
+        project.proposals = vec![plain.clone(), explicit, rejected];
+        assert_eq!(plain.proposal.upper_limit, None);
+
+        assert_eq!(
+            general_tolerance_update_proposals(&project, &none),
+            ProposalUpdate::default(),
+            "nothing changes without a general tolerance"
+        );
+        let update = general_tolerance_update_proposals(&project, &engine(Some("m")));
+        assert_eq!(update.proposals, [plain.id]);
+        execute(&mut project, &update.command.unwrap(), &mut env).unwrap();
+        let p = &project.proposal(plain.id).unwrap().proposal;
+        assert_eq!((p.upper_limit, p.lower_limit), (d("50.3"), d("49.7")));
+        assert_eq!(project.proposals[2].proposal.upper_limit, None);
     }
 
     // A characteristic with text but no derivation was never read: it gets kind and inspect.

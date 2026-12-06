@@ -139,3 +139,7 @@ dev_log
 
 # placement
 replace_balloons
+
+# detection
+start_detection
+take_over_title_block

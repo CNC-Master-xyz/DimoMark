@@ -188,6 +188,19 @@ export interface SmokeReport {
     /** True while the file dialog is open or a call runs. */
     busy: boolean;
   };
+  /**
+   * Auto detect (A.12): the state of the Detect dialog, and after a run the proposals added,
+   * one line per sheet (`<number>:<added>/<skipped>/<uncovered>`, `<number>:no-text` without
+   * PDF text), the title block fields read and the settings offered. JSON line only.
+   */
+  detect: {
+    state: string;
+    added: number | null;
+    sheets: string[];
+    title_block: string[];
+    offered: string[];
+    take_over: string;
+  };
 }
 
 function limitsText(l: ReportedLimits): string {

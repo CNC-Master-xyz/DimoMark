@@ -473,11 +473,23 @@ export const commands = {
 	 *  `project-patched`; the patch is empty if every balloon is where it should be.
 	 */
 	replaceBalloons: (ids: CharId[]) => typedError<ProjectPatched, CommandError>(__TAURI_INVOKE("replace_balloons", { ids })),
+	/**
+	 *  Starts auto detect on `scope` as a background job (FR-REC-03) and returns its ID at once.
+	 *  Progress follows as `job-progress`, the end as `detection-finished`. The proposals go into
+	 *  the review queue as one undo step; nothing is accepted (ADR 0006).
+	 */
+	startDetection: (scope: DetectionScope) => typedError<JobId, CommandError>(__TAURI_INVOKE("start_detection", { scope })),
+	/**
+	 *  Takes over the title block of a detection run (FR-DOC-08): `blocks` as the run offered them
+	 *  and the settings the user ticked, as one undo step. Also sent as `project-patched`.
+	 */
+	takeOverTitleBlock: (blocks: DetectedTitleBlock[], chosen: TakeOver[]) => typedError<TitleBlockTaken, CommandError>(__TAURI_INVOKE("take_over_title_block", { blocks, chosen })),
 };
 
 /** Events */
 export const events = {
 	closeRequested: makeEvent<CloseRequested>("close-requested"),
+	detectionFinished: makeEvent<DetectionFinished>("detection-finished"),
 	jobFinished: makeEvent<JobFinished>("job-finished"),
 	jobProgress: makeEvent<JobProgress>("job-progress"),
 	projectLoaded: makeEvent<ProjectLoaded>("project-loaded"),
@@ -1920,6 +1932,60 @@ lookup: TableLookup } |
 /**  Limits typed or edited by hand. Never re-interpreted automatically. */
 { rule: "manual" };
 
+/**  The title block a detection run read on one sheet. */
+export type DetectedTitleBlock = {
+	/**  The sheet. */
+	sheet: SheetId,
+	/**  Region and fields as read. */
+	title_block: TitleBlock,
+};
+
+/**  A detection job ended. Event `detection-finished`, once per job. */
+export type DetectionFinished = {
+	/**  The job. */
+	id: JobId,
+	/**  Result. */
+	outcome: DetectionOutcome,
+};
+
+/**  How a detection job ended. */
+export type DetectionOutcome = 
+/**  The proposals are in the review queue (one undo step, sent as `project-patched`). */
+{ state: "done"; 
+/**  What was found. */
+summary: DetectionSummary } | 
+/**  The project changed while the job ran; nothing was added. Run it again. */
+{ state: "project_changed" } | 
+/**  Cancelled with `cancel_job`; nothing was added. */
+{ state: "cancelled" } | 
+/**  The drawing could not be read; nothing was added. */
+{ state: "failed"; 
+/**  Why. */
+error: CommandError };
+
+/**  Which sheets a detection run looks at. */
+export type DetectionScope = 
+/**  Every sheet of the current drawing revision. */
+{ scope: "all_sheets" } | 
+/**  One sheet of the current drawing revision. */
+{ scope: "sheet"; 
+/**  The sheet. */
+sheet: SheetId };
+
+/**  The summary of a finished detection run. */
+export type DetectionSummary = {
+	/**  Proposals added to the review queue, on all sheets. */
+	added: number,
+	/**  Links between them (a frame that belongs to a dimension, a flag that names a note). */
+	links: number,
+	/**  Flag marks without a note; nothing was proposed for them. */
+	unmatched_flags: number,
+	/**  One entry per sheet of the run, in page order. */
+	sheets: SheetResult[],
+	/**  What the title block offers, `null` if nothing was read or the project has it already. */
+	title_block: TitleBlockOffer | null,
+};
+
 /**  What a debug build should do at startup, read from the `DIMO_DEV_*` environment variables. */
 export type DevStartup = {
 	/**
@@ -3124,6 +3190,21 @@ export type NumberingStrategy =
 "kind" | 
 /**  The current placement order; the user reorders by hand. */
 "manual";
+
+/**  One setting the app offers to take over. */
+export type OfferedSetting = {
+	/**  Which setting. */
+	setting: TakeOver,
+	/**  The text read on the drawing. */
+	text: string,
+	/**  What the project has now, as text; empty if nothing. */
+	current: string,
+	/**
+	 *  False if the text cannot be used: a general tolerance that is no designation this
+	 *  build understands, or whose table this build does not ship. Shown, not taken over.
+	 */
+	available: boolean,
+};
 
 /**  What opening a project found worth telling the user. */
 export type OpenNotice = {
@@ -4844,6 +4925,36 @@ export type SheetPoint = {
 	y: number | null,
 };
 
+/**  What a detection run did on one sheet. */
+export type SheetResult = {
+	/**  The sheet. */
+	sheet: SheetId,
+	/**  Sheet number, from 1. */
+	number: number,
+	/**  Proposals added to the review queue. */
+	added: number,
+	/**
+	 *  Callouts left out because the project has them already (characteristics, pending or
+	 *  rejected proposals).
+	 */
+	skipped_existing: number,
+	/**
+	 *  Text outside the title block, tables and zone labels that no proposal covers, for the
+	 *  coverage view (FR-REV-05).
+	 */
+	uncovered: number,
+	/**
+	 *  The line work of the sheet was cut off at the limit of the PDF reader: frames and flag
+	 *  notes may be missing.
+	 */
+	truncated: boolean,
+	/**
+	 *  False for a sheet without PDF text (photo, scan, text as curves): detection found
+	 *  nothing there.
+	 */
+	has_text: boolean,
+};
+
 /**  A view of the drawing, drawn by hand as a rectangle (M2 decision 1, FR-BAL-04 "per view"). */
 export type SheetView = {
 	/**  Name as printed, e.g. `A-A` or `Detail B`. Empty if none. */
@@ -4981,6 +5092,15 @@ export type TableUse =
 "fit" | 
 /**  A table of the user, stored in the project. */
 "custom";
+
+/**  A setting a detection run can take over from the title block. */
+export type TakeOver = 
+/**  The part number into the part data. */
+"part_number" | 
+/**  The title into the part name of the part data. */
+"part_name" | 
+/**  The general tolerance statement into the tolerance settings. */
+"general_tolerance";
 
 /**  What the user asked for. */
 export type TemplateExportRequest = {
@@ -5191,6 +5311,30 @@ export type TitleBlockKey =
 "scale" | 
 /**  Default surface texture as printed. */
 "surface_texture";
+
+/**
+ *  What the title block of the drawing offers after a run (FR-DOC-08). Nothing of it is in the
+ *  project until [`take_over_title_block`].
+ */
+export type TitleBlockOffer = {
+	/**  The title block per sheet as read. Send it back with [`take_over_title_block`]. */
+	blocks: DetectedTitleBlock[],
+	/**  The fields read, each from the first sheet that has it, sorted by key, for display. */
+	fields: TitleBlockField[],
+	/**  The settings that differ from the project and can be taken over. */
+	settings: OfferedSetting[],
+};
+
+/**  Result of taking over the title block. */
+export type TitleBlockTaken = {
+	/**  The change as one undo step, also sent as `project-patched`; empty if nothing changed. */
+	patched: ProjectPatched,
+	/**
+	 *  If the general tolerance changed and characteristics would follow it: the offer to
+	 *  update them (M3 decision 22). `null` otherwise.
+	 */
+	general_offer: GeneralOffer | null,
+};
 
 /**
  *  Which rule produced the limits of a characteristic and what the user should know about it

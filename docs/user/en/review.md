@@ -8,6 +8,63 @@ characteristic covers, so nothing on the drawing is forgotten.
 Every decision on this tab is a normal edit of the project: ⌘Z takes it back, and a decision on
 several entries at once (for example **Accept above threshold**) is one undo step.
 
+## Detect: let DimoMark propose characteristics
+
+**Detect** reads the drawing and puts what it finds into the review queue as proposals. Nothing
+becomes a characteristic until you accept it.
+
+1. Choose **Detect** on the **Review** tab, or on the **Home** tab next to the balloon tools.
+2. Choose **This sheet** or **All sheets**, then **Detect**.
+3. A bar shows the progress. **Cancel** stops the run; nothing is added then.
+4. When the run ends, the dialog shows how many proposals were added, per sheet, and
+   **Open review queue** takes you to them.
+
+All proposals of one run are one undo step: ⌘Z removes them all. Running Detect again proposes
+only what is new. Callouts the project already has as a characteristic, as an open proposal or
+as a rejected proposal are skipped, and the dialog counts them as "already in the project". New
+balloons are placed clear of the balloons on the sheet.
+
+If you change the project while Detect runs, the run adds nothing and says so. Run it again.
+
+What Detect reads from the PDF text of the drawing:
+
+- dimensions with their tolerances and fits, including angles, radii, diameters and threads,
+- geometric tolerance frames and basic dimensions (the frame is linked to its dimension),
+- notes and flag notes (a flag mark is linked to its note),
+- the title block: part number, title, general tolerance and further fields.
+
+What it does not read in this version:
+
+- **Scans, photos and text drawn as curves.** These have no PDF text, and the dialog says
+  "Detection needs PDF text in this version" for each such sheet. Place their balloons by hand.
+- **Drawn symbols**, such as surface texture symbols or weld symbols. The number written next
+  to a surface texture symbol can be proposed alone, as a dimension without a tolerance. Reject
+  it, or edit it on the review card.
+
+Detect can misread. Check every proposal against the drawing before you accept it: the queue
+shows the least sure proposals first.
+
+### The title block
+
+When Detect read a title block that the project does not store yet, the dialog lists its fields
+under **Title block**. A part number, a title or a general tolerance that differs from the
+project gets a check box, with the value the project has now. Nothing changes until you choose
+**Use for the project**. Then:
+
+- the ticked settings go into the part data and the tolerance settings of the project,
+- the title block fields of each sheet are stored with the sheet (material, revision, scale,
+  projection, units and surface texture have no place of their own in the project),
+- open proposals are read again with the new general tolerance,
+
+all as one undo step. If characteristics would get other limits from the new general tolerance,
+DimoMark offers to update them, as when you change it on the **Drawing** tab.
+
+A general tolerance that DimoMark does not understand, or whose table this version does not
+have, is shown but cannot be ticked. The unit of a sheet is never taken from the title block; set
+it on the **Drawing** tab.
+
+The command line runs the same detection: see `dimo detect` in [the command line](cli.md).
+
 ## States
 
 | State | Meaning |

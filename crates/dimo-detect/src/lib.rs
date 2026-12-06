@@ -65,6 +65,7 @@ pub mod revision;
 mod spatial;
 pub mod symbols;
 pub mod tables;
+pub mod takeover;
 
 pub use annotations::{
     ANNOTATION_ENGINE, AnnotationContext, DimensionLink, DocumentAnnotations, FlagUse,
@@ -87,8 +88,8 @@ pub use notes::NoteWords;
 pub use pipeline::annotation::AnnotationStage;
 pub use pipeline::document::{
     DetectProgress, DetectStep, DocumentContext, DocumentDetection, DocumentError, DocumentSheet,
-    PreparedSheet, SheetOutcome, detect_document, detect_prepared, document_sheets,
-    existing_regions, prepare_sheet, read_sheet,
+    PreparedSheet, SheetOutcome, balloon_size, detect_document, detect_prepared, document_sheets,
+    existing_regions, placed_balloons, prepare_sheet, read_sheet,
 };
 pub use pipeline::placement::{
     BalloonRequest, PlacedBalloon, PlacementContext, Placer, Scene, default_balloon_size,
@@ -103,9 +104,13 @@ pub use read::{
     strip_markers,
 };
 pub use reinterpret::{
-    LegChange, LegOutcome, Reinterpretation, general_tolerance_update, reinterpret,
-    set_shorter_leg, sheet_of, sheet_unit,
+    LegChange, LegOutcome, ProposalUpdate, Reinterpretation, general_tolerance_update,
+    general_tolerance_update_proposals, reinterpret, set_shorter_leg, sheet_of, sheet_unit,
 };
 pub use replace::{SheetContent, replace_balloons};
 pub use symbols::SymbolSets;
 pub use tables::{TableContent, VariableLookup, VariableTable, find_variable_table, read_tables};
+pub use takeover::{
+    DetectedTitleBlock, OfferedSetting, TakeOver, detected_title_block, offered_settings,
+    take_over_command,
+};
