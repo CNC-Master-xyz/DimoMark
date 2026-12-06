@@ -1,0 +1,12 @@
+---
+source: crates/dimo-report/tests/user_templates.rs
+expression: text
+---
+acme-copy/check-sheet.typ host=3 method=0 time=(0, 33)
+acme-copy/common.typ host=3 method=0 time=(0, 33)
+acme-copy/first-article.typ host=3 method=0 time=(0, 33)
+acme-copy/forms.typ host=3 method=0 time=(0, 33)
+acme-copy/initial-sample.typ host=3 method=0 time=(0, 33)
+acme-copy/inspection-report.typ host=3 method=0 time=(0, 33)
+acme-copy/labels.toml host=3 method=0 time=(0, 33)
+acme-copy/template.toml host=3 method=0 time=(0, 33)

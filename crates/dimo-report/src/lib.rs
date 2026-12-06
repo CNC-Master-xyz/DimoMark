@@ -18,7 +18,9 @@
 pub mod document;
 pub mod forms;
 pub mod issue;
+pub mod library;
 pub mod model;
+pub mod pack;
 mod template;
 mod world;
 mod xlsx;
@@ -39,7 +41,10 @@ pub use model::{
     DATA_FORMAT_VERSION, DEFAULT_BLANK_COLUMNS, MAX_BLANK_COLUMNS, ReportModel, ReportOptions,
     SAMPLES_PER_BLOCK, data_schema_json, document_name,
 };
-pub use template::{DATA_FILE, DocumentSpec, MANIFEST, TemplateSet, bundled_ids};
+pub use template::{
+    DATA_FILE, DocumentSpec, MANIFEST, MAX_FILE_BYTES, MAX_FILES, MAX_ID_LEN, MAX_SET_BYTES,
+    TemplateProblem, TemplateReason, TemplateSet, bundled_ids, valid_id,
+};
 pub use xlsx::render_xlsx;
 
 pub use document::ReportDocument;

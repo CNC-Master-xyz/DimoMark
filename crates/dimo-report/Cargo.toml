@@ -27,11 +27,12 @@ tracing.workspace = true
 typst.workspace = true
 typst-layout.workspace = true
 typst-pdf.workspace = true
+zip.workspace = true
 
 [dev-dependencies]
 boon.workspace = true
 insta.workspace = true
-zip.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true
