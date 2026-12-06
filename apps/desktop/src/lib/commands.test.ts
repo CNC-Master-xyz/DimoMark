@@ -90,6 +90,7 @@ describe("command registry (ADR 0007, M3 decisions 26 and 27)", () => {
     expect(disabledReason("undo")).toBe(m.reason_nothing_to_undo());
     expect(disabledReason("delete_selection")).toBe(m.reason_no_selection());
     expect(disabledReason("update_limits")).toBe(m.reason_no_selection());
+    expect(disabledReason("place_again")).toBe(m.reason_no_selection());
     expect(disabledReason("move_part_left")).toBe(m.reason_no_part());
     selection.select(["a"]);
     expect(disabledReason("delete_selection")).toBeNull();

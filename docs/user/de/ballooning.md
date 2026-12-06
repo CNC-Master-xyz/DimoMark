@@ -161,6 +161,23 @@ Ende ihrer Bezugslinie.
   dem gedruckten Blatt) in diese Richtung auf dem Bildschirm. Jeder Druck ist ein
   Rückgängig-Schritt. Die Pfeiltasten allein verschieben die Ansicht.
 
+## Ballons neu platzieren
+
+Wähle Ballons aus und wähle auf dem Reiter Start **Ballons neu platzieren**. DimoMark setzt jeden
+ausgewählten Ballon auf eine freie Fläche neben seine Beschriftung, sodass er weder Text noch
+Linien noch andere Ballons verdeckt und auf dem Blatt bleibt. Unter den freien Flächen nimmt es
+die, die der Beschriftung am nächsten liegt. Die Bezugslinie jedes Ballons behält ihr Ende auf der
+Zeichnung, nur der Ballon wird verschoben.
+
+- Alle Ballons der Auswahl werden in einem Rückgängig-Schritt verschoben. Ballons, die schon gut
+  stehen, bleiben, wo sie sind. Ballons, die du nicht ausgewählt hast, gelten als Hindernisse und
+  bewegen sich nicht.
+- Auf einem vollen Blatt gibt es vielleicht keine freie Fläche. Dann nimmt der Ballon die Stelle,
+  die am wenigsten verdeckt. Prüfe das Ergebnis und ziehe einzelne Ballons bei Bedarf von Hand.
+- Für dieselbe Zeichnung und dieselbe Auswahl ist das Ergebnis jedes Mal gleich.
+- Nur Ballons auf den Blättern der aktuellen Zeichnungsrevision werden verschoben. Kurven werden
+  als Vielecke behandelt, ein Ballon kann deshalb einen kleinen Bogen noch berühren.
+
 ## Stil ändern
 
 Wähle Ballons aus und drücke **S** oder wähle **Ballonstil** im Reiter Start. Jede Wahl gilt

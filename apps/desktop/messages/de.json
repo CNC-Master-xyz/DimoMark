@@ -1174,5 +1174,7 @@
   "error_profile_too_large": "Die Datei ist größer als 1 MB.",
   "error_profile_not_toml": "Die Datei ist keine gültige Profildatei (TOML).",
   "error_profile_unknown_entry": "Die Datei enthält einen Abschnitt oder Schlüssel, den Profile nicht kennen. Prüfe sie auf Tippfehler.",
-  "error_profile_invalid_value": "Die Datei enthält einen Wert, den ein Profil nicht haben kann, zum Beispiel einen leeren Namen."
+  "error_profile_invalid_value": "Die Datei enthält einen Wert, den ein Profil nicht haben kann, zum Beispiel einen leeren Namen.",
+  "cmd_place_again": "Ballons neu platzieren",
+  "cmd_place_again_desc": "Setzt die ausgewählten Ballons auf freie Flächen neben ihre Beschriftung, ohne Text, Linien und andere Ballons zu verdecken. Die Bezugslinien behalten ihr Ende."
 }

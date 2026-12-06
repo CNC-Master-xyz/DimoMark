@@ -41,6 +41,7 @@ import IdCard from "@lucide/svelte/icons/id-card";
 import Info from "@lucide/svelte/icons/info";
 import ListChecks from "@lucide/svelte/icons/list-checks";
 import ListOrdered from "@lucide/svelte/icons/list-ordered";
+import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 import Maximize from "@lucide/svelte/icons/maximize";
 import Moon from "@lucide/svelte/icons/moon";
 import MousePointer2 from "@lucide/svelte/icons/mouse-pointer-2";
@@ -139,4 +140,5 @@ export const icons = {
   zoneGrid: Grid3x3,
   zoomIn: ZoomIn,
   zoomOut: ZoomOut,
+  placeAgain: ArrowUpRight,
 } satisfies Record<string, Icon>;

@@ -32,6 +32,12 @@
 //! - [`frames`], [`flags`], [`notes`], [`tables`]: the detectors behind it, usable alone.
 //! - [`symbols`]: user symbol sets and token dictionaries from `data/symbols`.
 //! - [`read_frame`]: a typed or box selected frame text; [`read_callout`] falls back to it.
+//!
+//! A.11 adds balloon placement (FR-BAL-08, spec 08 stage 9): [`pipeline::placement`] puts the
+//! balloon of every auto detect proposal into free space next to its callout, clear of text,
+//! line work and other balloons ([`place_balloons`]), and [`replace_balloons`] computes new
+//! positions for the balloons of existing characteristics, to be applied as one
+//! `Command::MoveBalloons`.
 
 pub mod annotations;
 pub mod box_select;

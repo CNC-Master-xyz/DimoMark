@@ -1174,5 +1174,7 @@
   "error_profile_too_large": "The file is larger than 1 MB.",
   "error_profile_not_toml": "The file is not a valid profile file (TOML).",
   "error_profile_unknown_entry": "The file has a section or key that profiles do not have. Check it for typing mistakes.",
-  "error_profile_invalid_value": "The file has a value that a profile cannot have, for example an empty name."
+  "error_profile_invalid_value": "The file has a value that a profile cannot have, for example an empty name.",
+  "cmd_place_again": "Place balloons again",
+  "cmd_place_again_desc": "Moves the selected balloons to free space next to their callouts, clear of text, lines and other balloons. The leaders keep their ends."
 }

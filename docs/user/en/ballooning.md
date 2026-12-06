@@ -147,6 +147,21 @@ Selected balloons get a thick orange ring and a small square handle at the end o
 - With the keyboard: Shift and an arrow key move the selected balloons 1 mm (on the printed
   sheet) in that direction on screen. Each press is one undo step. The arrow keys alone pan.
 
+## Place balloons again
+
+Select balloons and choose **Place balloons again** on the Home tab. DimoMark moves each selected
+balloon to free space next to its callout, so that it covers no text, no line work and no other
+balloon, and stays on the sheet. Among the free places it takes the one closest to the callout.
+The leader of each balloon keeps its end on the drawing, only the balloon moves.
+
+- All balloons of the selection move in one undo step. Balloons that already stand well stay where
+  they are. Balloons you did not select count as obstacles and do not move.
+- On a crowded sheet there may be no free place. Then the balloon takes the place that covers the
+  least, so check the result and drag single balloons by hand where needed.
+- The result is the same every time for the same drawing and the same selection.
+- Only balloons on the sheets of the current drawing revision move. Curves are treated as
+  polygons, so a balloon may still touch a small arc.
+
 ## Change the style
 
 Select balloons and press **S** or choose **Balloon style** on the Home tab. Each choice applies at once to
