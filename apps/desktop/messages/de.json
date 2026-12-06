@@ -1343,5 +1343,10 @@
   "status_uncovered": "{count} nicht erfasste Texte",
   "export_warning_unreviewed": "Einige Merkmale sind nicht verifiziert oder Vorschläge noch nicht überprüft.",
   "report_check_unreviewed": "Noch nicht überprüft: {unverified} Merkmale nicht verifiziert, {pending} offene Vorschläge.",
-  "report_check_reviewed": "Jedes Merkmal ist verifiziert oder abgelehnt."
+  "report_check_reviewed": "Jedes Merkmal ist verifiziert oder abgelehnt.",
+  "export_first_article_title": "Erstteilprüfung",
+  "cmd_first_article_desc": "Formblätter 1 bis 3 der Erstteilprüfung mit den Messwerten jedes Teils. Ein Entwurf, den du gegen die Vorgaben des Kunden prüfst.",
+  "export_initial_sample_title": "Erstmusterprüfbericht",
+  "cmd_initial_sample_desc": "Erstmusterprüfbericht: ein Deckblatt und die Maßergebnisse jedes Musters. Ein Entwurf, den du gegen die Vorgaben des Kunden prüfst.",
+  "reason_form_not_issuable": "Formblätter lassen sich noch nicht ausstellen. Nutze Kopie speichern."
 }

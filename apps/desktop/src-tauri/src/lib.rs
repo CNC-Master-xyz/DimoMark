@@ -170,6 +170,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             "DEFAULT_ACCEPT_THRESHOLD",
             dimo_core::review::DEFAULT_ACCEPT_THRESHOLD.get(),
         )
+        // The report documents the project can record as issued; the forms cannot (A.23).
+        .constant("ISSUABLE_REPORTS", report::issuable_reports())
 }
 
 /// Writes the TypeScript bindings of `builder` to `path`.

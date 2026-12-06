@@ -3,11 +3,17 @@ import type {
   ExportRequest,
   JobFinished,
   JobProgress,
-  ReportKind,
+  ReportDocument,
   ReportWarnings,
 } from "$lib/ipc/bindings";
 import { DEFAULT_SETTINGS, settingsStore } from "./settings.svelte";
-import { ExportStore, reportExport, type ExportApi } from "./export.svelte";
+import {
+  ExportStore,
+  canIssue,
+  formatPreference,
+  reportExport,
+  type ExportApi,
+} from "./export.svelte";
 
 const NO_WARNINGS: ReportWarnings = {
   draft_limits: false,
@@ -20,7 +26,7 @@ const NO_WARNINGS: ReportWarnings = {
 function fakeApi(answer: number | null = 7, warnings: ReportWarnings = NO_WARNINGS) {
   const requests: ExportRequest[] = [];
   const cancelled: number[] = [];
-  const asked: ReportKind[] = [];
+  const asked: ReportDocument[] = [];
   let progress: ((p: JobProgress) => void) | null = null;
   let finished: ((f: JobFinished) => void) | null = null;
   let beforeAnswer: (() => void) | null = null;
@@ -211,6 +217,51 @@ describe("report exports (T3.8)", () => {
     expect(rust.asked).toEqual(["inspection_report"]);
     expect(store.pending).toBeNull();
     expect(rust.requests.map((r) => r.format)).toEqual(["inspection_report_pdf"]);
+  });
+});
+
+describe("form documents (A.23)", () => {
+  afterEach(() => {
+    settingsStore.current = DEFAULT_SETTINGS;
+  });
+
+  it("maps the forms to their export formats and format settings", () => {
+    expect(reportExport("first_article", "pdf")).toBe("first_article_pdf");
+    expect(reportExport("initial_sample", "xlsx")).toBe("initial_sample_xlsx");
+    expect(formatPreference("first_article")).toBe("first_article_format");
+    expect(formatPreference("initial_sample")).toBe("initial_sample_format");
+  });
+
+  it("issues only the documents Rust can record", () => {
+    expect(canIssue("check_sheet")).toBe(true);
+    expect(canIssue("inspection_report")).toBe(true);
+    expect(canIssue("first_article")).toBe(false);
+    expect(canIssue("initial_sample")).toBe(false);
+  });
+
+  it("saves a copy of a form in its own remembered format", async () => {
+    settingsStore.current = {
+      ...DEFAULT_SETTINGS,
+      export: { ...DEFAULT_SETTINGS.export, initial_sample_format: "xlsx" },
+    };
+    const rust = fakeApi(4);
+    const store = new ExportStore(rust.api);
+    await store.startReport("initial_sample");
+    await store.startReport("first_article");
+    expect(rust.requests.map((r) => r.format)).toEqual([
+      "initial_sample_xlsx",
+      "first_article_pdf",
+    ]);
+  });
+
+  it("never exports a form as issued", async () => {
+    const rust = fakeApi(4);
+    const store = new ExportStore(rust.api);
+    store.issued = true;
+    await store.startReport("first_article", true);
+    expect(rust.asked).toEqual([]);
+    expect(rust.requests).toEqual([]);
+    expect(store.pending).toBeNull();
   });
 });
 

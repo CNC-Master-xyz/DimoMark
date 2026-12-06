@@ -75,6 +75,10 @@ pub struct ExportPreferences {
     pub inspection_report_format: ReportFormat,
     /// Open the written file with the system default application after a successful export.
     pub open_after_export: bool,
+    /// File format of the first article inspection forms.
+    pub first_article_format: ReportFormat,
+    /// File format of the initial sample inspection report.
+    pub initial_sample_format: ReportFormat,
 }
 
 impl Default for ExportPreferences {
@@ -86,6 +90,8 @@ impl Default for ExportPreferences {
             check_sheet_format: ReportFormat::Pdf,
             inspection_report_format: ReportFormat::Pdf,
             open_after_export: false,
+            first_article_format: ReportFormat::Pdf,
+            initial_sample_format: ReportFormat::Pdf,
         }
     }
 }
@@ -288,6 +294,8 @@ mod tests {
                 check_sheet_format: ReportFormat::Xlsx,
                 inspection_report_format: ReportFormat::Pdf,
                 open_after_export: true,
+                first_article_format: ReportFormat::Xlsx,
+                initial_sample_format: ReportFormat::Pdf,
             },
             first_run_done: true,
             guide_open: true,

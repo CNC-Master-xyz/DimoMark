@@ -100,8 +100,9 @@ gesetzt hat, bleiben.
   gewohnt gelesen. Die Erkennung ganzer Blätter (`dimo detect`) macht es ebenso: Ein Kennzeichen
   im Text eines Maßes oder als eigener Text direkt daneben macht den Vorschlag kritisch.
 - **Berichtsvorlagen.** Wird ein Profil angewendet, startet der Reiter Bericht mit der ersten
-  Vorlage, die das Profil nennt: **Prüfblatt** (`check-sheet`) oder **Prüfbericht**
-  (`inspection-report`). Du kannst die andere weiterhin wählen.
+  Vorlage, die das Profil nennt: **Prüfblatt** (`check-sheet`), **Prüfbericht**
+  (`inspection-report`), **Erstteilprüfung** (`first-article`) oder **Erstmusterprüfbericht**
+  (`initial-sample`). Du kannst weiterhin eine andere wählen.
 
 ## Das Dateiformat
 

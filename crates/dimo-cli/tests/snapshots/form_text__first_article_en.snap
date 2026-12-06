@@ -1,0 +1,152 @@
+---
+source: crates/dimo-cli/tests/form_text.rs
+expression: text
+---
+--- page 1 ---
+Small Shop GmbH First article inspection
+Part Customer Order Drawing file Revision SHA-256 Report no. Date Page
+BR-2041 Bracket, left Example Machines Ltd PO 88-1203 bracket_rev-B.pdf B 3f9a1c0e5b7d24a8 IR-2026-031 2026-10-09 1 of 5
+SHA-256 of the drawing file: 3f9a1c0e5b7d24a8c6e1f0b9d8a7c6e5f4d3c2b1a09f8e7d6c5b4a3928170615
+Form 1: Part and documents
+(1) Part number (2) Part name (3) Serial number (4) FAI report number
+BR-2041 Bracket, left S-001, S-002, S-003 IR-2026-031
+(5) Part revision (6) Drawing number (7) Drawing revision (8) Additional changes
+BR-2041-D B
+(9) Process reference (10) Organization (11) Supplier code (12) Purchase order
+Small Shop GmbH PO 88-1203
+(13) Detail or assembly (14) Full or partial
+Detail Assembly Full Partial Baseline part: Reason:
+Parts and sub-assemblies
+(15) (16) (17) (18)
+Part number Part name Part type FAI report number
+Name Date Signature
+(19) All characteristics checked
+A. Weber 2026-10-09
+(20) Date
+(21) Reviewed by
+P. Muster
+(22) Date
+(23) Customer approval
+(24) Date
+DimoMark layout. Check the fields against the requirements of your customer.
+--- page 2 ---
+Small Shop GmbH First article inspection
+Part Customer Order Drawing file Revision SHA-256 Report no. Date Page
+BR-2041 Bracket, left Example Machines Ltd PO 88-1203 bracket_rev-B.pdf B 3f9a1c0e5b7d24a8 IR-2026-031 2026-10-09 2 of 5
+Form 2: Materials, processes and tests
+(1) Part number (2) Part name (3) Serial number (4) FAI report number
+BR-2041 Bracket, left S-001, S-002, S-003 IR-2026-031
+(8) (9)
+(5) (6) (7) Special process Approved by (10)
+Material or process Specification Code supplier customer Certificate
+S235JR
+(11) (12)
+Functional test Acceptance report
+(13) Comments (14) Prepared by (15) Date
+A. Weber 2026-10-09
+DimoMark layout. Check the fields against the requirements of your customer.
+--- page 3 ---
+Small Shop GmbH First article inspection
+Part Customer Order Drawing file Revision SHA-256 Report no. Date Page
+BR-2041 Bracket, left Example Machines Ltd PO 88-1203 bracket_rev-B.pdf B 3f9a1c0e5b7d24a8 IR-2026-031 2026-10-09 3 of 5
+Form 3: Characteristics and results
+(1) Part number (2) Part name (3) Serial number (4) FAI report number
+BR-2041 Bracket, left S-001 IR-2026-031
+(5) (11)
+Char. (6) (7) (8) Lower Upper (9) (10) Nonconformance (12)
+no. Location Designator Requirement Nominal limit limit Unit Result Method / gauge Tooling no. Comments
+1 Sheet 1, C5 Ø30 H7 30 30.000 30.021 mm 30.010 CMM
+*
+Fit ISO 286 H7 Bore gauge 18-35
+2 Sheet 1, A1 12.5 +0.1/-0.2 12.5 12.3 12.6 mm 12.45 Caliper
+Drawing
+3 Sheet 1, F8 45° 45 44.5 45.5 ° 45.2
+General ISO 2768-1 m
+4 2X M8x1.25-6H OK Thread plug gauge
+M8
+5 Ra 1.6 1.6 mm 0.8 Roughness tester
+Drawing
+6 80 80 mm 80.12
+No tolerance
+8 20.00 20.00 19.95 20.05 mm 20.00
+Decimals ±0.05
+10 -0.5 offset -0.5 -0.6 -0.4 in -0.50
+Manual
+*
+Limits from a draft tolerance table, not yet verified.
+Marks: Pass Fail Not evaluated Open empty: missing
+Remarks
+Parts deburred and cleaned.
+Thread checked with a plug gauge.
+(13) Prepared by (14) Date
+A. Weber 2026-10-09
+--- page 4 ---
+Small Shop GmbH First article inspection
+Part Customer Order Drawing file Revision SHA-256 Report no. Date Page
+BR-2041 Bracket, left Example Machines Ltd PO 88-1203 bracket_rev-B.pdf B 3f9a1c0e5b7d24a8 IR-2026-031 2026-10-09 4 of 5
+Form 3: Characteristics and results
+(1) Part number (2) Part name (3) Serial number (4) FAI report number
+BR-2041 Bracket, left S-002 IR-2026-031
+(5) (11)
+Char. (6) (7) (8) Lower Upper (9) (10) Nonconformance (12)
+no. Location Designator Requirement Nominal limit limit Unit Result Method / gauge Tooling no. Comments
+1 Sheet 1, C5 Ø30 H7 30 30.000 30.021 mm 30.000 CMM
+*
+Fit ISO 286 H7 Bore gauge 18-35
+2 Sheet 1, A1 12.5 +0.1/-0.2 12.5 12.3 12.6 mm 12.61 Caliper
+Drawing
+3 Sheet 1, F8 45° 45 44.5 45.5 ° 44.5
+General ISO 2768-1 m
+4 2X M8x1.25-6H Not OK Thread plug gauge
+M8
+5 Ra 1.6 1.6 mm 1.6 Roughness tester
+Drawing
+6 80 80 mm 79.95
+No tolerance
+8 20.00 20.00 19.95 20.05 mm
+Decimals ±0.05
+10 -0.5 offset -0.5 -0.6 -0.4 in -0.45
+Manual
+*
+Limits from a draft tolerance table, not yet verified.
+Marks: Pass Fail Not evaluated Open empty: missing
+Remarks
+Parts deburred and cleaned.
+Thread checked with a plug gauge.
+(13) Prepared by (14) Date
+A. Weber 2026-10-09
+--- page 5 ---
+Small Shop GmbH First article inspection
+Part Customer Order Drawing file Revision SHA-256 Report no. Date Page
+BR-2041 Bracket, left Example Machines Ltd PO 88-1203 bracket_rev-B.pdf B 3f9a1c0e5b7d24a8 IR-2026-031 2026-10-09 5 of 5
+Form 3: Characteristics and results
+(1) Part number (2) Part name (3) Serial number (4) FAI report number
+BR-2041 Bracket, left S-003 IR-2026-031
+(5) (11)
+Char. (6) (7) (8) Lower Upper (9) (10) Nonconformance (12)
+no. Location Designator Requirement Nominal limit limit Unit Result Method / gauge Tooling no. Comments
+1 Sheet 1, C5 Ø30 H7 30 30.000 30.021 mm 30.021 CMM
+*
+Fit ISO 286 H7 Bore gauge 18-35
+2 Sheet 1, A1 12.5 +0.1/-0.2 12.5 12.3 12.6 mm 12.30 Caliper
+Drawing
+3 Sheet 1, F8 45° 45 44.5 45.5 °
+General ISO 2768-1 m
+4 2X M8x1.25-6H OK Thread plug gauge
+M8
+5 Ra 1.6 1.6 mm 1.7 Roughness tester
+Drawing
+6 80 80 mm
+No tolerance
+8 20.00 20.00 19.95 20.05 mm 19.94
+Decimals ±0.05
+10 -0.5 offset -0.5 -0.6 -0.4 in -0.6
+Manual
+*
+Limits from a draft tolerance table, not yet verified.
+Marks: Pass Fail Not evaluated Open empty: missing
+Remarks
+Parts deburred and cleaned.
+Thread checked with a plug gauge.
+(13) Prepared by (14) Date
+A. Weber 2026-10-09

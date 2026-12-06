@@ -10,7 +10,13 @@
 //! rows with formatted values and verdicts, summaries, signature block and flags.
 //! [`render_report`] renders a model with the matching document of a template set;
 //! [`render_xlsx`] writes the same model as a spreadsheet (T3.7).
+//!
+//! [`forms`] adds the first article inspection forms and the initial sample inspection report
+//! (FR-EXP-02, FR-EXP-03, D-31) on top of the same model; [`ReportDocument`] names every
+//! document the export can write.
 
+pub mod document;
+pub mod forms;
 pub mod issue;
 pub mod model;
 mod template;
@@ -35,6 +41,12 @@ pub use model::{
 };
 pub use template::{DATA_FILE, DocumentSpec, MANIFEST, TemplateSet, bundled_ids};
 pub use xlsx::render_xlsx;
+
+pub use document::ReportDocument;
+pub use forms::{
+    FORM_DATA_FORMAT_VERSION, FormKind, FormModel, FormOptions, form_data_schema_json, render_form,
+    render_form_xlsx,
+};
 
 use world::SandboxWorld;
 

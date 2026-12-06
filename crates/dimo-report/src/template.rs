@@ -40,6 +40,18 @@ const DIMO_DEFAULT: EmbeddedFiles = &[
         "labels.toml",
         include_bytes!("../../../data/templates/dimo-default/labels.toml"),
     ),
+    (
+        "first-article.typ",
+        include_bytes!("../../../data/templates/dimo-default/first-article.typ"),
+    ),
+    (
+        "forms.typ",
+        include_bytes!("../../../data/templates/dimo-default/forms.typ"),
+    ),
+    (
+        "initial-sample.typ",
+        include_bytes!("../../../data/templates/dimo-default/initial-sample.typ"),
+    ),
 ];
 
 /// Files of a template set compiled into the binary: `(relative path, content)`.

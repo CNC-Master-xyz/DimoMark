@@ -189,6 +189,37 @@ fn the_sink_hears_every_step_and_nothing_is_written_when_it_stops() {
     assert!(matches!(failed, Err(ProduceError::Write("disk full"))));
 }
 
+/// A.23: the forms cannot be recorded in a schema 5 project, so an issued form export is refused
+/// before anything is stored; a copy of a form runs like a report and stores its date.
+#[test]
+fn a_form_is_never_issued_and_its_copy_runs_like_a_report() {
+    let (mut session, mut env) = session();
+    for format in [
+        ExportFormat::FirstArticlePdf,
+        ExportFormat::FirstArticleXlsx,
+        ExportFormat::InitialSamplePdf,
+        ExportFormat::InitialSampleXlsx,
+    ] {
+        let refused = begin(&mut session, &mut env, format, true, &defaults());
+        assert!(
+            matches!(refused, Err(BeginError::NotIssuable(f)) if f == format),
+            "{format:?}"
+        );
+        assert_eq!(session.change_stamp(), 0, "{format:?}: nothing stored");
+        assert!(!session.project().is_numbering_locked(), "{format:?}");
+        assert!(session.project().issued_reports.is_empty(), "{format:?}");
+    }
+
+    let format = ExportFormat::InitialSampleXlsx;
+    let begun = begin(&mut session, &mut env, format, false, &defaults()).unwrap();
+    assert!(matches!(&begun.stored, Some(Stored::ReportDate(patch)) if !patch.is_empty()));
+    assert!(begun.pending.is_none());
+    let mut sink = Memory::default();
+    produce(&begun.snapshot, options(format), None, &mut sink).unwrap();
+    assert_eq!(sink.steps, [Step::Building, Step::Rendering, Step::Writing]);
+    assert!(sink.file.is_some_and(|f| f.starts_with(b"PK")));
+}
+
 #[test]
 fn an_export_that_needs_a_missing_drawing_stores_nothing() {
     // The fixture project holds no drawing file.

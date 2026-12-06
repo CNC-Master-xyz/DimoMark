@@ -628,6 +628,8 @@ impl From<dimo_export::BeginError> for CommandError {
         match error {
             dimo_export::BeginError::Command(e) => e.into(),
             dimo_export::BeginError::MissingDrawing(e) => e.into(),
+            // The Report tab offers issuing only for issuable documents.
+            dimo_export::BeginError::NotIssuable(_) => Self::internal(InternalReason::Bug, error),
         }
     }
 }
@@ -650,9 +652,11 @@ impl From<dimo_export::ExportError> for CommandError {
             E::List(e) => e.into(),
             E::Pdf(e) => Self::export_pdf(&e),
             E::NoPdfEngine => Self::export(ExportReason::NoPdfEngine, "no PDF engine"),
-            E::NoDrawing | E::NotAReport(_) | E::NotPrepared | E::InvalidTime(_) => {
-                Self::internal(InternalReason::Bug, error)
-            }
+            E::NoDrawing
+            | E::NotAReport(_)
+            | E::NotIssuable(_)
+            | E::NotPrepared
+            | E::InvalidTime(_) => Self::internal(InternalReason::Bug, error),
         }
     }
 }

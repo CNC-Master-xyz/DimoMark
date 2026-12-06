@@ -75,7 +75,8 @@ dimo export bracket.dimo --format check-sheet-pdf -o sheet.pdf --date 2026-10-13
 Every `--ballooned-pdf`, `--csv`, `--xlsx` and `--json` names the file to write; give as many as
 you like. `--format <name> -o <file>` writes one file of any format of the app: `ballooned-pdf`,
 `csv`, `xlsx`, `json`, `check-sheet-pdf`, `check-sheet-xlsx`, `inspection-report-pdf`,
-`inspection-report-xlsx`. Options: `--language en|de`, `--annotations` (balloons of the PDF as
+`inspection-report-xlsx`, `first-article-pdf`, `first-article-xlsx`, `initial-sample-pdf`,
+`initial-sample-xlsx`. Options: `--language en|de`, `--annotations` (balloons of the PDF as
 annotations), `--blank-columns 1..10` (check sheet without parts) and `--date YYYY-MM-DD`. The
 folders of the files must exist. If one file fails, the others are still written and the exit
 code is 1.
@@ -87,7 +88,8 @@ dimo report bracket.dimo --template inspection-report --format pdf --language de
     --date 2026-10-13 -o report.pdf
 ```
 
-`--template` is `check-sheet` or `inspection-report`, `--format` is `pdf` (default) or `xlsx`.
+`--template` is `check-sheet`, `inspection-report`, `first-article` (first article inspection)
+or `initial-sample` (initial sample report), `--format` is `pdf` (default) or `xlsx`.
 The report is written as **Save copy** of the app does: it is not issued, so nothing is recorded in
 the project and the numbering is not locked. A report prints the report date of the project; a
 project without one needs `--date`, because the tool does not read the clock for it. Issuing a
@@ -129,7 +131,8 @@ For every PDF, JPEG, PNG and TIFF file of the folder (subfolders are not read), 
 order: makes `<out>/<name>.dimo` like `new`, runs the detection and stores its proposals in the
 project as pending proposals for review in the app (they are never accepted by the tool), and
 writes the files asked for next to it: `--export` takes `ballooned-pdf`, `csv`, `xlsx` and `json`
-(separated by commas), `--report` takes `check-sheet` and `inspection-report` with the file
+(separated by commas), `--report` takes `check-sheet`, `inspection-report`, `first-article` and
+`initial-sample` with the file
 format of `--report-format pdf|xlsx`. The files are named like the app suggests:
 `<name>_characteristics.json`, `<name>_check-sheet.pdf` and so on. The options of `new`
 (`--general`, `--unit`, `--profile`, `--force`) and of `export` (`--language`, `--annotations`,

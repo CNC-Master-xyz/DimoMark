@@ -10,7 +10,7 @@ import {
   type CommandError,
   type DocumentInfo,
   type ReportChecks,
-  type ReportKind,
+  type ReportDocument,
   type ReportView,
 } from "$lib/ipc/bindings";
 import { asCommandError } from "$lib/errors";
@@ -21,7 +21,7 @@ import type { Result } from "$lib/ipc/result";
 /** What the store needs from Rust, replaceable in tests. */
 export interface ReportViewApi {
   reportPreview: (view: ReportView) => Promise<Result<DocumentInfo>>;
-  reportChecks: (kind: ReportKind) => Promise<Result<ReportChecks>>;
+  reportChecks: (kind: ReportDocument) => Promise<Result<ReportChecks>>;
   printReport: (view: ReportView) => Promise<Result<string>>;
 }
 

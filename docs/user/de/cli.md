@@ -79,7 +79,8 @@ dimo export halter.dimo --format check-sheet-pdf -o blatt.pdf --date 2026-10-13
 `--ballooned-pdf`, `--csv`, `--xlsx` und `--json` nennen jeweils die Datei, die geschrieben wird;
 gib so viele an, wie du willst. `--format <Name> -o <Datei>` schreibt eine Datei eines beliebigen
 Formats der App: `ballooned-pdf`, `csv`, `xlsx`, `json`, `check-sheet-pdf`, `check-sheet-xlsx`,
-`inspection-report-pdf`, `inspection-report-xlsx`. Optionen: `--language en|de`, `--annotations`
+`inspection-report-pdf`, `inspection-report-xlsx`, `first-article-pdf`, `first-article-xlsx`,
+`initial-sample-pdf`, `initial-sample-xlsx`. Optionen: `--language en|de`, `--annotations`
 (Ballons des PDFs als Anmerkungen), `--blank-columns 1..10` (Prüfblatt ohne Teile) und
 `--date JJJJ-MM-TT`. Die Ordner der Dateien müssen vorhanden sein. Schlägt eine Datei fehl, werden
 die anderen trotzdem geschrieben, und der Exit-Code ist 1.
@@ -91,7 +92,8 @@ dimo report halter.dimo --template inspection-report --format pdf --language de 
     --date 2026-10-13 -o bericht.pdf
 ```
 
-`--template` ist `check-sheet` oder `inspection-report`, `--format` ist `pdf` (Vorgabe) oder `xlsx`.
+`--template` ist `check-sheet`, `inspection-report`, `first-article` (Erstteilprüfung) oder
+`initial-sample` (Erstmusterprüfbericht), `--format` ist `pdf` (Vorgabe) oder `xlsx`.
 Der Bericht wird so geschrieben wie bei **Kopie speichern** in der App: Er wird nicht ausgegeben,
 im Projekt wird nichts vermerkt und die Nummerierung wird nicht gesperrt. Ein Bericht druckt das
 Berichtsdatum des Projekts; ein Projekt ohne Datum braucht `--date`, weil das Werkzeug dafür die Uhr
@@ -135,8 +137,8 @@ Für jede PDF-, JPEG-, PNG- und TIFF-Datei des Ordners (Unterordner werden nicht
 Reihenfolge der Dateinamen: erstellt `<out>/<Name>.dimo` wie `new`, führt die Erkennung aus und legt
 ihre Vorschläge als offene Vorschläge im Projekt ab, damit du sie in der App prüfst (das Werkzeug
 übernimmt sie nie), und schreibt daneben die gewünschten Dateien: `--export` nimmt `ballooned-pdf`,
-`csv`, `xlsx` und `json` (durch Kommas getrennt), `--report` nimmt `check-sheet` und
-`inspection-report`, das Dateiformat steht in `--report-format pdf|xlsx`. Die Dateien heißen wie die
+`csv`, `xlsx` und `json` (durch Kommas getrennt), `--report` nimmt `check-sheet`,
+`inspection-report`, `first-article` und `initial-sample`, das Dateiformat steht in `--report-format pdf|xlsx`. Die Dateien heißen wie die
 Vorschläge der App: `<Name>_characteristics.json`, `<Name>_check-sheet.pdf` und so weiter. Die
 Optionen von `new` (`--general`, `--unit`, `--profile`, `--force`) und von `export` (`--language`,
 `--annotations`, `--blank-columns`, `--date`) gelten für jede Datei.

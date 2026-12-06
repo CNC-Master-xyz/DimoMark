@@ -30,8 +30,9 @@ mod request;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
-use dimo_core::{ReportKind, Sha256Hex};
+use dimo_core::Sha256Hex;
 use dimo_pdf::PdfEngine;
+use dimo_report::ReportDocument;
 use dimo_report::issue::ReportWarnings;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
@@ -54,12 +55,16 @@ pub use request::{ExportRequest, IssuedRecord, JobFinished, JobOutcome, filter};
 #[specta::specta]
 pub async fn report_export_warnings(
     app: AppHandle,
-    kind: ReportKind,
+    kind: ReportDocument,
 ) -> Result<ReportWarnings, CommandError> {
     with_session(app, move |_, session| {
         let project = session.project().ok_or(CommandError::NoProject)?;
         let changed = !session.changed_since_issued_report()?.is_empty();
-        Ok(dimo_report::issue::report_warnings(project, kind, changed)?)
+        Ok(dimo_report::issue::report_warnings(
+            project,
+            kind.results_kind(),
+            changed,
+        )?)
     })
     .await
 }

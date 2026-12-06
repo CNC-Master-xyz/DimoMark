@@ -28,6 +28,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     check_sheet_format: "pdf",
     inspection_report_format: "pdf",
     open_after_export: false,
+    first_article_format: "pdf",
+    initial_sample_format: "pdf",
   },
   first_run_done: false,
   guide_open: false,

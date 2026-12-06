@@ -116,6 +116,8 @@ describe("Options (M3 decision 21)", () => {
       "Language",
       "Check sheet",
       "Inspection report",
+      "First article inspection",
+      "Initial sample report",
       "Blank result columns",
       "Balloons in the PDF",
       "Open the file after exporting",

@@ -16,7 +16,7 @@ import type {
   ProfilePreview,
   ProfileSaved,
   ProjectPatched,
-  ReportKind,
+  ReportDocument,
 } from "$lib/ipc/bindings";
 import type { Result } from "$lib/ipc/result";
 import { emptyPatch, ok, unused } from "$lib/test/fakes";
@@ -46,7 +46,7 @@ function rust(initial: ProfileEntry[] = [entry("a", "Customer A")]) {
   const executed: Command[] = [];
   let library = initial;
   let refuse: CommandError | null = null;
-  let report: ReportKind | null = "check_sheet";
+  let report: ReportDocument | null = "check_sheet";
   const offers: (GeneralOffer | null)[] = [];
 
   const api: ProfileApi = {
@@ -119,7 +119,7 @@ function rust(initial: ProfileEntry[] = [entry("a", "Customer A")]) {
     refuseWith: (error: CommandError | null) => {
       refuse = error;
     },
-    reportIs: (kind: ReportKind | null) => {
+    reportIs: (kind: ReportDocument | null) => {
       report = kind;
     },
     store: () =>
@@ -256,7 +256,7 @@ describe("profile store", () => {
 
   it("asks Rust which report the project's profile preselects", async () => {
     const r = rust();
-    const got: (ReportKind | null)[] = [];
+    const got: (ReportDocument | null)[] = [];
     const store = r.store();
     const followed = store.followReport((kind) => got.push(kind));
     // No profile in the project: nothing to ask, nothing chosen.

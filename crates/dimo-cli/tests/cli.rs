@@ -455,6 +455,8 @@ fn reports_need_a_date_and_render_the_same_bytes_twice() {
         ("inspection-report", "pdf", "de"),
         ("check-sheet", "xlsx", "en"),
         ("inspection-report", "xlsx", "de"),
+        ("first-article", "pdf", "en"),
+        ("initial-sample", "xlsx", "de"),
     ] {
         let mut files = Vec::new();
         for n in 0..2 {

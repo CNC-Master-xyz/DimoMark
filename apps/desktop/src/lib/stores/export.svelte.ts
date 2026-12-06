@@ -11,14 +11,16 @@
 import {
   commands,
   events,
+  ISSUABLE_REPORTS,
   type CommandError,
   type ExportFormat,
+  type ExportPreferences,
   type ExportRequest,
   type IssuedRecord,
   type JobFinished,
   type JobProgress,
   type ReportFormat,
-  type ReportKind,
+  type ReportDocument,
   type ReportWarnings,
 } from "$lib/ipc/bindings";
 import { asCommandError } from "$lib/errors";
@@ -28,8 +30,13 @@ import type { Result } from "$lib/ipc/result";
 /** The drawing and list exports, one card each. */
 export const EXPORT_FORMATS: readonly ExportFormat[] = ["ballooned_pdf", "csv", "xlsx"];
 
-/** The reports, one card each with a format choice. */
-export const REPORT_KINDS: readonly ReportKind[] = ["check_sheet", "inspection_report"];
+/** The reports of the Report tab, in menu order (first article forms and initial sample report: A.23). */
+export const REPORT_KINDS: readonly ReportDocument[] = [
+  "check_sheet",
+  "inspection_report",
+  "first_article",
+  "initial_sample",
+];
 
 /** Every report export, for the dev script report. */
 export const REPORT_FORMATS: readonly ExportFormat[] = [
@@ -37,11 +44,36 @@ export const REPORT_FORMATS: readonly ExportFormat[] = [
   "check_sheet_xlsx",
   "inspection_report_pdf",
   "inspection_report_xlsx",
+  "first_article_pdf",
+  "first_article_xlsx",
+  "initial_sample_pdf",
+  "initial_sample_xlsx",
 ];
 
 /** The export format of report `kind` in file `format`. */
-export function reportExport(kind: ReportKind, format: ReportFormat): ExportFormat {
+export function reportExport(kind: ReportDocument, format: ReportFormat): ExportFormat {
   return `${kind}_${format}`;
+}
+
+/** The remembered file format field of report `kind` in the export preferences. */
+export function formatPreference(
+  kind: ReportDocument,
+): keyof Pick<
+  ExportPreferences,
+  | "check_sheet_format"
+  | "inspection_report_format"
+  | "first_article_format"
+  | "initial_sample_format"
+> {
+  return `${kind}_format`;
+}
+
+/**
+ * True if report `kind` can be exported as issued. Rust says which ones (`ISSUABLE_REPORTS`):
+ * the project records issued check sheets and inspection reports only, not the forms.
+ */
+export function canIssue(kind: ReportDocument): boolean {
+  return (ISSUABLE_REPORTS as readonly ReportDocument[]).includes(kind);
 }
 
 /** State of one export job. */
@@ -58,7 +90,7 @@ export type JobState =
 
 /** Warnings waiting for the user before an issued report export. */
 export interface PendingWarnings {
-  kind: ReportKind;
+  kind: ReportDocument;
   format: ExportFormat;
   warnings: ReportWarnings;
   /** Export as issued, as chosen when the warnings were asked for. */
@@ -69,7 +101,7 @@ export interface PendingWarnings {
 export interface ExportApi {
   exportProject: (request: ExportRequest) => Promise<Result<number | null>>;
   cancelJob: (id: number) => Promise<boolean>;
-  reportExportWarnings: (kind: ReportKind) => Promise<Result<ReportWarnings>>;
+  reportExportWarnings: (kind: ReportDocument) => Promise<Result<ReportWarnings>>;
   onProgress: (handler: (p: JobProgress) => void) => Promise<() => void>;
   onFinished: (handler: (f: JobFinished) => void) => Promise<() => void>;
 }
@@ -96,7 +128,7 @@ export class ExportStore {
   /** Warnings shown before an issued report export, until confirmed or dismissed. */
   pending = $state<PendingWarnings | null>(null);
   /** The report the Report ribbon acts on (T3.15). View state only. */
-  document = $state<ReportKind>("inspection_report");
+  document = $state<ReportDocument>("inspection_report");
   readonly #api: ExportApi;
 
   constructor(api: ExportApi = tauriApi) {
@@ -144,12 +176,9 @@ export class ExportStore {
   }
 
   /** The export format of report `kind` in the remembered file format. */
-  reportFormat(kind: ReportKind): ExportFormat {
+  reportFormat(kind: ReportDocument): ExportFormat {
     const prefs = settingsStore.current.export;
-    return reportExport(
-      kind,
-      kind === "check_sheet" ? prefs.check_sheet_format : prefs.inspection_report_format,
-    );
+    return reportExport(kind, prefs[formatPreference(kind)]);
   }
 
   /**
@@ -186,11 +215,12 @@ export class ExportStore {
 
   /**
    * Exports report `kind` in its remembered format. Exported as issued, Rust's warnings are
-   * shown first (`pending`) when there are any.
+   * shown first (`pending`) when there are any. A report that cannot be issued
+   * ([`canIssue`]) is not started as issued; the Issue command is disabled for it.
    */
-  async startReport(kind: ReportKind, issued: boolean = this.issued): Promise<void> {
+  async startReport(kind: ReportDocument, issued: boolean = this.issued): Promise<void> {
     const format = this.reportFormat(kind);
-    if (this.busy(format)) {
+    if (this.busy(format) || (issued && !canIssue(kind))) {
       return;
     }
     this.pending = null;

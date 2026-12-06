@@ -19,10 +19,11 @@ use dimo_cli::list::{self, ListFormat};
 use dimo_cli::outputs::{self, OutputRequest};
 use dimo_cli::project::{self, NewOptions, parse_unit};
 use dimo_core::characteristic::Unit;
-use dimo_core::{Language, ReportFormat, ReportKind};
+use dimo_core::{Language, ReportFormat};
 use dimo_detect::pipeline::evaluation::Stages;
 use dimo_export::ExportFormat;
 use dimo_pdf::PdfEngine;
+use dimo_report::ReportDocument;
 
 /// What every command says about its exit code.
 const EXIT_CODES: &str = "\
@@ -102,7 +103,8 @@ enum Command {
         #[arg(long, value_name = "FILE")]
         json: Option<PathBuf>,
         /// One file of any format, with `--out`: ballooned-pdf, csv, xlsx, json,
-        /// check-sheet-pdf, check-sheet-xlsx, inspection-report-pdf or inspection-report-xlsx.
+        /// check-sheet-pdf, check-sheet-xlsx, inspection-report-pdf, inspection-report-xlsx,
+        /// first-article-pdf, first-article-xlsx, initial-sample-pdf or initial-sample-xlsx.
         #[arg(long, value_parser = parse_format, requires = "out")]
         format: Option<ExportFormat>,
         /// The file of `--format`.
@@ -122,14 +124,14 @@ enum Command {
         #[arg(long)]
         annotations: bool,
     },
-    /// Writes the check sheet or the inspection report of a saved project, not issued: nothing
-    /// is recorded in the project.
+    /// Writes a report (check sheet, inspection report, first article forms or initial sample
+    /// report) of a saved project, not issued: nothing is recorded in the project.
     Report {
         /// The project file (`.dimo`) or folder.
         project: PathBuf,
-        /// The report: check-sheet or inspection-report.
+        /// The report: check-sheet, inspection-report, first-article or initial-sample.
         #[arg(long, value_parser = parse_kind)]
-        template: ReportKind,
+        template: ReportDocument,
         /// The file format: pdf or xlsx.
         #[arg(long, value_parser = parse_report_format, default_value = "pdf")]
         format: ReportFormat,
@@ -175,10 +177,10 @@ enum Command {
         /// Exports to write per drawing, separated by commas: ballooned-pdf, csv, xlsx, json.
         #[arg(long, value_delimiter = ',', value_parser = parse_list_format)]
         export: Vec<ExportFormat>,
-        /// Reports to write per drawing, separated by commas: check-sheet, inspection-report.
-        /// Needs `--date` for projects without a report date.
+        /// Reports to write per drawing, separated by commas: check-sheet, inspection-report,
+        /// first-article, initial-sample. Needs `--date` for projects without a report date.
         #[arg(long, value_delimiter = ',', value_parser = parse_kind)]
-        report: Vec<ReportKind>,
+        report: Vec<ReportDocument>,
         /// The file format of the reports: pdf or xlsx.
         #[arg(long, value_parser = parse_report_format, default_value = "pdf")]
         report_format: ReportFormat,
@@ -289,14 +291,17 @@ enum Eval {
 }
 
 /// The report named `name` on the command line.
-fn parse_kind(name: &str) -> Result<ReportKind, String> {
-    match name {
-        "check-sheet" => Ok(ReportKind::CheckSheet),
-        "inspection-report" => Ok(ReportKind::InspectionReport),
-        _ => Err(format!(
-            "unknown report {name:?}, expected check-sheet or inspection-report"
-        )),
-    }
+fn parse_kind(name: &str) -> Result<ReportDocument, String> {
+    dimo_export::report_of_template(name).ok_or_else(|| {
+        let names: Vec<&str> = dimo_export::REPORT_DOCUMENTS
+            .iter()
+            .map(|(name, _)| *name)
+            .collect();
+        format!(
+            "unknown report {name:?}, expected one of {}",
+            names.join(", ")
+        )
+    })
 }
 
 /// The report file format named `name`.

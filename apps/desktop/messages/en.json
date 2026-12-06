@@ -1343,5 +1343,10 @@
   "status_uncovered": "{count} uncovered texts",
   "export_warning_unreviewed": "Some characteristics are not verified or proposals are not reviewed yet.",
   "report_check_unreviewed": "Not reviewed yet: {unverified} characteristics not verified, {pending} open proposals.",
-  "report_check_reviewed": "Every characteristic is verified or rejected."
+  "report_check_reviewed": "Every characteristic is verified or rejected.",
+  "export_first_article_title": "First article inspection",
+  "cmd_first_article_desc": "First article inspection forms 1 to 3 with the measured values of every part. A draft to check against the customer's requirements.",
+  "export_initial_sample_title": "Initial sample report",
+  "cmd_initial_sample_desc": "Initial sample inspection report: a cover sheet and the dimensional results of every sample. A draft to check against the customer's requirements.",
+  "reason_form_not_issuable": "Forms cannot be issued yet. Use Save copy."
 }

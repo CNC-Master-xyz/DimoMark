@@ -227,6 +227,42 @@
           <option value={option.value}>{option.label()}</option>
         {/each}
       </select>
+      <label for="options-first-article" class="text-text-muted"
+        >{m.export_first_article_title()}</label
+      >
+      <select
+        id="options-first-article"
+        class={inputClass}
+        value={prefs.first_article_format}
+        onchange={(e) => {
+          const value = FORMATS.find((f) => f.value === e.currentTarget.value)?.value;
+          if (value) {
+            setPrefs({ first_article_format: value });
+          }
+        }}
+      >
+        {#each FORMATS as option (option.value)}
+          <option value={option.value}>{option.label()}</option>
+        {/each}
+      </select>
+      <label for="options-initial-sample" class="text-text-muted"
+        >{m.export_initial_sample_title()}</label
+      >
+      <select
+        id="options-initial-sample"
+        class={inputClass}
+        value={prefs.initial_sample_format}
+        onchange={(e) => {
+          const value = FORMATS.find((f) => f.value === e.currentTarget.value)?.value;
+          if (value) {
+            setPrefs({ initial_sample_format: value });
+          }
+        }}
+      >
+        {#each FORMATS as option (option.value)}
+          <option value={option.value}>{option.label()}</option>
+        {/each}
+      </select>
       <label for="options-blank" class="text-text-muted">{m.export_blank_columns()}</label>
       <input
         id="options-blank"

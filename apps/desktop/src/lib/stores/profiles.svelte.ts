@@ -19,7 +19,7 @@ import {
   type ProfilePreview,
   type ProfileSaved,
   type ProjectPatched,
-  type ReportKind,
+  type ReportDocument,
 } from "$lib/ipc/bindings";
 import { callCommand, type Result } from "$lib/ipc/result";
 import { Followed } from "./follow.svelte";
@@ -35,10 +35,10 @@ export interface ProfileApi {
   deleteProfile(id: string): Promise<Result<ProfileEntry[]>>;
   importProfile(): Promise<Result<ProfileImport>>;
   exportProfile(id: string): Promise<Result<ProfileFileExport>>;
-  saveProjectAsProfile(name: string, report: ReportKind): Promise<Result<ProfileSaved>>;
+  saveProjectAsProfile(name: string, report: ReportDocument): Promise<Result<ProfileSaved>>;
   previewProfile(id: string): Promise<Result<ProfilePreview>>;
   applyProfile(id: string): Promise<Result<ProfileApplied>>;
-  profileReport(): Promise<Result<ReportKind | null>>;
+  profileReport(): Promise<Result<ReportDocument | null>>;
 }
 
 /** What the store needs of the tolerance store: the offer after the general tolerance changed. */
@@ -223,7 +223,7 @@ export class ProfileStore {
   }
 
   /** Saves the settings of the open project as a new profile (FR-SET-01). */
-  async saveCurrent(name: string, report: ReportKind): Promise<ProfileSaved | undefined> {
+  async saveCurrent(name: string, report: ReportDocument): Promise<ProfileSaved | undefined> {
     return this.#library(
       () => this.#api.saveProjectAsProfile(name, report),
       (saved) => ({ kind: "saved", name, skipped: saved.skipped }),
@@ -291,8 +291,10 @@ export class ProfileStore {
    * The report the profile of the open project preselects on the Report tab, asked from Rust
    * whenever the project's profile changes (MF D.8). `deliver` gets the report, or `null`.
    */
-  followReport(deliver: (kind: ReportKind | null) => void): Followed<string, ReportKind | null> {
-    const followed = new Followed<string, ReportKind | null>({
+  followReport(
+    deliver: (kind: ReportDocument | null) => void,
+  ): Followed<string, ReportDocument | null> {
+    const followed = new Followed<string, ReportDocument | null>({
       // A text, so an edit that leaves the templates alone does not choose the report again.
       key: () => {
         const profile = this.#project.project?.profile;

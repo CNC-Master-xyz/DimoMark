@@ -1,0 +1,152 @@
+---
+source: crates/dimo-cli/tests/form_text.rs
+expression: text
+---
+--- page 1 ---
+Small Shop GmbH Erstteilprüfung
+Teil Kunde Auftrag Zeichnungsdatei Änderungsstand SHA-256 Bericht-Nr. Datum Seite
+BR-2041 Bracket, left Example Machines Ltd PO 88-1203 bracket_rev-B.pdf B 3f9a1c0e5b7d24a8 IR-2026-031 2026-10-09 1 von 5
+SHA-256 der Zeichnungsdatei: 3f9a1c0e5b7d24a8c6e1f0b9d8a7c6e5f4d3c2b1a09f8e7d6c5b4a3928170615
+Formular 1: Teil und Unterlagen
+(1) Teilenummer (2) Benennung (3) Seriennummer (4) Berichtsnummer
+BR-2041 Bracket, left S-001, S-002, S-003 IR-2026-031
+(5) Änderungsstand Teil (6) Zeichnungsnummer (7) Änderungsstand Zeichnung (8) Weitere Änderungen
+BR-2041-D B
+(9) Fertigungsablauf (10) Organisation (11) Lieferantennummer (12) Bestellung
+Small Shop GmbH PO 88-1203
+(13) Einzelteil oder Baugruppe (14) Vollständig oder teilweise
+Einzelteil Baugruppe Vollständig Teilweise Basis-Teilenummer: Grund:
+Teile und Unterbaugruppen
+(15) (16) (17) (18)
+Teilenummer Benennung Teileart Berichtsnummer
+Name Datum Unterschrift
+(19) Alle Merkmale nachgewiesen
+A. Weber 2026-10-09
+(20) Datum
+(21) Geprüft von
+P. Muster
+(22) Datum
+(23) Freigabe Kunde
+(24) Datum
+Layout von DimoMark. Felder mit den Anforderungen des Kunden abgleichen.
+--- page 2 ---
+Small Shop GmbH Erstteilprüfung
+Teil Kunde Auftrag Zeichnungsdatei Änderungsstand SHA-256 Bericht-Nr. Datum Seite
+BR-2041 Bracket, left Example Machines Ltd PO 88-1203 bracket_rev-B.pdf B 3f9a1c0e5b7d24a8 IR-2026-031 2026-10-09 2 von 5
+Formular 2: Werkstoffe, Verfahren und Prüfungen
+(1) Teilenummer (2) Benennung (3) Seriennummer (4) Berichtsnummer
+BR-2041 Bracket, left S-001, S-002, S-003 IR-2026-031
+(8) (9)
+(5) (6) (7) Lieferant Kundenfreigabe (10)
+Werkstoff oder Verfahren Spezifikation Code Sonderverfahren geprüft Konformitätsbescheinigung
+S235JR
+(11) (12)
+Funktionsprüfvorschrift Abnahmebericht
+(13) Bemerkungen (14) Erstellt von (15) Datum
+A. Weber 2026-10-09
+Layout von DimoMark. Felder mit den Anforderungen des Kunden abgleichen.
+--- page 3 ---
+Small Shop GmbH Erstteilprüfung
+Teil Kunde Auftrag Zeichnungsdatei Änderungsstand SHA-256 Bericht-Nr. Datum Seite
+BR-2041 Bracket, left Example Machines Ltd PO 88-1203 bracket_rev-B.pdf B 3f9a1c0e5b7d24a8 IR-2026-031 2026-10-09 3 von 5
+Formular 3: Merkmale und Ergebnisse
+(1) Teilenummer (2) Benennung (3) Seriennummer (4) Berichtsnummer
+BR-2041 Bracket, left S-001 IR-2026-031
+(5) (11)
+Merkmal (6) (7) (8) Untere Obere (9) Methode / (10) Abweichungs (12)
+Nr. Lage Einstufung Anforderung Nennmaß Grenze Grenze Einheit Ergebnis Prüfmittel Prüfvorrichtung Nr. Bemerkungen
+1 Blatt 1, C5 Ø30 H7 30 30,000 30,021 mm 30,010 CMM
+*
+Passung ISO 286 H7 Bore gauge 18-35
+2 Blatt 1, A1 12.5 +0.1/-0.2 12,5 12,3 12,6 mm 12,45 Caliper
+Zeichnung
+3 Blatt 1, F8 45° 45 44,5 45,5 ° 45,2
+Allgemein ISO 2768-1 m
+4 2X M8x1.25-6H i.O. Thread plug gauge
+M8
+5 Ra 1.6 1,6 mm 0,8 Roughness tester
+Zeichnung
+6 80 80 mm 80,12
+Keine Toleranz
+8 20.00 20,00 19,95 20,05 mm 20,00
+Dezimalstellen ±0,05
+10 -0.5 offset -0,5 -0,6 -0,4 in -0,50
+Manuell
+*
+Grenzen aus einer Toleranztabelle im Entwurf, noch nicht verifiziert.
+Zeichen: i.O. n.i.O. Nicht bewertet Offen leer: fehlt
+Bemerkungen
+Parts deburred and cleaned.
+Thread checked with a plug gauge.
+(13) Erstellt von (14) Datum
+A. Weber 2026-10-09
+--- page 4 ---
+Small Shop GmbH Erstteilprüfung
+Teil Kunde Auftrag Zeichnungsdatei Änderungsstand SHA-256 Bericht-Nr. Datum Seite
+BR-2041 Bracket, left Example Machines Ltd PO 88-1203 bracket_rev-B.pdf B 3f9a1c0e5b7d24a8 IR-2026-031 2026-10-09 4 von 5
+Formular 3: Merkmale und Ergebnisse
+(1) Teilenummer (2) Benennung (3) Seriennummer (4) Berichtsnummer
+BR-2041 Bracket, left S-002 IR-2026-031
+(5) (11)
+Merkmal (6) (7) (8) Untere Obere (9) Methode / (10) Abweichungs (12)
+Nr. Lage Einstufung Anforderung Nennmaß Grenze Grenze Einheit Ergebnis Prüfmittel Prüfvorrichtung Nr. Bemerkungen
+1 Blatt 1, C5 Ø30 H7 30 30,000 30,021 mm 30,000 CMM
+*
+Passung ISO 286 H7 Bore gauge 18-35
+2 Blatt 1, A1 12.5 +0.1/-0.2 12,5 12,3 12,6 mm 12,61 Caliper
+Zeichnung
+3 Blatt 1, F8 45° 45 44,5 45,5 ° 44,5
+Allgemein ISO 2768-1 m
+4 2X M8x1.25-6H n.i.O. Thread plug gauge
+M8
+5 Ra 1.6 1,6 mm 1,6 Roughness tester
+Zeichnung
+6 80 80 mm 79,95
+Keine Toleranz
+8 20.00 20,00 19,95 20,05 mm
+Dezimalstellen ±0,05
+10 -0.5 offset -0,5 -0,6 -0,4 in -0,45
+Manuell
+*
+Grenzen aus einer Toleranztabelle im Entwurf, noch nicht verifiziert.
+Zeichen: i.O. n.i.O. Nicht bewertet Offen leer: fehlt
+Bemerkungen
+Parts deburred and cleaned.
+Thread checked with a plug gauge.
+(13) Erstellt von (14) Datum
+A. Weber 2026-10-09
+--- page 5 ---
+Small Shop GmbH Erstteilprüfung
+Teil Kunde Auftrag Zeichnungsdatei Änderungsstand SHA-256 Bericht-Nr. Datum Seite
+BR-2041 Bracket, left Example Machines Ltd PO 88-1203 bracket_rev-B.pdf B 3f9a1c0e5b7d24a8 IR-2026-031 2026-10-09 5 von 5
+Formular 3: Merkmale und Ergebnisse
+(1) Teilenummer (2) Benennung (3) Seriennummer (4) Berichtsnummer
+BR-2041 Bracket, left S-003 IR-2026-031
+(5) (11)
+Merkmal (6) (7) (8) Untere Obere (9) Methode / (10) Abweichungs (12)
+Nr. Lage Einstufung Anforderung Nennmaß Grenze Grenze Einheit Ergebnis Prüfmittel Prüfvorrichtung Nr. Bemerkungen
+1 Blatt 1, C5 Ø30 H7 30 30,000 30,021 mm 30,021 CMM
+*
+Passung ISO 286 H7 Bore gauge 18-35
+2 Blatt 1, A1 12.5 +0.1/-0.2 12,5 12,3 12,6 mm 12,30 Caliper
+Zeichnung
+3 Blatt 1, F8 45° 45 44,5 45,5 °
+Allgemein ISO 2768-1 m
+4 2X M8x1.25-6H i.O. Thread plug gauge
+M8
+5 Ra 1.6 1,6 mm 1,7 Roughness tester
+Zeichnung
+6 80 80 mm
+Keine Toleranz
+8 20.00 20,00 19,95 20,05 mm 19,94
+Dezimalstellen ±0,05
+10 -0.5 offset -0,5 -0,6 -0,4 in -0,6
+Manuell
+*
+Grenzen aus einer Toleranztabelle im Entwurf, noch nicht verifiziert.
+Zeichen: i.O. n.i.O. Nicht bewertet Offen leer: fehlt
+Bemerkungen
+Parts deburred and cleaned.
+Thread checked with a plug gauge.
+(13) Erstellt von (14) Datum
+A. Weber 2026-10-09

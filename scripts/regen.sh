@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 step() { printf '\n==> %s\n' "$*"; }
 
 step "JSON schemas"
-for target in "dimo-core corpus_truth" "dimo-io schema" "dimo-report report" "dimo-tolerance schema"; do
+for target in "dimo-core corpus_truth" "dimo-io schema" "dimo-report report" "dimo-tolerance schema" "dimo-report forms"; do
   read -r crate test <<<"$target"
   DIMO_UPDATE_SCHEMA=1 cargo test -q -p "$crate" --test "$test" committed_schema_is_current
 done

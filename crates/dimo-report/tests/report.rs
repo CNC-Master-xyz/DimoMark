@@ -70,7 +70,15 @@ fn bundled_set_has_both_documents_and_labels() {
     assert_eq!(set.id(), "dimo-default");
     assert_eq!(set.version(), 1);
     let names: Vec<&str> = set.documents().iter().map(|d| d.name.as_str()).collect();
-    assert_eq!(names, ["check-sheet", "inspection-report"]);
+    assert_eq!(
+        names,
+        [
+            "check-sheet",
+            "inspection-report",
+            "first-article",
+            "initial-sample"
+        ]
+    );
     assert_eq!(set.labels_file(), Some("labels.toml"));
 }
 

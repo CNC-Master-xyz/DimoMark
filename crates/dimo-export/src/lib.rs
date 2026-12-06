@@ -4,7 +4,9 @@
 //! issued; MF D.4).
 //!
 //! Formats: ballooned PDF (FR-EXP-01, D-33), the characteristic list as CSV or XLSX
-//! (FR-EXP-09, D-32) or as JSON for other systems (FR-AUT-02), and the check sheet and inspection report as PDF or XLSX (FR-EXP-04).
+//! (FR-EXP-09, D-32) or as JSON for other systems (FR-AUT-02), the check sheet and inspection
+//! report as PDF or XLSX (FR-EXP-04), and the first article inspection forms and the initial
+//! sample inspection report as PDF or XLSX (FR-EXP-02, FR-EXP-03, D-31).
 //! The bytes depend only on the [`Source`] and the [`RenderOptions`]: dates written into the
 //! files come from the project, never from a clock (FR-EXP-11, rule 11).
 //!
@@ -16,12 +18,13 @@ mod characteristics_json;
 mod plan;
 pub mod run;
 
-use dimo_core::{
-    DrawingSource, Language, Project, ReportFormat, ReportKind, TemplateRef, Timestamp,
-};
+use dimo_core::{DrawingSource, Language, Project, ReportFormat, TemplateRef, Timestamp};
 use dimo_io::export::{CsvListExporter, ExportOptions, Exporter, XlsxListExporter};
 use dimo_pdf::{BalloonOutput, ImageSource, PdfDate, PdfEngine, PdfError, project_overlay};
-use dimo_report::{ReportError, ReportModel, ReportOptions, TemplateSet};
+use dimo_report::{
+    FormKind, FormModel, FormOptions, ReportDocument, ReportError, ReportModel, ReportOptions,
+    TemplateSet,
+};
 use serde::{Deserialize, Serialize};
 
 pub use characteristics_json::{
@@ -39,15 +42,17 @@ pub const REPORT_TEMPLATE: &str = "dimo-default";
 
 /// The documents of the bundled template set by the name a profile lists them under
 /// (`[export] templates`, FR-SET-01), in menu order. The names are the `name` entries of
-/// `data/templates/dimo-default/template.toml`.
-pub const REPORT_DOCUMENTS: [(&str, ReportKind); 2] = [
-    ("check-sheet", ReportKind::CheckSheet),
-    ("inspection-report", ReportKind::InspectionReport),
+/// `data/templates/dimo-default/template.toml` ([`ReportDocument::name`]).
+pub const REPORT_DOCUMENTS: [(&str, ReportDocument); 4] = [
+    ("check-sheet", ReportDocument::CheckSheet),
+    ("inspection-report", ReportDocument::InspectionReport),
+    ("first-article", ReportDocument::FirstArticle),
+    ("initial-sample", ReportDocument::InitialSample),
 ];
 
 /// The report a template name of a profile stands for; `None` for a name this build does not
 /// know (a template of another installation).
-pub fn report_of_template(name: &str) -> Option<ReportKind> {
+pub fn report_of_template(name: &str) -> Option<ReportDocument> {
     REPORT_DOCUMENTS
         .iter()
         .find(|(known, _)| *known == name)
@@ -55,7 +60,7 @@ pub fn report_of_template(name: &str) -> Option<ReportKind> {
 }
 
 /// The template name of a report in a profile.
-pub fn template_of_report(kind: ReportKind) -> &'static str {
+pub fn template_of_report(kind: ReportDocument) -> &'static str {
     REPORT_DOCUMENTS
         .iter()
         .find(|(_, known)| *known == kind)
@@ -64,7 +69,7 @@ pub fn template_of_report(kind: ReportKind) -> &'static str {
 
 /// The report the Report tab starts with for a profile that lists `templates`: the first one
 /// this build knows (FR-SET-01).
-pub fn preselected_report(templates: &[String]) -> Option<ReportKind> {
+pub fn preselected_report(templates: &[String]) -> Option<ReportDocument> {
     templates.iter().find_map(|name| report_of_template(name))
 }
 
@@ -89,11 +94,19 @@ pub enum ExportFormat {
     InspectionReportPdf,
     /// The inspection report as an Excel workbook.
     InspectionReportXlsx,
+    /// The first article inspection forms as PDF (FR-EXP-02).
+    FirstArticlePdf,
+    /// The first article inspection forms as an Excel workbook.
+    FirstArticleXlsx,
+    /// The initial sample inspection report as PDF (FR-EXP-03).
+    InitialSamplePdf,
+    /// The initial sample inspection report as an Excel workbook.
+    InitialSampleXlsx,
 }
 
 impl ExportFormat {
     /// Every format, in menu order.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 12] = [
         Self::BalloonedPdf,
         Self::Csv,
         Self::Xlsx,
@@ -102,26 +115,50 @@ impl ExportFormat {
         Self::CheckSheetXlsx,
         Self::InspectionReportPdf,
         Self::InspectionReportXlsx,
+        Self::FirstArticlePdf,
+        Self::FirstArticleXlsx,
+        Self::InitialSamplePdf,
+        Self::InitialSampleXlsx,
     ];
 
-    /// The export of report `kind` in file `format`.
-    pub const fn report_export(kind: ReportKind, format: ReportFormat) -> Self {
-        match (kind, format) {
-            (ReportKind::CheckSheet, ReportFormat::Pdf) => Self::CheckSheetPdf,
-            (ReportKind::CheckSheet, ReportFormat::Xlsx) => Self::CheckSheetXlsx,
-            (ReportKind::InspectionReport, ReportFormat::Pdf) => Self::InspectionReportPdf,
-            (ReportKind::InspectionReport, ReportFormat::Xlsx) => Self::InspectionReportXlsx,
+    /// The export of report `document` in file `format`.
+    pub const fn report_export(document: ReportDocument, format: ReportFormat) -> Self {
+        use ReportDocument as D;
+        match (document, format) {
+            (D::CheckSheet, ReportFormat::Pdf) => Self::CheckSheetPdf,
+            (D::CheckSheet, ReportFormat::Xlsx) => Self::CheckSheetXlsx,
+            (D::InspectionReport, ReportFormat::Pdf) => Self::InspectionReportPdf,
+            (D::InspectionReport, ReportFormat::Xlsx) => Self::InspectionReportXlsx,
+            (D::FirstArticle, ReportFormat::Pdf) => Self::FirstArticlePdf,
+            (D::FirstArticle, ReportFormat::Xlsx) => Self::FirstArticleXlsx,
+            (D::InitialSample, ReportFormat::Pdf) => Self::InitialSamplePdf,
+            (D::InitialSample, ReportFormat::Xlsx) => Self::InitialSampleXlsx,
         }
     }
 
-    /// Report kind and file format, `None` for the drawing and list exports.
-    pub const fn report(self) -> Option<(ReportKind, ReportFormat)> {
+    /// Report document and file format, `None` for the drawing and list exports.
+    pub const fn report(self) -> Option<(ReportDocument, ReportFormat)> {
+        use ReportDocument as D;
         match self {
             Self::BalloonedPdf | Self::Csv | Self::Xlsx | Self::CharacteristicsJson => None,
-            Self::CheckSheetPdf => Some((ReportKind::CheckSheet, ReportFormat::Pdf)),
-            Self::CheckSheetXlsx => Some((ReportKind::CheckSheet, ReportFormat::Xlsx)),
-            Self::InspectionReportPdf => Some((ReportKind::InspectionReport, ReportFormat::Pdf)),
-            Self::InspectionReportXlsx => Some((ReportKind::InspectionReport, ReportFormat::Xlsx)),
+            Self::CheckSheetPdf => Some((D::CheckSheet, ReportFormat::Pdf)),
+            Self::CheckSheetXlsx => Some((D::CheckSheet, ReportFormat::Xlsx)),
+            Self::InspectionReportPdf => Some((D::InspectionReport, ReportFormat::Pdf)),
+            Self::InspectionReportXlsx => Some((D::InspectionReport, ReportFormat::Xlsx)),
+            Self::FirstArticlePdf => Some((D::FirstArticle, ReportFormat::Pdf)),
+            Self::FirstArticleXlsx => Some((D::FirstArticle, ReportFormat::Xlsx)),
+            Self::InitialSamplePdf => Some((D::InitialSample, ReportFormat::Pdf)),
+            Self::InitialSampleXlsx => Some((D::InitialSample, ReportFormat::Xlsx)),
+        }
+    }
+
+    /// True if the export can be exported as issued: every drawing and list export, and a
+    /// report whose document the project can record ([`ReportDocument::issued_kind`]). The
+    /// forms cannot be recorded in schema 5.
+    pub const fn issuable(self) -> bool {
+        match self.report() {
+            Some((document, _)) => document.issued_kind().is_some(),
+            None => true,
         }
     }
 
@@ -133,20 +170,36 @@ impl ExportFormat {
     /// File name extension without the dot.
     pub const fn extension(self) -> &'static str {
         match self {
-            Self::BalloonedPdf | Self::CheckSheetPdf | Self::InspectionReportPdf => "pdf",
+            Self::BalloonedPdf
+            | Self::CheckSheetPdf
+            | Self::InspectionReportPdf
+            | Self::FirstArticlePdf
+            | Self::InitialSamplePdf => "pdf",
             Self::Csv => "csv",
             Self::CharacteristicsJson => "json",
-            Self::Xlsx | Self::CheckSheetXlsx | Self::InspectionReportXlsx => "xlsx",
+            Self::Xlsx
+            | Self::CheckSheetXlsx
+            | Self::InspectionReportXlsx
+            | Self::FirstArticleXlsx
+            | Self::InitialSampleXlsx => "xlsx",
         }
     }
 
     /// Name of the file type for a save dialog filter.
     pub const fn filter_name(self) -> &'static str {
         match self {
-            Self::BalloonedPdf | Self::CheckSheetPdf | Self::InspectionReportPdf => "PDF",
+            Self::BalloonedPdf
+            | Self::CheckSheetPdf
+            | Self::InspectionReportPdf
+            | Self::FirstArticlePdf
+            | Self::InitialSamplePdf => "PDF",
             Self::Csv => "CSV",
             Self::CharacteristicsJson => "JSON",
-            Self::Xlsx | Self::CheckSheetXlsx | Self::InspectionReportXlsx => "Excel",
+            Self::Xlsx
+            | Self::CheckSheetXlsx
+            | Self::InspectionReportXlsx
+            | Self::FirstArticleXlsx
+            | Self::InitialSampleXlsx => "Excel",
         }
     }
 
@@ -157,6 +210,8 @@ impl ExportFormat {
             Self::Csv | Self::Xlsx | Self::CharacteristicsJson => "characteristics",
             Self::CheckSheetPdf | Self::CheckSheetXlsx => "check-sheet",
             Self::InspectionReportPdf | Self::InspectionReportXlsx => "inspection-report",
+            Self::FirstArticlePdf | Self::FirstArticleXlsx => "first-article",
+            Self::InitialSamplePdf | Self::InitialSampleXlsx => "initial-sample",
         };
         format!("{stem}_{suffix}.{}", self.extension())
     }
@@ -223,6 +278,10 @@ pub enum ExportError {
     /// A report record was asked for a format that is not a report; a bug.
     #[error("{0:?} is not a report")]
     NotAReport(ExportFormat),
+    /// A report was asked to be issued whose document the project cannot record (the forms,
+    /// [`ExportFormat::issuable`]).
+    #[error("{0:?} cannot be exported as issued")]
+    NotIssuable(ExportFormat),
     /// A report was rendered from a [`Prepared`] of another format; a bug.
     #[error("the report model was not built")]
     NotPrepared,
@@ -266,11 +325,17 @@ enum Inner {
     Direct,
     /// A report model and the template set to render it with.
     Report(Box<ReportModel>, TemplateSet),
+    /// A form model (first article, initial sample) and the template set to render it with.
+    Form(Box<FormModel>, TemplateSet),
 }
 
 /// Report options of `options` for `source`: the date falls back to the project's last change
 /// (M3 decision 14), which [`plan`] never leaves to happen for app exports.
-fn report_options(source: &Source<'_>, options: RenderOptions, kind: ReportKind) -> ReportOptions {
+fn report_options(
+    source: &Source<'_>,
+    options: RenderOptions,
+    kind: dimo_core::ReportKind,
+) -> ReportOptions {
     ReportOptions {
         blank_columns: options.blank_columns,
         fallback_date: Some(source.modified.clone()),
@@ -278,11 +343,22 @@ fn report_options(source: &Source<'_>, options: RenderOptions, kind: ReportKind)
     }
 }
 
-/// Step 1: builds the report model of a report export; nothing for other exports.
+/// Step 1: builds the report or form model of a report export; nothing for other exports.
 pub fn prepare(source: &Source<'_>, options: RenderOptions) -> Result<Prepared, ExportError> {
-    let Some((kind, _)) = options.format.report() else {
+    let Some((document, _)) = options.format.report() else {
         return Ok(Prepared(Inner::Direct));
     };
+    if let Some(form) = FormKind::of(document) {
+        let model = FormModel::build(
+            source.project,
+            &FormOptions {
+                fallback_date: Some(source.modified.clone()),
+                ..FormOptions::new(form, options.language)
+            },
+        )?;
+        return Ok(Prepared(Inner::Form(Box::new(model), report_template()?)));
+    }
+    let kind = document.results_kind();
     let model = ReportModel::build(source.project, &report_options(source, options, kind))?;
     Ok(Prepared(Inner::Report(Box::new(model), report_template()?)))
 }
@@ -295,11 +371,23 @@ impl Prepared {
         options: RenderOptions,
         pdf: Option<&PdfEngine>,
     ) -> Result<Vec<u8>, ExportError> {
-        if let Inner::Report(model, template) = &self.0 {
-            return Ok(match options.format.report() {
-                Some((_, ReportFormat::Xlsx)) => dimo_report::render_xlsx(template, model),
-                _ => dimo_report::render_report(template, model),
-            }?);
+        let xlsx = matches!(options.format.report(), Some((_, ReportFormat::Xlsx)));
+        match &self.0 {
+            Inner::Report(model, template) => {
+                return Ok(if xlsx {
+                    dimo_report::render_xlsx(template, model)
+                } else {
+                    dimo_report::render_report(template, model)
+                }?);
+            }
+            Inner::Form(model, template) => {
+                return Ok(if xlsx {
+                    dimo_report::render_form_xlsx(template, model)
+                } else {
+                    dimo_report::render_form(template, model)
+                }?);
+            }
+            Inner::Direct => {}
         }
         let list = ExportOptions {
             language: options.language,
@@ -317,7 +405,11 @@ impl Prepared {
             ExportFormat::CheckSheetPdf
             | ExportFormat::CheckSheetXlsx
             | ExportFormat::InspectionReportPdf
-            | ExportFormat::InspectionReportXlsx => {
+            | ExportFormat::InspectionReportXlsx
+            | ExportFormat::FirstArticlePdf
+            | ExportFormat::FirstArticleXlsx
+            | ExportFormat::InitialSamplePdf
+            | ExportFormat::InitialSampleXlsx => {
                 // `prepare` builds the model of every report format.
                 return Err(ExportError::NotPrepared);
             }
@@ -384,18 +476,26 @@ mod tests {
                 "part_check-sheet.xlsx",
                 "part_inspection-report.pdf",
                 "part_inspection-report.xlsx",
+                "part_first-article.pdf",
+                "part_first-article.xlsx",
+                "part_initial-sample.pdf",
+                "part_initial-sample.xlsx",
             ]
         );
     }
 
     #[test]
     fn report_formats_map_both_ways() {
-        for kind in [ReportKind::CheckSheet, ReportKind::InspectionReport] {
+        for document in ReportDocument::ALL {
             for format in [ReportFormat::Pdf, ReportFormat::Xlsx] {
-                let export = ExportFormat::report_export(kind, format);
-                assert_eq!(export.report(), Some((kind, format)));
+                let export = ExportFormat::report_export(document, format);
+                assert_eq!(export.report(), Some((document, format)));
+                assert_eq!(export.issuable(), !document.is_form());
             }
         }
+        assert!(ExportFormat::Csv.issuable());
+        assert_eq!(ExportFormat::FirstArticleXlsx.filter_name(), "Excel");
+        assert_eq!(ExportFormat::InitialSamplePdf.extension(), "pdf");
         assert_eq!(ExportFormat::Csv.report(), None);
         assert_eq!(ExportFormat::InspectionReportXlsx.filter_name(), "Excel");
         assert_eq!(ExportFormat::CheckSheetPdf.filter_name(), "PDF");
@@ -406,15 +506,28 @@ mod tests {
 
     #[test]
     fn profile_template_names_map_to_reports() {
-        for (name, kind) in REPORT_DOCUMENTS {
-            assert_eq!(report_of_template(name), Some(kind));
-            assert_eq!(template_of_report(kind), name);
+        for (name, document) in REPORT_DOCUMENTS {
+            assert_eq!(report_of_template(name), Some(document));
+            assert_eq!(template_of_report(document), name);
+            assert_eq!(document.name(), name);
         }
+        // Every document of the bundled template set has a profile name, in manifest order.
+        let template = report_template().unwrap();
+        let names: Vec<&str> = template
+            .documents()
+            .iter()
+            .map(|d| d.name.as_str())
+            .collect();
+        assert_eq!(names, REPORT_DOCUMENTS.map(|(name, _)| name));
         let list = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
         assert_eq!(preselected_report(&[]), None);
         assert_eq!(
             preselected_report(&list(&["acme/special", "check-sheet", "inspection-report"])),
-            Some(ReportKind::CheckSheet)
+            Some(ReportDocument::CheckSheet)
+        );
+        assert_eq!(
+            preselected_report(&list(&["acme/special", "initial-sample", "check-sheet"])),
+            Some(ReportDocument::InitialSample)
         );
         assert_eq!(preselected_report(&list(&["acme/special"])), None);
     }

@@ -77,7 +77,7 @@ impl ReportOptions {
 #[derive(JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[allow(dead_code)]
-enum LanguageCode {
+pub(crate) enum LanguageCode {
     /// English: decimal point.
     En,
     /// German: decimal comma.
@@ -503,7 +503,7 @@ pub fn data_schema_json() -> String {
 }
 
 /// Object keys sorted recursively, so the schema text does not depend on map ordering.
-fn sort_keys(value: serde_json::Value) -> serde_json::Value {
+pub(crate) fn sort_keys(value: serde_json::Value) -> serde_json::Value {
     use serde_json::Value;
     match value {
         Value::Object(map) => {
@@ -694,7 +694,7 @@ impl RuleCode {
 }
 
 /// Printed name of a tolerance table: shipped ISO tables as `ISO 2768-1`, other ids as stored.
-fn table_name(table: &TableRef) -> String {
+pub(crate) fn table_name(table: &TableRef) -> String {
     match table.id.strip_prefix("iso-") {
         Some(rest) => format!("ISO {rest}"),
         None => table.id.clone(),
@@ -710,7 +710,7 @@ fn unit_symbol(unit: Unit) -> &'static str {
 }
 
 /// A `YYYY-MM-DD` text as a calendar date, `None` if it is not one.
-fn parse_date(text: &str) -> Option<ReportDate> {
+pub(crate) fn parse_date(text: &str) -> Option<ReportDate> {
     let bytes = text.as_bytes();
     let digits = |range: std::ops::Range<usize>| {
         let part = text.get(range)?;

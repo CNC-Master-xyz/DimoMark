@@ -2,7 +2,8 @@
 
 ## Aus der App exportieren
 
-Öffne den Reiter **Bericht** (⌘E auf macOS, Strg+E sonst) für Prüfblatt und Prüfbericht. Oben
+Öffne den Reiter **Bericht** (⌘E auf macOS, Strg+E sonst) für Prüfblatt, Prüfbericht, die
+Formblätter der Erstteilprüfung und den Erstmusterprüfbericht. Oben
 wählst du das Dokument, Format, Sprache, die leeren Ergebnisspalten und **Nach dem Export
 öffnen**. **Kopie speichern** exportiert das gewählte Dokument, **Drucken** druckt es,
 **Bericht ausgeben** exportiert es als ausgegeben.
@@ -39,7 +40,8 @@ also einen Moment dauern.
 
 Die vorgeschlagenen Dateinamen folgen der Projektdatei (bei einem nie gespeicherten Projekt der
 Zeichnung): `teil_ballooned.pdf`, `teil_characteristics.csv`, `teil_characteristics.xlsx`,
-`teil_check-sheet.pdf` oder `.xlsx` und `teil_inspection-report.pdf` oder `.xlsx`.
+`teil_check-sheet.pdf` oder `.xlsx`, `teil_inspection-report.pdf` oder `.xlsx`,
+`teil_first-article.pdf` oder `.xlsx` und `teil_initial-sample.pdf` oder `.xlsx`.
 
 Optionen. Alle außer **Als ausgegeben exportieren** werden für den nächsten Start gespeichert, ebenso das für jeden
 Bericht gewählte Format:
@@ -164,7 +166,81 @@ Ergebnisse fehlen oder nicht bewertet sind (Prüfbericht) oder wenn sich Grenzma
 Ergebnisarten nach dem letzten ausgegebenen Bericht geändert haben
 ([Wenn sich Grenzmaße ändern](measuring.md#wenn-sich-grenzmaße-ändern)). Du kannst trotzdem
 exportieren oder zurückgehen. Die Warnungen verhindern den Export nie. Beide Berichte können
-ausgegeben werden, als PDF und als Excel; jede ausgegebene Datei wird für sich vermerkt.
+ausgegeben werden, als PDF und als Excel; jede ausgegebene Datei wird für sich vermerkt. Die
+Formblätter der Erstteilprüfung und der Erstmusterprüfbericht lassen sich noch nicht ausgeben
+([unten](#erstteilprüfung-und-erstmusterprüfbericht)).
+
+## Erstteilprüfung und Erstmusterprüfbericht
+
+Zwei weitere Dokumente im Reiter Bericht bringen die Ergebnisse des Projekts in Formblätter, die
+Kunden oft mit den ersten Teilen eines neuen oder geänderten Produkts verlangen.
+
+**Diese Formblätter sind Entwürfe.** Das Layout ist DimoMarks eigenes, die Felder folgen dem
+üblichen Inhalt solcher Formblätter. Prüfe jedes Formblatt gegen die Vorgaben deines Kunden,
+bevor du es verschickst, und ergänze oder fülle von Hand aus, was dein Kunde verlangt. Jede Seite
+sagt das in einem kleinen Hinweis am Fuß.
+
+Was beide gemeinsam haben:
+
+- Die Merkmale sind dieselben wie im Prüfbericht: in Nummernfolge, mit denselben Werten, Grenzmaßen, Ergebnissen und Zeichen. Seitenkopf, der Hinweis auf Grenzmaße
+  aus Entwurfstabellen, die Legende und die Bemerkungen sind ebenfalls gleich. Merkmale mit
+  abgewähltem **Prüfen** (Hilfsmaße und theoretisch genaue Maße) und abgelehnte Merkmale fehlen,
+  wie im Prüfbericht.
+- Felder, für die das Projekt keine Daten hat, bleiben leer und werden von Hand ausgefüllt.
+  DimoMark fügt nichts hinzu, was nicht im Projekt steht.
+- Zeichnungsnummer, Werkstoff und Allgemeintoleranz kommen aus dem Schriftfeld des aktuellen
+  Änderungsstands der Zeichnung. Steht dort keine Allgemeintoleranz, druckt DimoMark die
+  Allgemeintoleranz aus den Toleranzeinstellungen des Projekts. Teilenummer, Benennung, Auftrag,
+  Berichtsnummer, Berichtsdatum und die Namen kommen aus [Projekt- und
+  Berichtsangaben](project-details.md).
+- Der Ort eines Merkmals ist sein Blatt und die Zeichnungszone seines Ballons, zum Beispiel
+  „Blatt 1, C5“. Ohne Ballon auf dem aktuellen Änderungsstand gilt der Rahmen seiner Quelle; ohne
+  Zonenraster steht nur das Blatt da.
+- Das Berichtsdatum wird wie bei den anderen Berichten eingetragen ([oben](#prüfblatt-und-prüfbericht)).
+- Die Prüfungen unter **Bevor du den Bericht ausgibst** sind die des Prüfberichts.
+- **Bericht ausgeben** gibt es für diese beiden Dokumente noch nicht: ein ausgegebener Bericht
+  wird im Projekt vermerkt, und die Projektdatei dieser Version kann nur Prüfblatt und Prüfbericht
+  vermerken. Nutze **Kopie speichern**.
+- PDF und Excel, Englisch und Deutsch, wie bei den anderen Berichten. Dasselbe Projekt ergibt
+  dieselben Dateien, Byte für Byte.
+
+### Erstteilprüfung
+
+Drei Formblätter mit nummerierten Feldern, damit sie sich dem Formblatt des Kunden zuordnen lassen:
+
+- **Formular 1, Teil und Unterlagen**: Teilenummer, Benennung, Seriennummern der Teile,
+  Berichtsnummer, Zeichnungsnummer und Änderungsstand, Organisation (der Firmenname) und
+  Bestellung. Teileänderungsstand, weitere Änderungen, Fertigungsverweis, Lieferantennummer,
+  Einzelteil oder Baugruppe, vollständige oder teilweise Prüfung, die Tabelle der Teile und
+  Baugruppen und die Freigabe des Kunden bleiben leer. Die ersten beiden Unterschriftszeilen
+  tragen die Namen „Geprüft von“ und „Freigegeben von“ aus den Berichtsangaben, die erste mit
+  dem Berichtsdatum.
+- **Formular 2, Werkstoffe, Verfahren und Prüfungen**: eine Tabelle für Werkstoffe,
+  Sonderverfahren und ihre Bescheinigungen mit dem Werkstoff aus dem Schriftfeld in der ersten
+  Zeile, eine Tabelle für Funktionsprüfungen, Kommentare und der Ersteller mit Datum.
+- **Formular 3, Merkmale und Ergebnisse**: ein Formblatt je Teil mit seiner Seriennummer, jedes
+  Merkmal mit Nummer, Ort, Klassifizierung, Anforderung, Nennmaß, Grenzmaßen, Einheit, Ergebnis mit
+  Zeichen, Methode und Prüfmittel und dem Kommentar des Ergebnisses. Werkzeug und
+  Abweichungsnummer bleiben leer. Ein Projekt ohne Teile druckt ein leeres Formular 3 zum
+  Ausfüllen von Hand.
+
+In Excel ist jedes Formblatt ein Tabellenblatt: „Formular 1“, „Formular 2“ und „Formular 3“, bei
+mehr als einem Teil „Formular 3 (1)“, „Formular 3 (2)“ und so weiter.
+
+### Erstmusterprüfbericht
+
+- **Deckblatt**: Lieferant (der Firmenname) und Kunde, Teil und Zeichnung (Teilenummer und
+  Benennung, Zeichnungsnummer und Änderungsstand, Zeichnungsdatei, Werkstoff, Allgemeintoleranz,
+  Bestellung, Berichtsnummer und Datum, Anzahl der Muster und ihre Seriennummern), der Grund der
+  Vorlage zum Ankreuzen, die Ergebnisse nach Prüfbereich, die Entscheidung des Kunden zum
+  Ankreuzen, Bemerkungen und Unterschriftszeilen für Lieferant und Kunde. Das Maßergebnis ist das
+  Gesamtergebnis des Projekts; Werkstoff, Funktion, Aussehen, Zuverlässigkeit, Prozessfähigkeit
+  und Dokumente bleiben leer.
+- **Maßergebnisse**: jedes Merkmal mit den Werten jedes Musters, dem Ergebnis der Zeile und einer
+  leeren Spalte für den Kunden. Mit mehr als sechs Mustern wird die Tabelle wie im Prüfbericht in
+  Blöcken zu sechs Musterspalten gedruckt.
+
+In Excel sind die beiden Teile die Tabellenblätter „Deckblatt“ und „Maßergebnisse“.
 
 ## PDF mit Ballons
 

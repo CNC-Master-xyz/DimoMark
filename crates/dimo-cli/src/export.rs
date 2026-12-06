@@ -47,6 +47,10 @@ pub const fn format_name(format: ExportFormat) -> &'static str {
         ExportFormat::CheckSheetXlsx => "check-sheet-xlsx",
         ExportFormat::InspectionReportPdf => "inspection-report-pdf",
         ExportFormat::InspectionReportXlsx => "inspection-report-xlsx",
+        ExportFormat::FirstArticlePdf => "first-article-pdf",
+        ExportFormat::FirstArticleXlsx => "first-article-xlsx",
+        ExportFormat::InitialSamplePdf => "initial-sample-pdf",
+        ExportFormat::InitialSampleXlsx => "initial-sample-xlsx",
     }
 }
 

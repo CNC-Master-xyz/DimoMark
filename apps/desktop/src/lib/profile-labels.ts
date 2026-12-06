@@ -65,6 +65,10 @@ export function templateLabel(name: string): string {
       return m.export_check_sheet_title();
     case "inspection-report":
       return m.export_inspection_report_title();
+    case "first-article":
+      return m.export_first_article_title();
+    case "initial-sample":
+      return m.export_initial_sample_title();
     default:
       return name;
   }
