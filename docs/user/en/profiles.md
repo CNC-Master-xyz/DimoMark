@@ -93,7 +93,9 @@ Customer profile**. Changing or deleting the profile in the library does not cha
   the numbering ([Exports](exports.md)). Without a profile it does.
 - **Critical markers.** When you select a dimension with the box tool, a callout that carries one
   of the markers, for example `<CC>` or `CC`, becomes a characteristic classified as critical.
-  The marker is removed from the requirement text, so the tolerance is read as usual.
+  The marker is removed from the requirement text, so the tolerance is read as usual. The
+  recognition of whole sheets (`dimo detect`) does the same: a marker in the text of a dimension
+  or as a text of its own right next to it proposes the dimension as critical.
 - **Report templates.** When a profile is applied, the Report tab starts with the first template
   the profile lists: **Check sheet** (`check-sheet`) or **Inspection report**
   (`inspection-report`). You can still choose the other one.

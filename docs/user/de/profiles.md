@@ -97,7 +97,8 @@ gesetzt hat, bleiben.
 - **Kritische Kennzeichen.** Wenn du mit dem Rahmenwerkzeug ein Maß auswählst, wird ein Maß mit
   einem der Kennzeichen, zum Beispiel `<CC>` oder `CC`, ein Merkmal mit der Klassifizierung
   kritisch. Das Kennzeichen wird aus dem Anforderungstext entfernt, die Toleranz wird wie
-  gewohnt gelesen.
+  gewohnt gelesen. Die Erkennung ganzer Blätter (`dimo detect`) macht es ebenso: Ein Kennzeichen
+  im Text eines Maßes oder als eigener Text direkt daneben macht den Vorschlag kritisch.
 - **Berichtsvorlagen.** Wird ein Profil angewendet, startet der Reiter Bericht mit der ersten
   Vorlage, die das Profil nennt: **Prüfblatt** (`check-sheet`) oder **Prüfbericht**
   (`inspection-report`). Du kannst die andere weiterhin wählen.

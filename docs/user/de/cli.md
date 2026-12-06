@@ -26,7 +26,7 @@ Die Hilfetexte der Befehle sind englisch.
 | `dimo list <Projekt.dimo>` | Gibt die Merkmalsliste aus: als Tabelle, CSV oder JSON. |
 | `dimo export <Projekt.dimo> ...` | Schreibt das PDF mit Ballons und die Liste als CSV, XLSX oder JSON. |
 | `dimo report <Projekt.dimo> ...` | Schreibt das Prüfblatt oder den Prüfbericht. |
-| `dimo detect <Projekt.dimo oder Zeichnung.pdf>` | Zeigt das Layout und die Vorschläge der Erkennung. |
+| `dimo detect <Projekt.dimo oder Zeichnung.pdf>` | Führt die Erkennung aus; ein Projekt bekommt die Vorschläge zur Prüfung. |
 | `dimo batch <Ordner> --out <Ordner>` | Neu, erkennen und exportieren für jede Zeichnung eines Ordners. |
 
 **Exit-Codes** sind bei allen Befehlen gleich: `0` erledigt, `1` die Arbeit lief, aber ein Teil
@@ -39,10 +39,11 @@ Standardausgabe; `dimo list teil.dimo --json > liste.json` ist also unbedenklich
 Variable `SOURCE_DATE_EPOCH` (Sekunden seit 1970), um die Zeit festzulegen; zwei Läufe mit
 derselben Zeichnung erzeugen dann dieselbe Projektdatei.
 
-Kein Befehl ändert eine vorhandene Projektdatei: `new` und `batch` schreiben neue Projektdateien,
-`list`, `export`, `report` und `detect` lesen nur. Ein Projekt, das in der App geöffnet ist, wird
-nicht berührt, und Änderungen des geöffneten Projekts, die noch nicht gespeichert sind, sieht das
-Werkzeug nicht.
+Nur `detect` ändert eine vorhandene Projektdatei: Es fügt die Vorschläge der Erkennung als offene
+Vorschläge hinzu und speichert das Projekt. `new` und `batch` schreiben neue Projektdateien,
+`list`, `export`, `report` und `detect --dry-run` lesen nur. Ein Projekt, das in der App geöffnet
+ist, wird nicht berührt (`detect` bricht mit einem Fehler ab), und Änderungen des geöffneten
+Projekts, die noch nicht gespeichert sind, sieht das Werkzeug nicht.
 
 ### new
 
@@ -99,18 +100,29 @@ nicht liest. Einen Bericht von der Kommandozeile auszugeben ist nicht möglich.
 ### detect
 
 ```sh
-dimo detect halter.pdf                   # eine Übersicht für Menschen
-dimo detect halter.dimo --sheet 1 --json
+dimo detect halter.pdf                   # eine Übersicht für Menschen, nichts wird geschrieben
+dimo detect halter.dimo                  # legt die Vorschläge im Projekt ab
+dimo detect halter.dimo --sheet 1 --json --dry-run
 ```
 
-Liest eine Zeichnung oder die Zeichnung eines Projekts und zeigt je Blatt: die Art des Blatts,
-den Zeichnungsrahmen, das Zonenraster, die Felder des Schriftfelds, Tabellen und Ansichten, die
-Vorschläge der Erkennung mit ihrer Konfidenz und die Zahl der Textstücke im Zeichnungsbereich, die
-kein Vorschlag abdeckt. Vorschläge sind nur Vorschläge: Der Befehl schreibt nichts. Er liest
-PDF-Zeichnungen; für ein Foto oder einen Scan gibt es noch keine Layout-Erkennung.
+Führt die Erkennung der App auf einer Zeichnung oder der Zeichnung eines Projekts aus und zeigt
+je Blatt: die Art des Blatts, den Zeichnungsrahmen, das Zonenraster, die Felder des Schriftfelds,
+Tabellen und Ansichten, die Zahl der Vorschläge je Art und die Zahl der Textstücke außerhalb von
+Schriftfeld, Tabellen und Zonenbeschriftung, die kein Vorschlag abdeckt. Die Erkennung schlägt
+Maße, Toleranzrahmen, theoretisch genaue Maße, Hinweise, Fahnenhinweise und die Angaben zu
+Werkstoff und Oberfläche aus dem Schriftfeld vor und verknüpft sie: einen Toleranzrahmen mit dem
+Maß, zu dem er gehört, ein Maß oder eine Fahne mit ihrem Hinweis, auch auf einem anderen Blatt. Ein
+Kennzeichen für kritische Merkmale aus dem Profil des Projekts (etwa `CC`) neben einem Maß macht
+den Vorschlag kritisch. Der Befehl liest PDF-Zeichnungen; für ein Foto oder einen Scan gibt es noch
+keine Erkennung.
 
-In dieser Version ist die Erkennung ganzer Blätter noch nicht in das Werkzeug eingebaut: Das Layout
-ist echt, die Liste der Vorschläge ist leer, und der Bericht enthält `"detection": "not built in"`.
+Bei einem Projekt werden die Vorschläge als offene Vorschläge abgelegt, in einem Rückgängig-Schritt,
+und das Projekt wird gespeichert. Prüfe sie in der App: Das Werkzeug übernimmt nie einen Vorschlag.
+Ein zweiter Lauf schlägt nichts vor, was das Projekt schon hat, als Merkmal oder als offenen oder
+abgelehnten Vorschlag. Mit `--dry-run` wird das Projekt nur gelesen. Eine Zeichnungsdatei wird nie
+geändert; ihre Vorschläge werden nur angezeigt. Lassen sich die Toleranztabellen des Projekts nicht
+laden, bricht der Befehl mit Exit-Code 2 ab und legt nichts ab, denn die Vorschläge hätten keine
+Grenzmaße.
 
 ### batch
 
@@ -228,8 +240,11 @@ ergibt immer dieselben Bytes.
 ## Der Bericht von detect
 
 `dimo detect --json` gibt ein Dokument mit `format` `dimo.detect` und `format_version` 1 aus:
-`source` (`kind` `project` oder `drawing`, `file`, `sha256`), `detection` (`not built in`, später
-`sheet`) und `sheets`. Jedes Blatt hat `sheet` (ab 1), `sheet_id`, `layout`, `proposals` und
+`source` (`kind` `project` oder `drawing`, `file`, `sha256`), `detection` (`sheet`), `sheets`,
+`links` und `stored`. `links` sind die Verknüpfungen zwischen den Vorschlägen (`from`, `to`,
+`kind` `parent` oder `flag_note`), als Position in den Vorschlägen aller Blätter in
+Blattreihenfolge, gezählt ab 0. `stored` ist die Zahl der im Projekt abgelegten Vorschläge (0 bei
+einer Zeichnung und mit `--dry-run`). Jedes Blatt hat `sheet` (ab 1), `sheet_id`, `layout`, `proposals` und
 `uncovered_text`. `layout` hat `kind` (`vector_text`, `vector_outlined`, `raster`), `frame`,
 `zone_grid`, `title_block` (mit `fields`, jedes mit `kind`, `text`, `value`, `region` und
 `confidence`), `loose_fields`, `tables` und `views`; nicht gefundene Teile sind `null` oder leer.
@@ -240,5 +255,4 @@ ergibt immer dieselben Bytes.
 
 `dimo batch --json` gibt `format` `dimo.batch`, `format_version` 1, `folder`, `out`, `ok`, `failed`
 und `files` aus. Jede Datei hat `file`, `status` (`ok` oder `failed`), `project`, `sheets`,
-`proposals` (im Projekt abgelegt), `uncovered_text`, `detection` (`not built in`, `sheet` oder
-`skipped`), `outputs` (`format`, `path`, `bytes`, `sha256` jeder geschriebenen Datei) und `errors`.
+`proposals` (im Projekt abgelegt), `uncovered_text`, `detection` (`sheet` oder `skipped`), `outputs` (`format`, `path`, `bytes`, `sha256` jeder geschriebenen Datei) und `errors`.
