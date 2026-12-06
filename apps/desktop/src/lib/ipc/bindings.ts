@@ -461,6 +461,43 @@ export const commands = {
 	 *  `project-patched`; the patch is empty if every balloon is where it should be.
 	 */
 	replaceBalloons: (ids: CharId[]) => typedError<ProjectPatched, CommandError>(__TAURI_INVOKE("replace_balloons", { ids })),
+	/**
+	 *  The bundled and installed report templates, with the one the remembered choice `requested`
+	 *  stands for. A broken folder is listed with its problem and never hides the others.
+	 */
+	reportTemplates: (requested: string | null) => typedError<ReportTemplates, CommandError>(__TAURI_INVOKE("report_templates", { requested })),
+	/**
+	 *  Lets the user pick a template pack and installs its sets (FR-EXP-08). A set that is not
+	 *  usable, or whose id is installed already, is left out and listed with its reason; the others
+	 *  are installed. A file that is no pack is refused.
+	 */
+	importReportTemplates: () => typedError<TemplatesImport, CommandError>(__TAURI_INVOKE("import_report_templates")),
+	/**
+	 *  Lets the user choose where to write the set `id` as a pack file (FR-EXP-08). The bundled
+	 *  set can be exported too, as the starting point of an own template: change its id before
+	 *  the pack is imported again.
+	 */
+	exportReportTemplate: (id: string) => typedError<TemplatesExport, CommandError>(__TAURI_INVOKE("export_report_template", { id })),
+	/**
+	 *  Deletes the template folder `folder` with everything in it. The webview asks the user
+	 *  first. A folder name that is not a plain name of the template folder is refused.
+	 */
+	removeReportTemplate: (folder: string) => typedError<null, CommandError>(__TAURI_INVOKE("remove_report_template", { folder })),
+	/**
+	 *  The template and report the profile of the open project asks for: the first entry of its
+	 *  template list that names a report this build knows, a user template as `<id>/<report>`.
+	 *  A user template that is not installed is not an error: the bundled set is chosen for the
+	 *  report and `missing` names the template for the notice. `null` without a profile or such an
+	 *  entry.
+	 */
+	profileReportTemplate: () => typedError<{
+	/**  The installed set to use, `null` for the bundled set. */
+	template: string | null,
+	/**  The report to select. */
+	document: ReportDocument,
+	/**  The set the profile names that is not installed; the bundled set is used instead. */
+	missing: string | null,
+} | null, CommandError>(__TAURI_INVOKE("profile_report_template")),
 };
 
 /** Events */
@@ -2090,6 +2127,12 @@ export type ExportPreferences = {
 	first_article_format: ReportFormat,
 	/**  File format of the initial sample inspection report. */
 	initial_sample_format: ReportFormat,
+	/**
+	 *  Id of the report template set of the user that reports are made with (A.22, FR-EXP-07);
+	 *  `null` is the bundled set. An id that is not installed (any more) falls back to the
+	 *  bundled set, and the Report tab says so.
+	 */
+	report_template: string | null,
 };
 
 /**  Why an export failed. */
@@ -2115,7 +2158,18 @@ export type ExportReason =
 /**  The written file was not opened: its extension is not the one of the format. */
 "wrong_extension" | 
 /**  The written file could not be opened with the default application. */
-"open_failed";
+"open_failed" | 
+/**
+ *  The report template has an error: its manifest, label file or a Typst file (A.22). The
+ *  Details line names the file and line.
+ */
+"template_invalid" | 
+/**  The report template has no document for the chosen report (A.22). */
+"template_no_document" | 
+/**  A template pack file cannot be used (A.22). */
+"template_pack_invalid" | 
+/**  The folder of the report templates cannot be read or written (A.22). */
+"template_folder_failed";
 
 /**  An export the user asked for. */
 export type ExportRequest = {
@@ -2137,6 +2191,12 @@ export type ExportRequest = {
 	issued: boolean,
 	/**  After a successful job, open the written file with the system default application. */
 	open_after: boolean,
+	/**
+	 *  Id of the report template set of the user to render a report with (A.22, FR-EXP-07);
+	 *  `null` is the bundled set, and so is an id that is not installed. Ignored by the drawing
+	 *  and list exports.
+	 */
+	template: string | null,
 };
 
 /**  Confidence of one field. */
@@ -3501,6 +3561,16 @@ export type ProfileSkip = {
 	reason: SkipReason,
 };
 
+/**  The report a customer profile of the open project asks for (FR-SET-01, FR-EXP-07). */
+export type ProfileTemplate = {
+	/**  The installed set to use, `null` for the bundled set. */
+	template: string | null,
+	/**  The report to select. */
+	document: ReportDocument,
+	/**  The set the profile names that is not installed; the bundled set is used instead. */
+	missing: string | null,
+};
+
 /**  Section `[tolerance]` (FR-TOL-02, FR-TOL-06). */
 export type ProfileTolerance = {
 	/**
@@ -4042,6 +4112,51 @@ export type ReportKind =
 /**  Results, verdicts and approval. */
 "inspection_report";
 
+/**  One report template set in the list. */
+export type ReportTemplateEntry = {
+	/**
+	 *  Id of the set, `null` if its folder cannot be used. The bundled set has the id
+	 *  `dimo-default`.
+	 */
+	id: string | null,
+	/**
+	 *  Name of the folder in the template folder, `null` for the bundled set. Names the entry
+	 *  for removal.
+	 */
+	folder: string | null,
+	/**  True for the set that comes with the app. */
+	bundled: boolean,
+	/**  Version from the manifest. */
+	version: number | null,
+	/**  The reports the set provides, in manifest order. */
+	documents: ReportDocument[],
+	/**  True if the set has a label file, which the spreadsheet reports need. */
+	spreadsheet: boolean,
+	/**  Why the folder cannot be used, `null` for a usable set. */
+	problem: TemplateIssue | null,
+};
+
+/**  The templates the Report tab chooses from. */
+export type ReportTemplates = {
+	/**
+	 *  The bundled set first, then the sets of the template folder by name, then the folders
+	 *  that cannot be used.
+	 */
+	entries: ReportTemplateEntry[],
+	/**  The template folder, shown as text so the user can find it. */
+	folder: string,
+	/**
+	 *  The id of the set in use: the one asked for if it is installed, else `null` (the bundled
+	 *  set).
+	 */
+	selected: string | null,
+	/**
+	 *  The set that was asked for but is not installed; the bundled set is in use instead and
+	 *  the Report tab says so.
+	 */
+	missing: string | null,
+};
+
 /**  The report the Report tab shows or prints, with the options of a normal export. */
 export type ReportView = {
 	/**
@@ -4053,6 +4168,11 @@ export type ReportView = {
 	language: Language,
 	/**  Blank result columns of a check sheet without samples, 1 to 10 (M3 decision 12). */
 	blank_columns: number,
+	/**
+	 *  Id of the report template set of the user the report is made with (A.22, FR-EXP-07);
+	 *  `null` is the bundled set, and so is an id that is not installed.
+	 */
+	template: string | null,
 };
 
 /**
@@ -4788,6 +4908,14 @@ export type SkipReason =
 /**  The settings of the project cannot be written as a profile entry (saving only). */
 "not_expressible";
 
+/**  A set of a pack that was not installed. */
+export type SkippedTemplate = {
+	/**  Id of the set if its manifest could be read, else the folder in the pack. */
+	name: string,
+	/**  Why not. */
+	problem: TemplateIssue,
+};
+
 /**  The region of a sheet a characteristic was read from (FR-CHR-09). */
 export type SourceRegion = {
 	/**  Sheet that holds the region. */
@@ -4888,6 +5016,50 @@ export type TableUse =
 /**  A table of the user, stored in the project. */
 "custom";
 
+/**  Why a template folder cannot be used, for the list. */
+export type TemplateIssue = {
+	/**  Why, for the translated text. */
+	reason: TemplateReason,
+	/**  What is wrong, in English, naming the file or key: for the "Details" line. */
+	message: string,
+};
+
+/**
+ *  Why a user template set, folder or pack cannot be used. The app translates these; the
+ *  `detail` of a [`TemplateProblem`] is English text for the "Details" line.
+ */
+export type TemplateReason = 
+/**  The folder has no `template.toml`. */
+"manifest_missing" | 
+/**  `template.toml` is not valid TOML, has an unknown key or a missing one. */
+"manifest_invalid" | 
+/**  The id is empty, too long or has characters other than `a-z 0-9 . _ -`. */
+"id_invalid" | 
+/**  The id is the id of a bundled set. */
+"id_reserved" | 
+/**  Another installed set has this id. */
+"id_taken" | 
+/**  The manifest lists no document. */
+"no_documents" | 
+/**  A document has a name the app does not know. */
+"document_unknown" | 
+/**  Two documents have the same name. */
+"document_duplicate" | 
+/**  A document or the label file names a file the set does not have. */
+"file_missing" | 
+/**  A file path is not allowed (outside the set, reserved name, odd characters). */
+"path_invalid" | 
+/**  The label file is not TOML or lacks the `en` or `de` table. */
+"labels_invalid" | 
+/**  The set has too many files or a file or the whole set is too large. */
+"too_large" | 
+/**  A file or folder could not be read or written. */
+"unreadable" | 
+/**  The pack is not a ZIP archive, or has an entry that is not allowed. */
+"pack_invalid" | 
+/**  The pack holds no template set. */
+"pack_empty";
+
 /**  A report template, by id and version (FR-EXP-06, M3 decision 10). */
 export type TemplateRef = {
 	/**  Template id, e.g. `dimo-default`. */
@@ -4895,6 +5067,26 @@ export type TemplateRef = {
 	/**  Template version. */
 	version: number,
 };
+
+/**  Result of exporting a pack. */
+export type TemplatesExport = 
+/**  The file dialog was cancelled. */
+{ result: "cancelled" } | 
+/**  The pack is written. */
+{ result: "exported"; 
+/**  Name of the written file, without its folder. */
+file_name: string };
+
+/**  Result of importing a pack. */
+export type TemplatesImport = 
+/**  The file dialog was cancelled. */
+{ result: "cancelled" } | 
+/**  The pack was read. Some sets may have been left out. */
+{ result: "imported"; 
+/**  Ids of the installed sets. */
+imported: string[]; 
+/**  The sets that were left out, each with its reason. */
+skipped: SkippedTemplate[] };
 
 /**  Where the text of a source region came from (data model `SourceRegion`). */
 export type TextSource = 

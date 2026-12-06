@@ -91,6 +91,15 @@ fn settings_line(settings: &AppSettings) -> String {
             };
             map.insert(key.to_owned(), state.into());
         }
+        // The id of a template folder may carry a customer or company name (A.22).
+        if let Some(export) = map.get_mut("export").and_then(|e| e.as_object_mut()) {
+            let state = if settings.export.report_template.is_some() {
+                "set"
+            } else {
+                "default"
+            };
+            export.insert("report_template".to_owned(), state.into());
+        }
     }
     value.to_string()
 }
@@ -197,17 +206,21 @@ mod tests {
 
     #[test]
     fn text_has_version_platform_and_settings_without_names() {
-        let settings = AppSettings {
+        let mut settings = AppSettings {
             user_name: "Anna Muster".to_owned(),
             company_name: "Muster Mechanik AG".to_owned(),
             locale: Some("de".to_owned()),
             ..AppSettings::default()
         };
+        // The id of a template set may carry a customer name (A.22).
+        settings.export.report_template = Some("muster-mechanik-forms".to_owned());
         let text = text(
             &facts(Some(PathBuf::from("/Users/anna/Library/Logs/dimo.log"))),
             &settings,
             "",
         );
+        assert!(text.contains(r#""report_template":"set""#), "{text}");
+        assert!(!text.contains("muster-mechanik"), "{text}");
         assert!(
             text.starts_with("DimoMark diagnostics\nVersion: 0.1.0 (Release)\n"),
             "{text}"
@@ -320,7 +333,9 @@ mod tests {
                 "inspection_report_format",
                 "language",
                 "open_after_export",
-                "pdf_balloons"
+                "pdf_balloons",
+                // Only "set" or "default" is written to the diagnostics (A.22).
+                "report_template"
             ],
             "check the new export field for personal data in settings_line"
         );

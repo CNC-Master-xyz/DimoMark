@@ -191,6 +191,15 @@ impl IssuePending {
     pub fn printed(&self) -> &ReportInfo {
         self.pending.printed()
     }
+
+    /// The record names `template` instead of the bundled set (A.22).
+    #[must_use]
+    pub fn with_template(self, template: &dimo_report::TemplateSet) -> Self {
+        Self {
+            session: self.session,
+            pending: self.pending.with_template(template),
+        }
+    }
 }
 
 /// What recognition reads from the open project for one sheet (T2.6).

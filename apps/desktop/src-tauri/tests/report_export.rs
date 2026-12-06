@@ -57,6 +57,7 @@ fn request(format: ExportFormat, language: Language) -> ExportRequest {
         blank_columns: 4,
         issued: false,
         open_after: false,
+        template: None,
     }
 }
 
@@ -293,7 +294,7 @@ fn first_report_export_stores_the_report_date_once() {
     let inspection = request(ExportFormat::InspectionReportPdf, Language::En);
     let one = render(&session.export_snapshot(false).unwrap(), &inspection, None).unwrap();
     session.set_fixed_local_date(Some("2026-11-02"));
-    let again = take_snapshot(&mut session, inspection).unwrap();
+    let again = take_snapshot(&mut session, inspection.clone()).unwrap();
     assert!(again.date.is_none());
     let two = render(&again.snapshot, &inspection, None).unwrap();
     assert_eq!(one, two);
@@ -375,7 +376,7 @@ fn issued_report_locks_fills_and_records_in_one_undo_step() {
         issued: true,
         ..request(ExportFormat::InspectionReportPdf, Language::En)
     };
-    let pending = take_snapshot(&mut session, as_issued)
+    let pending = take_snapshot(&mut session, as_issued.clone())
         .unwrap()
         .issued
         .unwrap();
@@ -411,7 +412,7 @@ fn issued_report_locks_fills_and_records_in_one_undo_step() {
     assert_eq!(session.project().unwrap(), &before);
 
     // A project that changed after the snapshot is not recorded.
-    let stale = take_snapshot(&mut session, as_issued)
+    let stale = take_snapshot(&mut session, as_issued.clone())
         .unwrap()
         .issued
         .unwrap();

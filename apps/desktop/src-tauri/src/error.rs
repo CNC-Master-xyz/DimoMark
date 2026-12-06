@@ -248,6 +248,15 @@ pub enum ExportReason {
     WrongExtension,
     /// The written file could not be opened with the default application.
     OpenFailed,
+    /// The report template has an error: its manifest, label file or a Typst file (A.22). The
+    /// Details line names the file and line.
+    TemplateInvalid,
+    /// The report template has no document for the chosen report (A.22).
+    TemplateNoDocument,
+    /// A template pack file cannot be used (A.22).
+    TemplatePackInvalid,
+    /// The folder of the report templates cannot be read or written (A.22).
+    TemplateFolderFailed,
 }
 
 impl ExportReason {
@@ -597,7 +606,24 @@ impl From<dimo_core::CommandError> for CommandError {
 
 impl From<ReportError> for CommandError {
     fn from(error: ReportError) -> Self {
-        Self::export(ExportReason::ReportFailed, error)
+        let reason = match &error {
+            ReportError::Compile(_)
+            | ReportError::InvalidTemplate(_)
+            | ReportError::MissingLabel { .. } => ExportReason::TemplateInvalid,
+            ReportError::UnknownDocument { .. } => ExportReason::TemplateNoDocument,
+            _ => ExportReason::ReportFailed,
+        };
+        Self::export(reason, error)
+    }
+}
+
+impl From<dimo_report::TemplateProblem> for CommandError {
+    fn from(problem: dimo_report::TemplateProblem) -> Self {
+        let reason = match problem.reason {
+            dimo_report::TemplateReason::Unreadable => ExportReason::TemplateFolderFailed,
+            _ => ExportReason::TemplatePackInvalid,
+        };
+        Self::export(reason, problem)
     }
 }
 
@@ -859,6 +885,39 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// FR-EXP-07: a broken template or pack says what is wrong, it never becomes a generic
+    /// report failure.
+    #[test]
+    fn template_problems_get_a_reason() {
+        use dimo_report::{TemplateProblem, TemplateReason};
+        let reason = |error: CommandError| match error {
+            CommandError::Export { reason, .. } => Some(reason),
+            _ => None,
+        };
+        assert_eq!(
+            reason(TemplateProblem::new(TemplateReason::PackInvalid, "x").into()),
+            Some(ExportReason::TemplatePackInvalid)
+        );
+        assert_eq!(
+            reason(TemplateProblem::new(TemplateReason::Unreadable, "x").into()),
+            Some(ExportReason::TemplateFolderFailed)
+        );
+        assert_eq!(
+            reason(ReportError::InvalidTemplate("x".to_owned()).into()),
+            Some(ExportReason::TemplateInvalid)
+        );
+        assert_eq!(
+            reason(
+                ReportError::UnknownDocument {
+                    template: "x".to_owned(),
+                    document: "y".to_owned(),
+                }
+                .into()
+            ),
+            Some(ExportReason::TemplateNoDocument)
+        );
     }
 
     #[test]

@@ -134,3 +134,10 @@ dev_log
 
 # placement
 replace_balloons
+
+# report templates
+report_templates
+import_report_templates
+export_report_template
+remove_report_template
+profile_report_template

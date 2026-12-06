@@ -51,6 +51,7 @@ fn view(kind: ReportDocument, language: Language) -> ReportView {
         kind,
         language,
         blank_columns: 4,
+        template: None,
     }
 }
 
@@ -114,7 +115,7 @@ fn session(tiles: &Arc<TileService>) -> AppSession {
 /// job steps into a file.
 fn saved_copy(session: &mut AppSession, view: ReportView) -> Vec<u8> {
     let request = view.save_copy();
-    let start = take_snapshot(session, request).unwrap();
+    let start = take_snapshot(session, request.clone()).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("copy.pdf");
     run_steps(
@@ -139,14 +140,14 @@ fn preview_is_the_file_save_copy_writes() {
         let mut session = session(&tiles);
         let view = view(kind, language);
         let before = session.project().unwrap().clone();
-        let preview = preview_bytes(&save_copy_snapshot(&session, view).unwrap(), view).unwrap();
+        let preview = preview_bytes(&save_copy_snapshot(&session, &view).unwrap(), &view).unwrap();
         assert_eq!(
             session.project().unwrap(),
             &before,
             "the preview changes nothing"
         );
         assert!(preview.starts_with(b"%PDF"));
-        let saved = saved_copy(&mut session, view);
+        let saved = saved_copy(&mut session, view.clone());
         assert_eq!(
             preview, saved,
             "{kind:?} {language:?} before the first export"
@@ -156,10 +157,10 @@ fn preview_is_the_file_save_copy_writes() {
             "2026-10-13"
         );
         // After the export stored the date, the preview still equals a new copy.
-        let again = preview_bytes(&save_copy_snapshot(&session, view).unwrap(), view).unwrap();
+        let again = preview_bytes(&save_copy_snapshot(&session, &view).unwrap(), &view).unwrap();
         assert_eq!(
             again,
-            saved_copy(&mut session, view),
+            saved_copy(&mut session, view.clone()),
             "{kind:?} {language:?}"
         );
         assert_eq!(again, preview);
@@ -172,7 +173,7 @@ fn preview_pages_render_as_tiles() {
     let Some(tiles) = service() else { return };
     let session = session(&tiles);
     let view = view(ReportDocument::InspectionReport, Language::En);
-    let bytes = preview_bytes(&save_copy_snapshot(&session, view).unwrap(), view).unwrap();
+    let bytes = preview_bytes(&save_copy_snapshot(&session, &view).unwrap(), &view).unwrap();
     let hash = Sha256Hex::of(&bytes);
     let doc = tiles.open_document(bytes).unwrap();
     assert!(doc.sheet_count() >= 1);
@@ -250,8 +251,8 @@ fn print_prints_the_preview_and_stores_the_date_like_save_copy() {
     let Some(tiles) = service() else { return };
     let mut session = session(&tiles);
     let view = view(ReportDocument::InspectionReport, Language::De);
-    let preview = preview_bytes(&save_copy_snapshot(&session, view).unwrap(), view).unwrap();
-    let (name, start) = print_snapshot(&mut session, view).unwrap();
+    let preview = preview_bytes(&save_copy_snapshot(&session, &view).unwrap(), &view).unwrap();
+    let (name, start) = print_snapshot(&mut session, &view).unwrap();
     assert!(start.date.is_some(), "the date was stored");
     assert!(start.issued.is_none() && start.lock.is_none());
     assert!(name.ends_with("_inspection-report.pdf"), "{name}");
@@ -260,7 +261,7 @@ fn print_prints_the_preview_and_stores_the_date_like_save_copy() {
     let dir = tempfile::tempdir().unwrap();
     let path = write_print_file(dir.path(), &name, &printed).unwrap();
     assert_eq!(std::fs::read(path).unwrap(), preview);
-    let (_, again) = print_snapshot(&mut session, view).unwrap();
+    let (_, again) = print_snapshot(&mut session, &view).unwrap();
     assert!(again.date.is_none(), "stored once");
 }
 
@@ -288,7 +289,7 @@ fn preview_save_copy_print_and_issued_export_print_one_report_date() {
         assert_eq!(expected, want);
         let before = session.project().unwrap().clone();
 
-        let preview = save_copy_snapshot(&session, view).unwrap();
+        let preview = save_copy_snapshot(&session, &view).unwrap();
         assert_eq!(date(&preview.project), expected, "preview");
         assert_eq!(
             session.project().unwrap(),
@@ -320,7 +321,7 @@ fn preview_save_copy_print_and_issued_export_print_one_report_date() {
             session.undo().unwrap();
         }
 
-        let (_, print) = print_snapshot(&mut session, view).unwrap();
+        let (_, print) = print_snapshot(&mut session, &view).unwrap();
         assert_eq!(date(&print.snapshot.project), expected, "print");
         assert_eq!(print.date.is_some(), stored.is_empty());
         if print.date.is_some() {

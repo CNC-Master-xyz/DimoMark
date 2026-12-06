@@ -37,6 +37,8 @@ pub enum DevOverride {
     SaveAs,
     /// `DIMO_DEV_EXPORT_DIR`: the folder an export writes its suggested file name into.
     ExportDir,
+    /// `DIMO_DEV_IMPORT_TEMPLATES`: the template pack to import (A.22).
+    ImportTemplates,
 }
 
 impl DevOverride {
@@ -54,6 +56,7 @@ impl DevOverride {
                 let _ = std::fs::create_dir_all(&dir);
                 dir.join(suggested.unwrap_or_default())
             }),
+            Self::ImportTemplates => crate::dev::dev_import_templates(),
         }
     }
 }

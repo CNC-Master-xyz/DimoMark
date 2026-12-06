@@ -24,6 +24,7 @@ pub mod project;
 pub mod recent;
 pub mod recognition;
 pub mod report;
+pub mod report_templates;
 pub mod result_import;
 pub mod review;
 pub mod revision;
@@ -146,7 +147,12 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             dev::dev_startup,
             dev::dev_report_frame_times,
             dev::dev_log,
-            placement::replace_balloons
+            placement::replace_balloons,
+            report_templates::report_templates,
+            report_templates::import_report_templates,
+            report_templates::export_report_template,
+            report_templates::remove_report_template,
+            report_templates::profile_report_template
         ])
         .events(collect_events![
             ipc::JobProgress,
@@ -277,6 +283,13 @@ pub fn run() -> tauri::Result<()> {
                 |dir| dir.join(profiles::PROFILES_FOLDER),
             );
             app.manage(profiles::ProfileState::new(profiles_dir));
+            // The report templates of the user next to the settings (A.22, FR-EXP-08).
+            let templates_dir = dev::dev_folder("config", app.path().app_config_dir().ok())
+                .map_or_else(
+                    || std::env::temp_dir().join("dimomark-report-templates"),
+                    |dir| dir.join(report_templates::TEMPLATES_FOLDER),
+                );
+            app.manage(report_templates::TemplateState::new(templates_dir));
             recover_unsaved(app.handle());
             project::start_autosave_timer(app.handle().clone());
             Ok(())

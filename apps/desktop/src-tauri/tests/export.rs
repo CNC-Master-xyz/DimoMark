@@ -46,6 +46,7 @@ fn request(format: ExportFormat) -> ExportRequest {
         blank_columns: 3,
         issued: false,
         open_after: false,
+        template: None,
     }
 }
 

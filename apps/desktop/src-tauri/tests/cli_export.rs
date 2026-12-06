@@ -102,12 +102,13 @@ fn request(format: ExportFormat) -> ExportRequest {
         blank_columns: 4,
         issued: false,
         open_after: false,
+        template: None,
     }
 }
 
 /// The file the app's export job writes for `request` (storing the report date when empty).
 fn app_export(session: &mut AppSession, request: ExportRequest, dir: &Path) -> Vec<u8> {
-    let start = take_snapshot(session, request).unwrap();
+    let start = take_snapshot(session, request.clone()).unwrap();
     let path = dir.join(request.format.file_name("app"));
     run_steps(
         &start.snapshot,
@@ -186,7 +187,7 @@ fn cli_exports_reports_byte_identical_to_the_app() {
         pdf_balloons: PdfBalloons::Annotations,
         ..request(ExportFormat::BalloonedPdf)
     };
-    let start = take_snapshot(&mut session, request).unwrap();
+    let start = take_snapshot(&mut session, request.clone()).unwrap();
     let app = render(&start.snapshot, &request, Some(engine)).unwrap();
     let cli = export_project(&project, request.render_options(), None, Some(engine)).unwrap();
     assert_eq!(cli, app);

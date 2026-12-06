@@ -104,15 +104,27 @@ pub async fn export_project(
     else {
         return Ok(None);
     };
+    // The user's template set, read before the project is touched: a template folder that
+    // cannot be read stops nothing, the bundled set is used then (A.22).
+    let template = if format.report().is_some() {
+        crate::report_templates::resolve_in(&app, request.template.clone()).await?
+    } else {
+        None
+    };
     let ExportStart {
-        snapshot,
-        issued,
+        mut snapshot,
+        mut issued,
         lock,
         date,
-    } = with_session(app.clone(), move |_, session| {
-        take_snapshot(session, request)
+    } = with_session(app.clone(), {
+        let request = request.clone();
+        move |_, session| take_snapshot(session, request)
     })
     .await?;
+    if let Some(template) = &template {
+        issued = issued.map(|pending| pending.with_template(template));
+    }
+    snapshot.template = template;
     for patched in [lock, date].into_iter().flatten() {
         emit_patched(&app, patched);
     }
