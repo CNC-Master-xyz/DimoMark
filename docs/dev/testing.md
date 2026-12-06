@@ -145,6 +145,14 @@ profile file (`DIMO_DEV_IMPORT_PROFILE` replaces the file dialog), applies it fr
 saved profile in the setup pane of a new project. The facts are in the `profile` section of the
 report (applied name, the settings the project holds, markers, templates, the library).
 
+The UI script `scripts/e2e/report-forms.json` (A.23) also runs by hand. It opens the sample
+project from the start screen and saves a copy of the first article inspection and of the
+initial sample report, each as PDF and Excel, with `DIMO_DEV_EXPORT_DIR` set. Check the
+`exports` of the last report line (four files done) and read the PDF text with
+`cargo run -p dimo-pdf --example text_runs -- <file.pdf> <sheet>`. When port 1420 is taken,
+build the frontend with `NODE_ENV=development vite build --mode development` (the dev tools
+stay in) and the app with `--features tauri/custom-protocol`, so it needs no dev server.
+
 The last check makes sure the dev server never reloaded the page during the run.
 
 The first run after a build used to fail now and then while later runs passed (MF F8). Two

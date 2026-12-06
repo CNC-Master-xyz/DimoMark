@@ -2,8 +2,8 @@
 
 ## Exporting from the app
 
-Open the **Report** tab (⌘E on macOS, Ctrl+E elsewhere) for the check sheet and the inspection
-report. Its commands choose the document, the format, the language, the blank result columns
+Open the **Report** tab (⌘E on macOS, Ctrl+E elsewhere) for the check sheet, the inspection
+report, the first article inspection forms and the initial sample report. Its commands choose the document, the format, the language, the blank result columns
 and **Open after export**. **Save copy** exports the chosen document, **Print** prints it,
 **Issue report** exports it as issued.
 
@@ -36,7 +36,8 @@ can take a moment to take effect.
 
 The suggested file names follow the project file (or the drawing, for a project that was never
 saved): `part_ballooned.pdf`, `part_characteristics.csv`, `part_characteristics.xlsx`,
-`part_check-sheet.pdf` or `.xlsx`, and `part_inspection-report.pdf` or `.xlsx`.
+`part_check-sheet.pdf` or `.xlsx`, `part_inspection-report.pdf` or `.xlsx`,
+`part_first-article.pdf` or `.xlsx`, and `part_initial-sample.pdf` or `.xlsx`.
 
 Options. All but **Export as issued** are remembered for the next start, as is the format chosen for each
 report:
@@ -146,7 +147,78 @@ Before an issued export DimoMark warns when limits come from draft tables, when 
 or not evaluated (inspection report), or when limits or result types changed after the last
 issued report ([When limits change](measuring.md#when-limits-change)). You can export anyway or
 go back. The warnings never prevent the export. Both reports can be issued, as PDF and as Excel;
-every issued file is recorded on its own.
+every issued file is recorded on its own. The first article forms and the initial sample report
+cannot be issued yet ([below](#first-article-inspection-and-initial-sample-report)).
+
+## First article inspection and initial sample report
+
+Two more documents on the Report tab put the results of the project into forms that customers
+often ask for with the first parts of a new or changed product.
+
+**These forms are drafts.** Their layout is DimoMark's own and the field list follows the usual
+content of such forms. Check every form against the requirements of your customer before you
+send it, and add or fill in by hand what your customer asks for. Every page says so in a small
+note at its foot.
+
+What the two forms have in common:
+
+- The characteristics are the same as in the inspection report: in number order, with the same
+  values, limits, verdicts and marks. Characteristics with **Inspect** cleared (reference and
+  basic dimensions) and rejected ones are left out, as there. The page header, the drafts note on
+  limits from draft tables, the legend and the remarks are the same too.
+- Fields the project has no data for are printed empty, to be filled in by hand. DimoMark adds
+  nothing that is not in the project.
+- The drawing number, the material and the general tolerance come from the title block of the
+  current drawing revision. Without a general tolerance there, DimoMark prints the general
+  tolerance of the tolerance settings of the project. The part number, part name, order, report
+  number, report date and the names come from [Project and report details](project-details.md).
+- The location of a characteristic is its sheet and the drawing zone of its balloon, for example
+  "Sheet 1, C5". Without a balloon on the current revision the box of its source is used; without
+  a zone grid only the sheet is printed.
+- The report date is filled in as for the other reports ([above](#check-sheet-and-inspection-report)).
+- The checks in **Before you issue the report** are those of the inspection report.
+- **Issue report** is not available for these two documents yet: an issued report has to be
+  recorded in the project, and the project file of this version can record only the check sheet
+  and the inspection report. Use **Save copy**.
+- PDF and Excel, English and German, as for the other reports. The same project gives the same
+  files, byte for byte.
+
+### First article inspection
+
+Three forms with numbered fields, so they can be matched with the customer's form:
+
+- **Form 1, part and documents**: part number, part name, serial numbers of the parts,
+  report number, drawing number and revision, organization (the company name) and purchase
+  order. Part revision, additional changes, process reference, supplier code, detail or
+  assembly, full or partial inspection, the table of parts and sub-assemblies and the customer
+  approval stay empty. The first two signature lines carry the names of "Inspected by" and
+  "Approved by" from the report details, the first one with the report date.
+- **Form 2, materials, processes and tests**: a table for materials, special processes and their
+  certificates, with the material of the title block in the first line, a table for functional
+  tests, comments, and the preparer with the date.
+- **Form 3, characteristics and results**: one form for each part with its serial number, every
+  characteristic with number, location, classification, requirement, nominal, limits, unit,
+  result with its mark, method and gauge, and the comment of the result. Tooling and
+  nonconformance number stay empty. A project without parts prints one empty form 3 to fill in
+  by hand.
+
+In Excel each form is a sheet: "Form 1", "Form 2" and "Form 3", or "Form 3 (1)", "Form 3 (2)"
+and so on with more than one part.
+
+### Initial sample report
+
+- **Cover sheet**: supplier (the company name) and customer, part and drawing (part number and
+  name, drawing number and revision, drawing file, material, general tolerance, order, report
+  number and date, number of samples and their serial numbers), the reason for submission to
+  tick by hand, the results by test area, the customer's decision to tick by hand, remarks, and
+  signature lines for supplier and customer. The dimensional result is the overall verdict of
+  the project; material, function, appearance, reliability, process capability and documents
+  are left empty.
+- **Dimensional results**: every characteristic with the values of every sample, the verdict of
+  the row and an empty column for the customer. With more than six samples the table is printed
+  in blocks of six sample columns, as the inspection report.
+
+In Excel the two parts are the sheets "Cover sheet" and "Dimensional results".
 
 ## Ballooned PDF
 

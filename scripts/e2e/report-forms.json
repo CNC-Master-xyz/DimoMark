@@ -1,0 +1,32 @@
+[
+  { "mark": "report forms start" },
+  { "button": "Open sample project" },
+  { "until": { "measure": { "samples": 2 } } },
+  { "show": "export" },
+  { "wait": 600 },
+
+  { "mark": "first article inspection, PDF then Excel" },
+  { "button": "First article inspection" },
+  { "wait": 2500 },
+  { "report": "first article chosen" },
+  { "button": "Save copy (not issued)" },
+  { "wait": 3000 },
+  { "select": ["Format", "xlsx"] },
+  { "wait": 300 },
+  { "button": "Save copy (not issued)" },
+  { "wait": 2500 },
+  { "report": "first article exported" },
+
+  { "mark": "initial sample report, PDF then Excel" },
+  { "button": "Initial sample report" },
+  { "wait": 2500 },
+  { "report": "initial sample chosen" },
+  { "button": "Save copy (not issued)" },
+  { "wait": 3000 },
+  { "select": ["Format", "xlsx"] },
+  { "wait": 300 },
+  { "button": "Save copy (not issued)" },
+  { "wait": 2500 },
+  { "alerts": "after forms" },
+  { "report": "initial sample exported" }
+]

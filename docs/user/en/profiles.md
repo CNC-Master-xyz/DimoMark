@@ -95,8 +95,9 @@ Customer profile**. Changing or deleting the profile in the library does not cha
   of the markers, for example `<CC>` or `CC`, becomes a characteristic classified as critical.
   The marker is removed from the requirement text, so the tolerance is read as usual.
 - **Report templates.** When a profile is applied, the Report tab starts with the first template
-  the profile lists: **Check sheet** (`check-sheet`) or **Inspection report**
-  (`inspection-report`). You can still choose the other one.
+  the profile lists: **Check sheet** (`check-sheet`), **Inspection report**
+  (`inspection-report`), **First article inspection** (`first-article`) or **Initial sample
+  report** (`initial-sample`). You can still choose another one.
 
 ## The file format
 

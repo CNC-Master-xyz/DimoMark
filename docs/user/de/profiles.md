@@ -99,8 +99,9 @@ gesetzt hat, bleiben.
   kritisch. Das Kennzeichen wird aus dem Anforderungstext entfernt, die Toleranz wird wie
   gewohnt gelesen.
 - **Berichtsvorlagen.** Wird ein Profil angewendet, startet der Reiter Bericht mit der ersten
-  Vorlage, die das Profil nennt: **Prüfblatt** (`check-sheet`) oder **Prüfbericht**
-  (`inspection-report`). Du kannst die andere weiterhin wählen.
+  Vorlage, die das Profil nennt: **Prüfblatt** (`check-sheet`), **Prüfbericht**
+  (`inspection-report`), **Erstteilprüfung** (`first-article`) oder **Erstmusterprüfbericht**
+  (`initial-sample`). Du kannst weiterhin eine andere wählen.
 
 ## Das Dateiformat
 
