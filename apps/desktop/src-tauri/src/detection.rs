@@ -33,8 +33,8 @@ use dimo_core::{Command, DrawingSource, Project, SheetId};
 use dimo_detect::pipeline::UncoveredReason;
 use dimo_detect::{
     DetectedTitleBlock, DocumentContext, DocumentDetection, DocumentError, DocumentSheet,
-    OfferedSetting, TakeOver, balloon_size, detect_document, detected_title_block,
-    document_sheets, existing_regions, offered_settings, take_over_command,
+    OfferedSetting, TakeOver, balloon_size, detect_document, detected_title_block, document_sheets,
+    existing_regions, offered_settings, take_over_command,
 };
 use dimo_pdf::Document;
 use dimo_pdf::tiles::TileService;
@@ -465,10 +465,7 @@ pub fn take_over(
 #[specta::specta]
 pub async fn start_detection(app: AppHandle, scope: DetectionScope) -> Result<JobId, CommandError> {
     let tiles = tile_service(&app.state::<TileState>())?;
-    let basis = with_session(app.clone(), move |_, session| {
-        basis(session, &tiles, scope)
-    })
-    .await?;
+    let basis = with_session(app.clone(), move |_, session| basis(session, &tiles, scope)).await?;
     let job_app = app.clone();
     job::spawn(&app, "dimo-detect", move |id, cancel| {
         let outcome = run_job(&job_app, &basis, id, cancel);

@@ -11,12 +11,12 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
-use dimo_core::{BalloonMove, Command, Point, Project};
+use dimo_core::{BalloonMove, Command, Point, Project, TitleBlock, TitleBlockField, TitleBlockKey};
 use dimo_desktop::detection::{
     Applied, Detected, DetectionScope, apply, basis, detect, take_over, title_block_offer,
 };
 use dimo_desktop::session::AppSession;
-use dimo_detect::TakeOver;
+use dimo_detect::{DetectedTitleBlock, TakeOver};
 use dimo_pdf::tiles::{TileConfig, TileService};
 use dimo_pdf::{PdfEngine, PdfError};
 
@@ -113,7 +113,7 @@ fn detection_adds_proposals_in_one_undo_step() {
     // Undo the reject, then the detection: one step removes every proposal.
     session.undo().unwrap();
     session.undo().unwrap();
-    assert!(project(&session).proposals.is_empty());
+    assert_eq!(project(&session).proposals.len(), 0);
 }
 
 // The current sheet alone works the same; the run names the sheet.
@@ -142,8 +142,11 @@ fn cancel_and_change_add_nothing() {
     let mut session = demo_session(&tiles);
     let b = basis(&session, &tiles, DetectionScope::AllSheets).unwrap();
     let cancelled = detect(&b, &AtomicBool::new(true), &mut |_, _| {});
-    assert!(matches!(cancelled, Err(dimo_desktop::job::JobStop::Cancelled)));
-    assert!(project(&session).proposals.is_empty());
+    assert!(matches!(
+        cancelled,
+        Err(dimo_desktop::job::JobStop::Cancelled)
+    ));
+    assert_eq!(project(&session).proposals.len(), 0);
     assert!(!session.has_unsaved_changes());
 
     let stamp = session.change_stamp().unwrap();
@@ -160,7 +163,7 @@ fn cancel_and_change_add_nothing() {
         apply(&mut session, stamp, found).unwrap(),
         Applied::ProjectChanged
     );
-    assert!(project(&session).proposals.is_empty());
+    assert_eq!(project(&session).proposals.len(), 0);
 }
 
 fn overlap(a: Point, b: Point, side: f64) -> bool {
@@ -212,7 +215,10 @@ fn existing_balloons_are_kept_clear_of() {
     );
     // No new balloon covers the standing one.
     for q in &project(&session).proposals {
-        assert!(!overlap(q.proposal.placement.position, wanted, side), "{q:?}");
+        assert!(
+            !overlap(q.proposal.placement.position, wanted, side),
+            "{q:?}"
+        );
     }
 }
 
@@ -228,10 +234,12 @@ fn title_block_offer_is_one_undo_step() {
         p.revisions[0].sheets[0].title_block.is_none(),
         "the run does not store the title block"
     );
-    let Some(offer) = summary.title_block else {
-        // The demo drawing names no title block fields: nothing to offer.
-        return;
-    };
+    // The demo drawing names units, projection and scale; none of them is a setting.
+    let offer = summary
+        .title_block
+        .expect("the demo title block is offered");
+    assert_eq!(offer.fields.len(), 3, "{:?}", offer.fields);
+    assert_eq!(offer.settings, []);
     let chosen: Vec<TakeOver> = offer
         .settings
         .iter()
@@ -241,11 +249,70 @@ fn title_block_offer_is_one_undo_step() {
     let before = project(&session).clone();
     let taken = take_over(&mut session, &offer.blocks, &chosen).unwrap();
     assert!(!taken.patched.patch.is_empty());
-    assert!(project(&session).revisions[0].sheets[0].title_block.is_some());
+    assert!(
+        project(&session).revisions[0].sheets[0]
+            .title_block
+            .is_some()
+    );
     assert_eq!(
         title_block_offer(&session, offer.blocks.clone()).unwrap(),
         None,
         "nothing left to offer"
+    );
+    session.undo().unwrap();
+    assert_eq!(project(&session), &before);
+}
+
+fn field(key: TitleBlockKey, text: &str) -> TitleBlockField {
+    TitleBlockField {
+        key,
+        text: text.into(),
+        region: None,
+        confidence: None,
+    }
+}
+
+// FR-DOC-08, M3 decision 22: part number and general tolerance taken over through the app;
+// characteristics that follow the general tolerance get the offer to update, a stale block
+// of a sheet the project does not have changes nothing.
+#[test]
+fn title_block_settings_are_taken_over() {
+    let Some(tiles) = service() else { return };
+    let mut session = demo_session(&tiles);
+    run_and_apply(&mut session, &tiles, DetectionScope::AllSheets);
+    let ids: Vec<_> = project(&session).proposals.iter().map(|q| q.id).collect();
+    session
+        .execute(Command::AcceptPending {
+            ids,
+            insert_after: None,
+        })
+        .unwrap();
+    let sheet = project(&session).revisions[0].sheets[0].id;
+    let block = |sheet| DetectedTitleBlock {
+        sheet,
+        title_block: TitleBlock {
+            region: None,
+            fields: vec![
+                field(TitleBlockKey::PartNumber, "A-100"),
+                field(TitleBlockKey::GeneralTolerance, "ISO 2768-mK"),
+            ],
+        },
+    };
+
+    let stale = [block(dimo_core::SheetId::from_uuid(uuid_of(9)))];
+    let all = [TakeOver::PartNumber, TakeOver::GeneralTolerance];
+    let nothing = take_over(&mut session, &stale, &all).unwrap();
+    assert!(nothing.patched.patch.is_empty());
+    assert_eq!(project(&session).info.part_number, "");
+
+    let before = project(&session).clone();
+    let taken = take_over(&mut session, &[block(sheet)], &all).unwrap();
+    let p = project(&session);
+    assert_eq!(p.info.part_number, "A-100");
+    assert!(p.settings.tolerance.general.is_some());
+    assert!(
+        taken.general_offer.is_some_and(|o| o.count > 0),
+        "characteristics without a tolerance follow the new general tolerance"
     );
     session.undo().unwrap();
     assert_eq!(project(&session), &before);

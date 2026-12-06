@@ -139,8 +139,24 @@ pub fn detected_title_block(layout: &SheetLayout) -> Option<TitleBlock> {
     (block.region.is_some() || !block.fields.is_empty()).then_some(block)
 }
 
+/// The blocks of `blocks` on sheets of the current drawing revision of `project`. A block of
+/// another project or of an older revision (an offer that went stale while the dialog was
+/// open) offers nothing and is never taken over.
+fn of_current_revision<'a>(
+    project: &Project,
+    blocks: &'a [DetectedTitleBlock],
+) -> Vec<&'a DetectedTitleBlock> {
+    let Some(revision) = project.current_revision() else {
+        return Vec::new();
+    };
+    blocks
+        .iter()
+        .filter(|b| revision.sheets.iter().any(|s| s.id == b.sheet))
+        .collect()
+}
+
 /// The text of field `key` on the first sheet of `blocks` that has it.
-fn first_text(blocks: &[DetectedTitleBlock], key: TitleBlockKey) -> Option<&str> {
+fn first_text<'a>(blocks: &[&'a DetectedTitleBlock], key: TitleBlockKey) -> Option<&'a str> {
     blocks
         .iter()
         .find_map(|b| b.title_block.field(key))
@@ -149,11 +165,14 @@ fn first_text(blocks: &[DetectedTitleBlock], key: TitleBlockKey) -> Option<&str>
 
 /// The settings `blocks` offer for `project`: each field read on the first sheet that has it,
 /// if the project holds something else. The general tolerance is resolved against `tables`.
+/// Blocks of sheets outside the current drawing revision are left out.
 pub fn offered_settings(
     project: &Project,
     blocks: &[DetectedTitleBlock],
     tables: &TableSet,
 ) -> Vec<OfferedSetting> {
+    let blocks = of_current_revision(project, blocks);
+    let blocks = blocks.as_slice();
     let mut out = Vec::new();
     let info = &project.info;
     for (setting, key, current) in [
@@ -206,7 +225,8 @@ pub fn offered_settings(
 /// sheet of the project whose stored one differs, and the settings of `chosen` that
 /// [`offered_settings`] offers as available. With a new general tolerance the pending
 /// proposals that follow it are read again with the settings after the change and the
-/// project's custom tables `custom`. `None` if nothing would change.
+/// project's custom tables `custom`. Blocks of sheets outside the current drawing revision are
+/// left out. `None` if nothing would change.
 pub fn take_over_command<'a>(
     project: &Project,
     blocks: &[DetectedTitleBlock],
@@ -215,7 +235,7 @@ pub fn take_over_command<'a>(
     custom: impl IntoIterator<Item = (&'a str, &'a str)>,
 ) -> Option<Command> {
     let mut commands = Vec::new();
-    for block in blocks {
+    for block in of_current_revision(project, blocks) {
         let Some(sheet) = project.sheet(block.sheet) else {
             continue;
         };
@@ -510,5 +530,27 @@ mod tests {
             commands.as_slice(),
             [Command::SetTitleBlock { .. }]
         ));
+    }
+
+    // A stale offer: a block of a sheet the current revision does not have (another project,
+    // an older revision) offers nothing and changes nothing.
+    #[test]
+    fn a_block_of_another_sheet_is_never_taken_over() {
+        let (project, mut env) = project();
+        let blocks = vec![DetectedTitleBlock {
+            sheet: SheetId::from_uuid(env.new_uuid()),
+            title_block: detected_title_block(&layout()).unwrap(),
+        }];
+        let tables = TableSet::shipped().unwrap();
+        assert_eq!(offered_settings(&project, &blocks, &tables), []);
+        let all = [
+            TakeOver::PartNumber,
+            TakeOver::PartName,
+            TakeOver::GeneralTolerance,
+        ];
+        assert_eq!(
+            take_over_command(&project, &blocks, &all, &tables, []),
+            None
+        );
     }
 }
