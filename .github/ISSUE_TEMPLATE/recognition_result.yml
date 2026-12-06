@@ -1,0 +1,72 @@
+name: Recognition result
+description: What automatic detection found, missed or got wrong on a drawing
+labels: [recognition]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not attach confidential customer drawings. Describe the drawing and the texts instead,
+        or use a drawing you made yourself or may publish.
+  - type: input
+    id: version
+    attributes:
+      label: DimoMark version
+      description: Shown in About DimoMark, for example 0.2.0-alpha.1.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Drawing kind
+      options:
+        - Part drawing (turned)
+        - Part drawing (milled)
+        - Sheet metal or welded part
+        - Assembly drawing
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: File type
+      options:
+        - PDF with a text layer
+        - PDF with outlined text
+        - Scan
+        - Photo
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How detection was run
+      options:
+        - In the app
+        - dimo detect on the command line
+    validations:
+      required: true
+  - type: textarea
+    id: found
+    attributes:
+      label: Found correctly
+      description: About how many, and which kinds (dimensions, fits, notes, frames).
+  - type: textarea
+    id: missed
+    attributes:
+      label: Missed
+      description: Characteristics that have no proposal. Give the printed text as it appears.
+  - type: textarea
+    id: wrong
+    attributes:
+      label: Wrong or unwanted
+      description: >
+        Proposals with a wrong value, a wrong kind or no need for a characteristic. Give the
+        printed text and what DimoMark made of it. Say if the confidence was high.
+  - type: checkboxes
+    id: confidential
+    attributes:
+      label: Confidentiality
+      options:
+        - label: I did not attach a confidential or customer owned drawing.
+          required: true
