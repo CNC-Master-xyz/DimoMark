@@ -11,6 +11,8 @@ publish.workspace = true
 [features]
 # `specta::Type` on the layout result types, for the desktop shell.
 specta = ["dep:specta", "dimo-core/specta"]
+# The ONNX OCR engine for the tests with real models (A.30, experimental).
+ocr = ["dimo-vision/ocr"]
 
 [dependencies]
 dimo-core.workspace = true

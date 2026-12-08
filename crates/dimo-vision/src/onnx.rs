@@ -279,4 +279,22 @@ mod tests {
         assert_eq!(permille(1.5).get(), 1000);
         assert_eq!(permille(-1.0).get(), 0);
     }
+
+    // D-40: unchecked models are refused before the runtime is touched.
+    #[test]
+    fn models_without_checksums_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let result = OnnxOcr::load(
+            dir.path(),
+            Path::new("no-such-runtime"),
+            OnnxOptions::default(),
+        );
+        // Empty checksums in the manifest refuse; filled in ones find no file in an empty
+        // folder.
+        assert!(matches!(
+            result,
+            Err(OcrError::MissingChecksum { .. } | OcrError::Io { .. })
+        ));
+        assert!(ENVIRONMENT.get().is_none());
+    }
 }

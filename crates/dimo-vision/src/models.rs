@@ -98,6 +98,39 @@ impl Manifest {
     }
 }
 
+/// Environment variable naming the folder with the model files (development and tests).
+pub const MODELS_ENV: &str = "DIMO_OCR_MODELS";
+
+/// Environment variable naming the ONNX Runtime library file (development and tests).
+pub const RUNTIME_ENV: &str = "DIMO_ORT_LIBRARY";
+
+/// File name of the ONNX Runtime library on this operating system, as a user copies it next
+/// to the models.
+pub fn runtime_file_name() -> String {
+    format!(
+        "{}onnxruntime{}",
+        std::env::consts::DLL_PREFIX,
+        std::env::consts::DLL_SUFFIX
+    )
+}
+
+/// Where the fetch scripts put the files in a checkout at `root`: the models folder and the
+/// runtime library of this target. [`MODELS_ENV`] and [`RUNTIME_ENV`] override them.
+pub fn development_paths(root: &Path) -> (PathBuf, Option<PathBuf>) {
+    let models = std::env::var_os(MODELS_ENV)
+        .filter(|v| !v.is_empty())
+        .map_or_else(|| root.join("vendor").join("models"), PathBuf::from);
+    let runtime = std::env::var_os(RUNTIME_ENV)
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            Manifest::shipped()
+                .ok()?
+                .runtime_library(&root.join("vendor").join("onnxruntime"))
+        });
+    (models, runtime)
+}
+
 /// The target name of this build as the manifest and the fetch scripts use it.
 pub fn host_target() -> Option<&'static str> {
     match (std::env::consts::OS, std::env::consts::ARCH) {
