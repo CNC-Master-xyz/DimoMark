@@ -89,6 +89,12 @@ zip = { version = "=8.6.0", default-features = false, features = ["deflate-flate
 ureq = { version = "=3.4.2", default-features = false, features = ["rustls"] }
 # Stable IDs of the domain model (FR-BAL-09). No generator features: IDs come from a provider.
 uuid = { version = "=1.26.1", default-features = false, features = ["std", "serde"] }
+# OCR inference (A.30, spec 06, D-40), only behind the `ocr` feature of dimo-vision and
+# dimo-desktop; the default build does not compile it. No default features: no binary download
+# at build time, no TLS, no ndarray. `load-dynamic` loads the ONNX Runtime library at run time
+# from a path the app names (scripts/fetch-models.sh fetches it). Lowest API level the code
+# needs, so older runtimes load too.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic"] }
 
 [workspace.lints.rust]
 # `deny`, not `forbid`: forbid cannot be overridden per module. The one exception is the Windows
