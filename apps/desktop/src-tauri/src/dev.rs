@@ -41,6 +41,8 @@
 //! - `DIMO_DEV_TEMPLATE=<path>`: "choose template file" of the spreadsheet template card skips
 //!   the open dialog and reads this file (A.24). The filled copy is written into
 //!   `DIMO_DEV_EXPORT_DIR`.
+//! - `DIMO_DEV_IMPORT_TEMPLATES=<path>`: "import template pack" skips the open dialog and reads
+//!   this pack file. Exporting a pack writes into `DIMO_DEV_EXPORT_DIR` (A.22).
 //! - `DIMO_DEV_HOME=<dir>`: the cache, data, config and log folders of the app (tiles,
 //!   autosave, `settings.json`, `dimo.log`) are `cache`, `data`, `config` and `logs` below this
 //!   folder instead of the user's, so a scripted run neither reads nor changes the settings of
@@ -123,6 +125,16 @@ pub fn dev_new_drawing() -> Option<PathBuf> {
 pub fn dev_import_profile() -> Option<PathBuf> {
     if cfg!(debug_assertions) {
         var("DIMO_DEV_IMPORT_PROFILE").map(PathBuf::from)
+    } else {
+        None
+    }
+}
+
+/// Debug builds started with `DIMO_DEV_IMPORT_TEMPLATES`: importing a report template pack
+/// skips the open dialog and reads this file (A.22).
+pub fn dev_import_templates() -> Option<PathBuf> {
+    if cfg!(debug_assertions) {
+        var("DIMO_DEV_IMPORT_TEMPLATES").map(PathBuf::from)
     } else {
         None
     }

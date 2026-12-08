@@ -1,0 +1,1 @@
+A folder without template.toml: the UI script expects it in the list as a folder that cannot be used.

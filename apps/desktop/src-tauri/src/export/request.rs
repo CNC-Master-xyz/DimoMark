@@ -12,7 +12,7 @@ use crate::ipc::{CommandError, JobId};
 use crate::settings::PdfBalloons;
 
 /// An export the user asked for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub struct ExportRequest {
     /// What to export.
@@ -29,6 +29,10 @@ pub struct ExportRequest {
     pub issued: bool,
     /// After a successful job, open the written file with the system default application.
     pub open_after: bool,
+    /// Id of the report template set of the user to render a report with (A.22, FR-EXP-07);
+    /// `null` is the bundled set, and so is an id that is not installed. Ignored by the drawing
+    /// and list exports.
+    pub template: Option<String>,
 }
 
 impl ExportRequest {
@@ -132,6 +136,7 @@ mod tests {
             blank_columns: 4,
             issued: false,
             open_after: false,
+            template: None,
         };
         assert_eq!(request.render_options().balloons, BalloonMode::Annotations);
     }

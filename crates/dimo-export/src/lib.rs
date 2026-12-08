@@ -76,6 +76,40 @@ pub fn preselected_report(templates: &[String]) -> Option<ReportDocument> {
     templates.iter().find_map(|name| report_of_template(name))
 }
 
+/// The report template a profile asks for (FR-SET-01, FR-EXP-07), see [`profile_report`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProfileReport {
+    /// The user template set to use; `None` for the bundled one.
+    pub template: Option<String>,
+    /// The document to select.
+    pub document: ReportDocument,
+    /// The user template set the profile names but that is not installed; the bundled set
+    /// is used instead, with this as the reason for the notice.
+    pub missing: Option<String>,
+}
+
+/// The report a profile's template list asks for. An entry is the name of a document of the
+/// bundled set (`inspection-report`) or `<template id>/<document>` for a document of a user
+/// template set (`acme-forms/first-article`). The first entry that names a document this build
+/// knows decides. If it names a user set that is not in `installed`, the bundled set is used
+/// for that document and the missing id is reported (never an error: a profile written on
+/// another computer must still work). Entries that name no known document are skipped.
+pub fn profile_report(templates: &[String], installed: &[String]) -> Option<ProfileReport> {
+    templates.iter().find_map(|entry| {
+        let (id, name) = match entry.split_once('/') {
+            Some((id, name)) => (Some(id), name),
+            None => (None, entry.as_str()),
+        };
+        let document = report_of_template(name)?;
+        let present = id.is_none_or(|id| installed.iter().any(|known| known == id));
+        Some(ProfileReport {
+            template: id.filter(|_| present).map(str::to_owned),
+            document,
+            missing: id.filter(|_| !present).map(str::to_owned),
+        })
+    })
+}
+
 /// What to export.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -362,9 +396,24 @@ fn report_options(
 }
 
 /// Step 1: builds the report or form model of a report export; nothing for other exports.
+/// Reports render with the bundled template set.
 pub fn prepare(source: &Source<'_>, options: RenderOptions) -> Result<Prepared, ExportError> {
+    prepare_with(source, options, None)
+}
+
+/// [`prepare`] with the template set of the user in place of the bundled one (FR-EXP-07); `None`
+/// is the bundled set. Ignored by the drawing and list exports.
+pub fn prepare_with(
+    source: &Source<'_>,
+    options: RenderOptions,
+    template: Option<&TemplateSet>,
+) -> Result<Prepared, ExportError> {
     let Some((document, _)) = options.format.report() else {
         return Ok(Prepared(Inner::Direct));
+    };
+    let template = match template {
+        Some(set) => set.clone(),
+        None => report_template()?,
     };
     if let Some(form) = FormKind::of(document) {
         let model = FormModel::build(
@@ -374,11 +423,11 @@ pub fn prepare(source: &Source<'_>, options: RenderOptions) -> Result<Prepared, 
                 ..FormOptions::new(form, options.language)
             },
         )?;
-        return Ok(Prepared(Inner::Form(Box::new(model), report_template()?)));
+        return Ok(Prepared(Inner::Form(Box::new(model), template)));
     }
     let kind = document.results_kind();
     let model = ReportModel::build(source.project, &report_options(source, options, kind))?;
-    Ok(Prepared(Inner::Report(Box::new(model), report_template()?)))
+    Ok(Prepared(Inner::Report(Box::new(model), template)))
 }
 
 impl Prepared {
@@ -476,7 +525,18 @@ pub fn render(
     options: RenderOptions,
     pdf: Option<&PdfEngine>,
 ) -> Result<Vec<u8>, ExportError> {
-    prepare(source, options)?.render(source, options, pdf)
+    render_with(source, options, None, pdf)
+}
+
+/// [`render`] with the template set of the user (FR-EXP-07); `None` is the bundled set. The
+/// bytes depend on the source, the options and the files of the set (FR-EXP-11).
+pub fn render_with(
+    source: &Source<'_>,
+    options: RenderOptions,
+    template: Option<&TemplateSet>,
+    pdf: Option<&PdfEngine>,
+) -> Result<Vec<u8>, ExportError> {
+    prepare_with(source, options, template)?.render(source, options, pdf)
 }
 
 #[cfg(test)]
@@ -556,6 +616,47 @@ mod tests {
             Some(ReportDocument::InitialSample)
         );
         assert_eq!(preselected_report(&list(&["acme/special"])), None);
+    }
+
+    /// FR-SET-01, FR-EXP-07: table driven fallback of a profile's template list.
+    #[test]
+    fn profiles_ask_for_user_templates_and_fall_back_to_the_bundled_one() {
+        let list = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+        let installed = list(&["acme-forms"]);
+        let report = |template: Option<&str>, document, missing: Option<&str>| {
+            Some(ProfileReport {
+                template: template.map(str::to_owned),
+                document,
+                missing: missing.map(str::to_owned),
+            })
+        };
+        let cases: Vec<(&str, Vec<String>, Option<ProfileReport>)> = vec![
+            ("empty list", list(&[]), None),
+            (
+                "bundled document",
+                list(&["check-sheet"]),
+                report(None, ReportDocument::CheckSheet, None),
+            ),
+            (
+                "installed user template",
+                list(&["acme-forms/first-article", "check-sheet"]),
+                report(Some("acme-forms"), ReportDocument::FirstArticle, None),
+            ),
+            (
+                "missing user template falls back to the bundled one",
+                list(&["gone/first-article", "check-sheet"]),
+                report(None, ReportDocument::FirstArticle, Some("gone")),
+            ),
+            (
+                "entries of unknown documents are skipped",
+                list(&["acme-forms/invoice", "acme/special", "initial-sample"]),
+                report(None, ReportDocument::InitialSample, None),
+            ),
+            ("only unknown entries", list(&["acme/special", "x"]), None),
+        ];
+        for (name, templates, expected) in cases {
+            assert_eq!(profile_report(&templates, &installed), expected, "{name}");
+        }
     }
 
     #[test]

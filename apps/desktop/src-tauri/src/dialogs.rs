@@ -39,6 +39,8 @@ pub enum DevOverride {
     ExportDir,
     /// `DIMO_DEV_TEMPLATE`: the spreadsheet template to fill.
     SpreadsheetTemplate,
+    /// `DIMO_DEV_IMPORT_TEMPLATES`: the template pack to import (A.22).
+    ImportTemplates,
 }
 
 impl DevOverride {
@@ -57,6 +59,7 @@ impl DevOverride {
                 let _ = std::fs::create_dir_all(&dir);
                 dir.join(suggested.unwrap_or_default())
             }),
+            Self::ImportTemplates => crate::dev::dev_import_templates(),
         }
     }
 }

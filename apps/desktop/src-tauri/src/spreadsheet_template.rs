@@ -59,7 +59,7 @@ impl TemplateState {
 /// Why a template was refused or an export did not happen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
-pub enum TemplateReason {
+pub enum SpreadsheetTemplateReason {
     /// Larger than 16 MiB.
     TooLarge,
     /// An old `.xls`, a macro workbook, a binary workbook or a file with a password.
@@ -82,7 +82,7 @@ pub enum TemplateReason {
     Failed,
 }
 
-impl TemplateReason {
+impl SpreadsheetTemplateReason {
     const fn of(error: &TemplateError) -> Self {
         match error {
             TemplateError::TooLarge => Self::TooLarge,
@@ -123,7 +123,7 @@ pub enum TemplateOpened {
     /// The file was refused; the template chosen before stays.
     Refused {
         /// Why, for the frontend to translate.
-        reason: TemplateReason,
+        reason: SpreadsheetTemplateReason,
         /// What is wrong, in English, naming the file: diagnostic text for the "Details" line.
         message: String,
     },
@@ -153,7 +153,7 @@ pub enum TemplateExported {
     /// Nothing was written.
     Refused {
         /// Why.
-        reason: TemplateReason,
+        reason: SpreadsheetTemplateReason,
         /// What is wrong, in English: diagnostic text for the "Details" line.
         message: String,
     },
@@ -188,7 +188,7 @@ fn read_template(state: &TemplateState, path: &Path) -> TemplateOpened {
     };
     if std::fs::metadata(path).is_ok_and(|m| m.len() > MAX_TEMPLATE_BYTES) {
         return refused(
-            TemplateReason::TooLarge,
+            SpreadsheetTemplateReason::TooLarge,
             "the file is larger than 16 MiB".to_owned(),
         );
     }
@@ -196,14 +196,14 @@ fn read_template(state: &TemplateState, path: &Path) -> TemplateOpened {
         Ok(bytes) => bytes,
         Err(error) => {
             return refused(
-                TemplateReason::Unreadable,
+                SpreadsheetTemplateReason::Unreadable,
                 format!("cannot read the file: {error}"),
             );
         }
     };
     let template = match Template::open(bytes) {
         Ok(template) => template,
-        Err(error) => return refused(TemplateReason::of(&error), error.to_string()),
+        Err(error) => return refused(SpreadsheetTemplateReason::of(&error), error.to_string()),
     };
     let scan = template.scan().clone();
     let info = TemplateInfo {
@@ -265,10 +265,16 @@ pub async fn export_spreadsheet_template(
         })
     };
     let Some((name, template_path, template)) = state(&app).current() else {
-        return refused(TemplateReason::NoTemplate, "no template is chosen");
+        return refused(
+            SpreadsheetTemplateReason::NoTemplate,
+            "no template is chosen",
+        );
     };
     if template.scan().blocked() {
-        return refused(TemplateReason::Blocked, "the template cannot be filled");
+        return refused(
+            SpreadsheetTemplateReason::Blocked,
+            "the template cannot be filled",
+        );
     }
     let stem = with_session(app.clone(), |_, session| {
         if session.is_open() {
@@ -292,7 +298,7 @@ pub async fn export_spreadsheet_template(
     };
     if same_target(&path, &template_path) {
         return refused(
-            TemplateReason::OverwritesTemplate,
+            SpreadsheetTemplateReason::OverwritesTemplate,
             "the target is the template file",
         );
     }
@@ -311,7 +317,7 @@ pub async fn export_spreadsheet_template(
             Err(error) => {
                 tracing::warn!("cannot fill the template {name}: {error}");
                 return Ok(TemplateExported::Refused {
-                    reason: TemplateReason::of(&error),
+                    reason: SpreadsheetTemplateReason::of(&error),
                     message: error.to_string(),
                 });
             }

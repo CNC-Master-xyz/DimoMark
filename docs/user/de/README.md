@@ -45,6 +45,7 @@ festgelegt" markiert; wähle eine im Feld **Allgemeintoleranz** des Reiters **St
 | [Tabellenvorlagen](spreadsheet-templates.md) | Das eigene Excel-Prüfblatt mit Platzhaltern ausfüllen: Projekt- und Teilewerte, Schriftfeld, eine Zeile je Merkmal, Ergebnisse je Teil |
 | [QIF-Prüfpläne und -Ergebnisse](qif.md) | Prüfplan oder Prüfplan mit Ergebnissen als QIF-Dokument exportieren, Ergebnisse aus einer QIF-Datei lesen, was abgedeckt ist und was nicht |
 | [Tastenkürzel](shortcuts.md) | Alle Tasten für macOS sowie Windows und Linux |
+| [Eigene Berichtsvorlagen](own-templates.md) | Vorlage wählen, Pakete importieren und exportieren, Vorlagenordner und Dateiformat, Profile, Kommandozeile |
 
 Drücke in der App jederzeit **?**, um die Tastenkürzel zu sehen.
 

@@ -16,7 +16,7 @@ import {
   type TemplateExported,
   type TemplateInfo,
   type TemplateOpened,
-  type TemplateReason,
+  type SpreadsheetTemplateReason,
 } from "$lib/ipc/bindings";
 import { callCommand, type Result } from "$lib/ipc/result";
 import { settingsStore } from "./settings.svelte";
@@ -30,7 +30,7 @@ export interface TemplateApi {
 
 /** A refusal: the reason and Rust's diagnostic text. */
 export interface TemplateRefusal {
-  reason: TemplateReason;
+  reason: SpreadsheetTemplateReason;
   message: string;
 }
 

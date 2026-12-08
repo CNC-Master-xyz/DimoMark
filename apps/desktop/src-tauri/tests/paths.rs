@@ -97,8 +97,9 @@ fn round_trip(tiles: &Arc<TileService>, folder: &Path) {
                 blank_columns: 4,
                 issued: false,
                 open_after: false,
+                template: None,
             };
-            let start = take_snapshot(&mut session, request).unwrap();
+            let start = take_snapshot(&mut session, &request).unwrap();
             let target = folder.join(format.file_name("Prüfteil 1"));
             run_steps(
                 &start.snapshot,

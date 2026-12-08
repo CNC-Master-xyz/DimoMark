@@ -45,6 +45,7 @@
     const sheet = projectStore.sheets[documentStore.sheet];
     return sheet ? { id: sheet.id, number: documentStore.sheet + 1 } : undefined;
   });
+  import { reportTemplates } from "$lib/report/report-templates.svelte";
 
   /** The Review area shows the drawing with the review queue and card (A.10). */
   const reviewing = $derived(view.current === "review");
@@ -85,6 +86,10 @@
       }
     })
     .follow();
+
+  // The report template set of the user: the remembered choice, and the template a profile
+  // names (A.22, FR-EXP-07).
+  reportTemplates.follow();
 
   onMount(() => {
     void appInfo.load();

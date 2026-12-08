@@ -48,6 +48,7 @@ export function currentView(): ReportView {
     kind: exportStore.document,
     language: prefs.language,
     blank_columns: prefs.blank_columns,
+    template: exportStore.template,
   };
 }
 

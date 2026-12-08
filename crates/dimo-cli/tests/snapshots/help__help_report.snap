@@ -15,5 +15,6 @@ Options:
       --language <LANGUAGE>            Language of the report: en or de [default: en]
       --blank-columns <BLANK_COLUMNS>  Blank result columns of a check sheet without samples, 1 to 10 [default: 3]
       --date <DATE>                    Report date `YYYY-MM-DD` for a project without one. Ignored when the project has a report date
+      --template-set <FOLDER_OR_PACK>  Render with your own report template set instead of the bundled one: a template folder or a pack file (`.dimopack`) with one set. `--template` still names the document, which the set must provide
   -o, --out <OUT>                      The file to write
   -h, --help                           Print help

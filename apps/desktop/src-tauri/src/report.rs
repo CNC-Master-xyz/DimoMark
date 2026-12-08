@@ -47,7 +47,7 @@ use dimo_core::Language;
 const OPEN_PREVIEWS: usize = 4;
 
 /// The report the Report tab shows or prints, with the options of a normal export.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub struct ReportView {
     /// The document: check sheet, inspection report, first article forms or initial sample
@@ -57,11 +57,14 @@ pub struct ReportView {
     pub language: Language,
     /// Blank result columns of a check sheet without samples, 1 to 10 (M3 decision 12).
     pub blank_columns: u8,
+    /// Id of the report template set of the user the report is made with (A.22, FR-EXP-07);
+    /// `null` is the bundled set, and so is an id that is not installed.
+    pub template: Option<String>,
 }
 
 impl ReportView {
     /// The export request of "Save copy" as PDF for this report.
-    pub const fn save_copy(self) -> ExportRequest {
+    pub fn save_copy(&self) -> ExportRequest {
         ExportRequest {
             format: ExportFormat::report_export(self.kind, ReportFormat::Pdf),
             language: self.language,
@@ -71,6 +74,7 @@ impl ReportView {
             blank_columns: self.blank_columns,
             issued: false,
             open_after: false,
+            template: self.template.clone(),
         }
     }
 }
@@ -91,15 +95,19 @@ pub fn issuable_reports() -> Vec<ReportDocument> {
 /// "Save copy" writes today.
 pub fn save_copy_snapshot(
     session: &AppSession,
-    view: ReportView,
+    view: &ReportView,
 ) -> Result<ExportSnapshot, CommandError> {
     Ok(session
         .export_snapshot(false)?
         .printed(view.save_copy().format, &session.issue_defaults()))
 }
 
-/// The PDF bytes of the preview of `view`, from [`save_copy_snapshot`].
-pub fn preview_bytes(snapshot: &ExportSnapshot, view: ReportView) -> Result<Vec<u8>, CommandError> {
+/// The PDF bytes of the preview of `view`, from [`save_copy_snapshot`]. The template set of the
+/// user is the snapshot's ([`dimo_export::Snapshot::with_template`]).
+pub fn preview_bytes(
+    snapshot: &ExportSnapshot,
+    view: &ReportView,
+) -> Result<Vec<u8>, CommandError> {
     render(snapshot, &view.save_copy(), None)
 }
 
@@ -130,14 +138,17 @@ pub async fn report_preview(
     app: AppHandle,
     view: ReportView,
 ) -> Result<DocumentInfo, CommandError> {
-    let (snapshot, stem) = with_session(app.clone(), move |_, session| {
-        Ok((save_copy_snapshot(session, view)?, session.file_stem()))
+    let template = crate::report_templates::resolve_in(&app, view.template.clone()).await?;
+    let (snapshot, stem) = with_session(app.clone(), {
+        let view = view.clone();
+        move |_, session| Ok((save_copy_snapshot(session, &view)?, session.file_stem()))
     })
     .await?;
+    let snapshot = snapshot.with_template(template);
     let tiles = tile_service(&app.state::<TileState>())?;
     let render_app = app.clone();
     crate::ipc::blocking(move || {
-        let bytes = preview_bytes(&snapshot, view)?;
+        let bytes = preview_bytes(&snapshot, &view)?;
         let doc = tiles.open_document(bytes)?;
         let name = view.save_copy().format.file_name(&stem);
         let info = DocumentInfo::of(doc.as_ref(), &name)?;
@@ -205,11 +216,12 @@ pub fn print_file_name(save_copy_name: &str, bytes: &[u8]) -> String {
 /// stored date, if any.
 pub fn print_snapshot(
     session: &mut AppSession,
-    view: ReportView,
+    view: &ReportView,
 ) -> Result<(String, ExportStart), CommandError> {
     let request = view.save_copy();
-    let start = take_snapshot(session, request)?;
-    Ok((request.format.file_name(&session.file_stem()), start))
+    let name = request.format.file_name(&session.file_stem());
+    let start = take_snapshot(session, &request)?;
+    Ok((name, start))
 }
 
 /// Writes the print file of `bytes` into `dir` (see [`print_file_name`]) unless a file of that
@@ -234,11 +246,16 @@ pub fn write_print_file(
 #[specta::specta]
 pub async fn print_report(app: AppHandle, view: ReportView) -> Result<String, CommandError> {
     let dir = print_dir(&app)?;
-    let (name, start) =
-        with_session(app.clone(), move |_, session| print_snapshot(session, view)).await?;
-    if let Some(patched) = start.date {
+    let template = crate::report_templates::resolve_in(&app, view.template.clone()).await?;
+    let (name, mut start) = with_session(app.clone(), {
+        let view = view.clone();
+        move |_, session| print_snapshot(session, &view)
+    })
+    .await?;
+    if let Some(patched) = start.date.take() {
         emit_patched(&app, patched);
     }
+    start.snapshot.template = template;
     let format = view.save_copy().format;
     crate::ipc::blocking(move || {
         let bytes = render(&start.snapshot, &view.save_copy(), None)?;
@@ -279,11 +296,13 @@ mod tests {
                 kind,
                 language: Language::De,
                 blank_columns: 5,
+                template: Some("acme-forms".into()),
             };
             let request = view.save_copy();
             assert_eq!(request.format.report(), Some((kind, ReportFormat::Pdf)));
             assert!(!request.issued && !request.open_after);
             assert_eq!((request.language, request.blank_columns), (Language::De, 5));
+            assert_eq!(request.template.as_deref(), Some("acme-forms"));
         }
     }
 

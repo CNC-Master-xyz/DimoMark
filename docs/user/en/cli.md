@@ -90,7 +90,8 @@ dimo report bracket.dimo --template inspection-report --format pdf --language de
 
 `--template` is `check-sheet`, `inspection-report`, `first-article` (first article inspection)
 or `initial-sample` (initial sample report), `--format` is `pdf` (default) or `xlsx`.
-The report is written as **Save copy** of the app does: it is not issued, so nothing is recorded in
+`--template-set <folder or pack>` renders with a template set of your own instead of the bundled
+one ([Your own report templates](own-templates.md)). The report is written as **Save copy** of the app does: it is not issued, so nothing is recorded in
 the project and the numbering is not locked. A report prints the report date of the project; a
 project without one needs `--date`, because the tool does not read the clock for it. Issuing a
 report from the command line is not available.

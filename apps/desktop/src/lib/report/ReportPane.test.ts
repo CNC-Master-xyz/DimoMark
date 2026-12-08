@@ -13,6 +13,9 @@ import { projectStore } from "$lib/stores/project.svelte";
 import { view } from "$lib/stores/view.svelte";
 import ReportPane from "./ReportPane.svelte";
 import { ReportViewStore } from "./report-view.svelte";
+import { ReportTemplateStore } from "./report-templates.svelte";
+import { BUNDLED, fakeTemplateApi, templates as templatesOf } from "./template-fixtures";
+import { DEFAULT_SETTINGS } from "$lib/stores/settings.svelte";
 
 const CHECKS: ReportChecks = {
   warnings: { draft_limits: true, open_results: true, limits_changed: false, unreviewed: true },
@@ -71,7 +74,12 @@ function render(checks: ReportChecks, kind: "check_sheet" | "inspection_report")
   exports.document = kind;
   target = document.createElement("div");
   document.body.append(target);
-  component = mount(ReportPane, { target, props: { store, exports } });
+  const templates = new ReportTemplateStore(fakeTemplateApi(templatesOf([BUNDLED])).api, {
+    settings: { current: DEFAULT_SETTINGS, update: () => Promise.resolve(true) },
+    exports,
+    project: { project: null, session: 0 },
+  });
+  component = mount(ReportPane, { target, props: { store, exports, templates } });
   flushSync();
   const root = target;
   const items = () =>

@@ -14,7 +14,7 @@
 //!   and date filled) and changes nothing before the write. After the write,
 //!   [`record_command`] locks, stores the printed info and records the file in one undo step.
 
-use dimo_core::{Command, LockReason, Project, ReportInfo, Sha256Hex};
+use dimo_core::{Command, LockReason, Project, ReportInfo, Sha256Hex, TemplateRef};
 use dimo_report::issue::{
     IssueDefaults, IssuedFile, date_to_store, issue_command, issued_info, printed_info,
 };
@@ -83,6 +83,7 @@ pub(crate) fn record_command(
     project: &Project,
     printed: &ReportInfo,
     format: ExportFormat,
+    template: Option<TemplateRef>,
     output_sha256: Sha256Hex,
 ) -> Result<Command, ExportError> {
     let (document, file_format) = format.report().ok_or(ExportError::NotAReport(format))?;
@@ -92,7 +93,10 @@ pub(crate) fn record_command(
     let file = IssuedFile {
         kind,
         format: file_format,
-        template: bundled_template_ref()?,
+        template: match template {
+            Some(template) => template,
+            None => bundled_template_ref()?,
+        },
         output_sha256,
     };
     Ok(issue_command(project, printed, file))
@@ -201,7 +205,7 @@ mod tests {
         let project = undated();
         let sha = Sha256Hex::of(b"file");
         assert!(matches!(
-            record_command(&project, &project.report_info, ExportFormat::Csv, sha),
+            record_command(&project, &project.report_info, ExportFormat::Csv, None, sha),
             Err(ExportError::NotAReport(ExportFormat::Csv))
         ));
         // Schema 5 has no issued record for the forms (FR-EXP-02, FR-EXP-03).
@@ -210,7 +214,7 @@ mod tests {
             ExportFormat::InitialSampleXlsx,
         ] {
             assert!(matches!(
-                record_command(&project, &project.report_info, form, sha),
+                record_command(&project, &project.report_info, form, None, sha),
                 Err(ExportError::NotIssuable(f)) if f == form
             ));
         }
@@ -218,6 +222,7 @@ mod tests {
             &project,
             &project.report_info,
             ExportFormat::InspectionReportPdf,
+            None,
             sha,
         )
         .unwrap();

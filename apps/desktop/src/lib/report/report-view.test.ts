@@ -4,7 +4,12 @@ import { previewTiles } from "./preview";
 import { ReportViewStore, type ReportViewApi } from "./report-view.svelte";
 import type { Result } from "$lib/ipc/result";
 
-const VIEW: ReportView = { kind: "inspection_report", language: "en", blank_columns: 3 };
+const VIEW: ReportView = {
+  kind: "inspection_report",
+  language: "en",
+  blank_columns: 3,
+  template: null,
+};
 
 const CHECKS: ReportChecks = {
   warnings: { draft_limits: false, open_results: true, limits_changed: false, unreviewed: false },

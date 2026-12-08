@@ -51,3 +51,10 @@ data, workbooks and byte identical renders; the PDF text of the forms is in
 
 Rendering is not cancellable inside Typst; a report of 300 rows by 10 samples takes about
 0.2 s in a release build (`spikes/typst-report/RESULTS.md`), so callers cancel between steps.
+
+User template sets (A.22, FR-EXP-07, FR-EXP-08): `TemplateSet::from_user_files` checks a set from
+outside with the limits of `MAX_*` and a `TemplateReason` for every refusal. `pack` reads and
+writes `.dimopack` files (a stored ZIP with fixed times, so equal sets give equal bytes).
+`library::TemplateLibrary` is the template folder: list, find, install, import, export, remove.
+`tests/user_templates.rs` holds the table of refusals, the determinism of folder, pack and copy,
+the error with file and line, and the sandbox for a user set.

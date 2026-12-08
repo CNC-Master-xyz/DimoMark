@@ -44,6 +44,7 @@ tolerance is marked "No tolerance defined"; choose one in the **General toleranc
 | [Spreadsheet templates](spreadsheet-templates.md) | Fill your own Excel check sheet with placeholders: project and part values, title block, one row per characteristic, results per part |
 | [QIF plans and results](qif.md) | Export the plan or the plan with results as a QIF document, read the results of a QIF file, what is and is not covered |
 | [Keyboard shortcuts](shortcuts.md) | Every key, for macOS and for Windows and Linux |
+| [Your own report templates](own-templates.md) | Choose a template, import and export packs, the template folder and file format, profiles, command line |
 
 Press **?** in the app at any time to see the keyboard shortcuts.
 

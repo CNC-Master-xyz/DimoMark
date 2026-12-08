@@ -1,4 +1,10 @@
-import type { Feature, Location, Problem, RowBlock, TemplateReason } from "./ipc/bindings";
+import type {
+  Feature,
+  Location,
+  Problem,
+  RowBlock,
+  SpreadsheetTemplateReason,
+} from "./ipc/bindings";
 import { m } from "./paraglide/messages.js";
 
 /**
@@ -10,7 +16,7 @@ import { m } from "./paraglide/messages.js";
 type Texts<T extends string> = Record<T, () => string>;
 
 /** Why a template file or an export was refused. */
-export const TEMPLATE_REASONS: Texts<TemplateReason> = {
+export const TEMPLATE_REASONS: Texts<SpreadsheetTemplateReason> = {
   too_large: m.template_reason_too_large,
   unsupported: m.template_reason_unsupported,
   not_spreadsheet: m.template_reason_not_spreadsheet,
@@ -36,7 +42,7 @@ export const TEMPLATE_FEATURES: Texts<Feature> = {
 };
 
 /** The reason of a refusal as text. */
-export function templateReasonText(reason: TemplateReason): string {
+export function templateReasonText(reason: SpreadsheetTemplateReason): string {
   return TEMPLATE_REASONS[reason]();
 }
 

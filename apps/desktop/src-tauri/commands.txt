@@ -143,3 +143,10 @@ replace_balloons
 # detection
 start_detection
 take_over_title_block
+
+# report templates
+report_templates
+import_report_templates
+export_report_template
+remove_report_template
+profile_report_template

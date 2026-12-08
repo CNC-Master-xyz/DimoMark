@@ -59,7 +59,7 @@ pub enum PdfBalloons {
 }
 
 /// The export options used last, offered again in the export view.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "snake_case")]
 pub struct ExportPreferences {
     /// Language of the characteristic list headers and of the reports (D-32).
@@ -79,6 +79,10 @@ pub struct ExportPreferences {
     pub first_article_format: ReportFormat,
     /// File format of the initial sample inspection report.
     pub initial_sample_format: ReportFormat,
+    /// Id of the report template set of the user that reports are made with (A.22, FR-EXP-07);
+    /// `null` is the bundled set. An id that is not installed (any more) falls back to the
+    /// bundled set, and the Report tab says so.
+    pub report_template: Option<String>,
 }
 
 impl Default for ExportPreferences {
@@ -92,6 +96,7 @@ impl Default for ExportPreferences {
             open_after_export: false,
             first_article_format: ReportFormat::Pdf,
             initial_sample_format: ReportFormat::Pdf,
+            report_template: None,
         }
     }
 }
@@ -296,6 +301,7 @@ mod tests {
                 open_after_export: true,
                 first_article_format: ReportFormat::Xlsx,
                 initial_sample_format: ReportFormat::Pdf,
+                report_template: Some("acme-forms".into()),
             },
             first_run_done: true,
             guide_open: true,

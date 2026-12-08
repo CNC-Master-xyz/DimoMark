@@ -21,9 +21,10 @@ pub fn render(
     request: &ExportRequest,
     engine: Option<&PdfEngine>,
 ) -> Result<Vec<u8>, CommandError> {
-    Ok(dimo_export::render(
+    Ok(dimo_export::render_with(
         &snapshot.source(),
         request.render_options(),
+        snapshot.template.as_ref(),
         engine,
     )?)
 }
@@ -95,7 +96,7 @@ pub fn write_file(path: &Path, bytes: &[u8]) -> Result<(), CommandError> {
 /// ([`AppSession::begin_export`]).
 pub fn take_snapshot(
     session: &mut AppSession,
-    request: ExportRequest,
+    request: &ExportRequest,
 ) -> Result<ExportStart, CommandError> {
     session.begin_export(request.format, request.issued)
 }

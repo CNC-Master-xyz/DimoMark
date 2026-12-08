@@ -26,6 +26,7 @@ fn reports_and_lists_render_the_same_bytes_twice() {
         project: fixture::project(),
         modified: Timestamp::parse("2026-10-13T08:00:00Z").unwrap(),
         drawing: None,
+        template: None,
     }
     .printed(ExportFormat::CheckSheetPdf, &defaults());
     let source = snapshot.source();

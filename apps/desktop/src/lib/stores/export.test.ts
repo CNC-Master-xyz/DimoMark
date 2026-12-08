@@ -80,6 +80,7 @@ describe("export store (T1.9)", () => {
         blank_columns: 3,
         issued: true,
         open_after: false,
+        template: null,
       },
     ]);
     expect(store.job("csv")).toEqual({ state: "running", fraction: 0 });

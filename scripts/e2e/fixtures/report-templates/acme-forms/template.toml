@@ -1,0 +1,11 @@
+# A small template set of the user for the UI script report-templates.json (A.22).
+id = "acme-forms"
+version = 3
+
+[[documents]]
+name = "inspection-report"
+main = "main.typ"
+
+[[documents]]
+name = "check-sheet"
+main = "main.typ"

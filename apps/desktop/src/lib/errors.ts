@@ -114,6 +114,10 @@ const EXPORT: Texts<ExportReason> = {
   list_failed: m.error_export_list_failed,
   wrong_extension: m.error_export_wrong_extension,
   open_failed: m.error_export_open_failed,
+  template_invalid: m.error_export_template_invalid,
+  template_no_document: m.error_export_template_no_document,
+  template_pack_invalid: m.error_export_template_pack_invalid,
+  template_folder_failed: m.error_export_template_folder_failed,
 };
 
 const RECENT: Texts<RecentReason> = {

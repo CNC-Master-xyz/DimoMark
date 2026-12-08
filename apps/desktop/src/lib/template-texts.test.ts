@@ -32,7 +32,9 @@ const AT = { sheet: "Check", cell: "B7" };
 
 describe("spreadsheet template texts (FR-EXP-05, A.24)", () => {
   it("translates exactly the reasons and features Rust defines", () => {
-    expect(Object.keys(TEMPLATE_REASONS).sort()).toEqual(literals("TemplateReason").sort());
+    expect(Object.keys(TEMPLATE_REASONS).sort()).toEqual(
+      literals("SpreadsheetTemplateReason").sort(),
+    );
     expect(Object.keys(TEMPLATE_FEATURES).sort()).toEqual(literals("Feature").sort());
   });
 

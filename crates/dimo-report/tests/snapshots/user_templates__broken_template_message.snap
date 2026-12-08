@@ -1,0 +1,5 @@
+---
+source: crates/dimo-report/tests/user_templates.rs
+expression: "error.to_string().replace(|c: char| c.is_ascii_digit(), \"#\")"
+---
+report template error: inspection-report.typ:###:##: unclosed delimiter

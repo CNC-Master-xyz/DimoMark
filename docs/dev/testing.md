@@ -178,6 +178,19 @@ as `sample-project_qif-results.qif`). It exports the plan and the plan with resu
 matched by name, two new parts), undoes it, and opens the exported file, which must match every
 cell by the ids written into it (`unchanged` 48, nothing to import).
 
+The UI script `scripts/e2e/report-templates.json` (A.22) runs by hand too. Copy the folders of
+`scripts/e2e/fixtures/report-templates/` into `<DIMO_DEV_HOME>/config/report-templates/` (one
+usable set `acme-forms` and one folder without `template.toml`), and start the app with
+`DIMO_DEV_HOME`, `DIMO_DEV_EXPORT_DIR=<dir>` and
+`DIMO_DEV_IMPORT_TEMPLATES=<dir>/acme-forms.dimopack` (the pack the script itself exports, so the
+import reads it back). The script chooses the own template and saves the inspection report, asks
+for the first article forms, which the set does not have, switches back, exports, removes and
+imports the pack twice and removes the chosen set. Read the `report_templates` section of the
+report lines (`listed`, `chosen`, `selected`, `missing`, `notice`, `preview_error`) and the
+`alerts` lines. The PDF of the own template must contain "Acme inspection form"
+(`cargo run -p dimo-pdf --example text_runs -- <file.pdf> 0`), the check sheet of the bundled
+template must not.
+
 The last check makes sure the dev server never reloaded the page during the run.
 
 The review queue (A.10) has its own script, not yet part of the smoke test: `review.json` with
