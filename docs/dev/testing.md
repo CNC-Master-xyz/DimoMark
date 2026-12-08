@@ -155,8 +155,8 @@ report (applied name, the settings the project holds, markers, templates, the li
 
 The UI script `scripts/e2e/qif.json` (A.26, QIF) also runs by hand. Start it on the sample project
 with `DIMO_DEV_EXPORT_DIR=<dir>` and `DIMO_DEV_IMPORT_RESULTS=scripts/fixtures/results/by-name.qif;<dir>/<file>.qif`,
-where `<file>` is the QIF results file the script exports first (the name is also in the script,
-as `EXPORTED.qif`). It exports the plan and the plan with results, imports `by-name.qif` (items
+where `<file>` is the QIF results file the script exports first (`sample-project_qif-results.qif` for the sample project; the name is also in the script,
+as `sample-project_qif-results.qif`). It exports the plan and the plan with results, imports `by-name.qif` (items
 matched by name, two new parts), undoes it, and opens the exported file, which must match every
 cell by the ids written into it (`unchanged` 48, nothing to import).
 

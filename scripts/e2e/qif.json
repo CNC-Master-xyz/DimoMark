@@ -5,10 +5,10 @@
   { "report": "sample open" },
 
   { "mark": "export: the plan and the plan with results" },
-  { "show": "export" },
+  { "show": "file:export" },
   { "wait": 400 },
   { "button": "Export QIF plan…" },
-  { "until": { "exports": [{}, {}, {}, { "format": "qif_plan", "state": "done" }] } },
+  { "until": { "exports": [{}, {}, {}, { "format": "qif_plan", "state": "done" }, {}] } },
   { "button": "Export QIF results…" },
   { "until": { "exports": [{}, {}, {}, {}, { "format": "qif_results", "state": "done" }] } },
   { "report": "exported" },
@@ -29,7 +29,7 @@
 
   { "mark": "import: the file this app exported, matched by its ids, every cell unchanged" },
   { "button": "Import results…" },
-  { "until": { "import": { "open": true, "file": "EXPORTED.qif", "unmatched": 0, "results": 0 } } },
+  { "until": { "import": { "open": true, "file": "sample-project_qif-results.qif", "unmatched": 0, "results": 0 } } },
   { "report": "preview round trip" },
   { "button": "Cancel" },
   { "until": { "import": { "open": false } } },
