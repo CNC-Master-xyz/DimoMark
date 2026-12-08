@@ -1491,5 +1491,11 @@
   "tpl_problem_pack_invalid": "the file is not a valid pack",
   "tpl_problem_pack_empty": "the pack contains no template",
   "tpl_export_named": "Export pack: {name}",
-  "tpl_remove_named": "Remove: {name}"
+  "tpl_remove_named": "Remove: {name}",
+  "options_ocr": "Text recognition (OCR)",
+  "options_ocr_switch": "Read sheets without PDF text with OCR (experimental)",
+  "options_ocr_hint": "Detect then reads scans, photos and PDF pages with text as curves by optical character recognition. Experimental: OCR misreads characters, so check every proposal against the drawing. Everything runs on this computer.",
+  "options_ocr_folder": "Folder for the OCR files: {folder}",
+  "options_ocr_missing": "Missing in the folder: {files}. Until they are there, Detect reads PDF text only.",
+  "detect_sheet_ocr": "Sheet {number} was read by OCR (experimental). Check every proposal of this sheet against the drawing."
 }

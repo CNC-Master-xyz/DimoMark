@@ -49,6 +49,7 @@ async function setup(stored: Partial<AppSettings> = { guide_open: true, first_ru
     settings,
     os_user_name: "anna",
     first_run_pending: !settings.first_run_done,
+    ocr: { built: false, allowed: true, folder: "", missing: [] },
   });
   const sent: AppSettings[] = [];
   const settings = new SettingsStore({

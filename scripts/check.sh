@@ -14,6 +14,8 @@ if [[ -f Cargo.toml ]]; then
   cargo fmt --all -- --check
   step "cargo clippy"
   cargo clippy --workspace --all-targets -- -D warnings
+  # A.30: the experimental OCR feature compiles without network (ort with load-dynamic).
+  cargo clippy --workspace --all-targets --features dimo-desktop/ocr,dimo-detect/ocr -- -D warnings
   # Before the long test run: committed generated files match the code (seconds instead of
   # half an hour into `cargo test`). Fix a failure with ./scripts/regen.sh and review the diff.
   step "generated files"

@@ -91,10 +91,16 @@ describe("Options (M3 decision 21)", () => {
           settings: DEFAULT_SETTINGS,
           os_user_name: "anna",
           first_run_pending: false,
+          ocr: { built: false, allowed: true, folder: "", missing: [] },
         }),
       set: (settings) => {
         sent.push(settings);
-        const data: SettingsView = { settings, os_user_name: "anna", first_run_pending: false };
+        const data: SettingsView = {
+          settings,
+          os_user_name: "anna",
+          first_run_pending: false,
+          ocr: { built: false, allowed: true, folder: "", missing: [] },
+        };
         return Promise.resolve({ status: "ok", data });
       },
     });
@@ -122,5 +128,57 @@ describe("Options (M3 decision 21)", () => {
       "Balloons in the PDF",
       "Open the file after exporting",
     ]);
+  });
+
+  function ocrStore(ocr: SettingsView["ocr"], enabled = false): [SettingsStore, AppSettings[]] {
+    const sent: AppSettings[] = [];
+    const data = (settings: AppSettings): SettingsView => ({
+      settings,
+      os_user_name: "anna",
+      first_run_pending: false,
+      ocr,
+    });
+    const store = new SettingsStore({
+      get: () => Promise.resolve(data({ ...DEFAULT_SETTINGS, ocr: enabled })),
+      set: (settings) => {
+        sent.push(settings);
+        return Promise.resolve({ status: "ok", data: data(settings) });
+      },
+    });
+    return [store, sent];
+  }
+
+  it("hides the OCR switch unless the build has OCR and the policy allows it (A.30)", async () => {
+    for (const ocr of [
+      { built: false, allowed: true, folder: "", missing: [] },
+      { built: true, allowed: false, folder: "C:/ocr", missing: [] },
+    ]) {
+      const [store] = ocrStore(ocr);
+      await store.load();
+      render(OptionsPane, { settingsStore: store });
+      expect(target.querySelector("[data-testid='options-ocr']")).toBeNull();
+      if (component) void unmount(component);
+      component = null;
+      target.remove();
+    }
+  });
+
+  it("offers OCR as experimental, off by default, and names missing files (A.30)", async () => {
+    const ocr = { built: true, allowed: true, folder: "C:/ocr", missing: ["det.onnx"] };
+    const [store, sent] = ocrStore(ocr);
+    await store.load();
+    render(OptionsPane, { settingsStore: store });
+    const section = target.querySelector("[data-testid='options-ocr']");
+    expect(section?.textContent).toContain("experimental");
+    expect(section?.textContent).toContain("C:/ocr");
+    // Off by default: the missing files are not a warning yet.
+    expect(section?.textContent).not.toContain("det.onnx");
+    const box = section?.querySelector<HTMLInputElement>("input[type=checkbox]");
+    expect(box?.checked).toBe(false);
+    box?.click();
+    await tick();
+    flushSync();
+    expect(sent.at(-1)?.ocr).toBe(true);
+    expect(section?.textContent).toContain("det.onnx");
   });
 });

@@ -40,13 +40,39 @@ Was sie in dieser Version nicht liest:
 
 - **Scans, Fotos und Text als Kurven.** Sie haben keinen PDF-Text, und der Dialog sagt für jedes
   solche Blatt, dass die Erkennung in dieser Version PDF-Text braucht. Setze ihre Ballons von
-  Hand.
+  Hand oder versuche die experimentelle Texterkennung unten.
 - **Gezeichnete Symbole**, zum Beispiel Oberflächensymbole oder Schweißsymbole. Die Zahl neben
   einem Oberflächensymbol kann allein vorgeschlagen werden, als Maß ohne Toleranz. Lehne sie ab
   oder ändere sie auf der Überprüfungskarte.
 
 Die Erkennung kann sich verlesen. Prüfe jeden Vorschlag auf der Zeichnung, bevor du ihn
 übernimmst: Die Liste zeigt die unsichersten Vorschläge zuerst.
+
+### Texterkennung (OCR, experimentell)
+
+Ein Build von DimoMark mit Texterkennung kann Blätter ohne PDF-Text lesen: Scans, Fotos und
+PDF-Seiten, deren Text als Kurven gezeichnet ist. Der Standard-Build hat keine Texterkennung. Wo
+ein Build sie hat, ist sie aus, bis du in den [Optionen](settings.md#texterkennung-ocr-experimentell)
+**Blätter ohne PDF-Text mit OCR lesen** einschaltest. Alles läuft auf deinem Computer.
+
+Mit dem Schalter liest die Erkennung jedes Blatt ohne PDF-Text per OCR und schlägt vor, was sie
+findet, so wie auf einem Blatt mit PDF-Text. Scans werden vorher gerade gerichtet und gesäubert.
+Der Dialog sagt für jedes solche Blatt, dass OCR es gelesen hat. Was du erwarten kannst:
+
+- OCR verliest Zeichen, zum Beispiel 0 und O, 1 und l oder ein Toleranzzeichen. Ein Vorschlag aus
+  OCR ist nie sicherer, als die Zeichenerkennung war, deshalb stehen diese Vorschläge früh in der
+  Liste. Prüfe jeden auf der Zeichnung.
+- Rahmen, Fahnen und Tabellenlinien werden auf Scans nicht gefunden. Eine Zahl, die allein steht,
+  bekommt eine niedrige Sicherheit.
+- Kopfstehender Text wird nur in senkrechten Zeilen richtig gelesen. Kopfstehender waagerechter
+  Text kommt verdreht heraus.
+- Eine Textzeile, die länger als etwa 40 mm ist, kann fehlen, wo das Blatt in Teilen gelesen wird
+  (große Blätter werden in überlappenden Quadraten von etwa 17 cm gelesen).
+- Die Abdeckung zeigt keinen OCR-Text.
+- Eine PDF-Seite mit Text als Kurven liest OCR als Ganzes. Den wenigen PDF-Text, den eine solche
+  Seite haben kann, nutzt die Erkennung nicht.
+- Ein Blatt, das OCR nicht lesen kann, behält die Zeile, dass PDF-Text gebraucht wird. Der Grund
+  steht in der Protokolldatei.
 
 ### Das Schriftfeld
 

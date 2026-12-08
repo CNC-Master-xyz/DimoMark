@@ -310,6 +310,8 @@ mod tests {
                 "first_run_done",
                 "guide_open",
                 "locale",
+                // OCR switch (A.30), no personal data.
+                "ocr",
                 "theme",
                 "user_name"
             ],

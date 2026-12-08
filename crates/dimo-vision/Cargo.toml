@@ -8,7 +8,24 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# The ONNX OCR engine (A.30, experimental). Off by default: the default build has no ort.
+ocr = ["dep:ort"]
+
 [dependencies]
+dimo-core.workspace = true
+# Gray images of the OCR input. Already in the workspace (R.19).
+image.workspace = true
+# Model manifest and its checksums (D-04, D-40). All three are in the workspace already.
+serde.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+tracing.workspace = true
+ort = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

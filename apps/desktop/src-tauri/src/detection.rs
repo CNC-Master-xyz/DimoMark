@@ -23,7 +23,10 @@
 //! follow a new general tolerance (M3 decision 22).
 //!
 //! A photo or scan has no text layer: the run then finds nothing, and the summary says per
-//! sheet that it has no text. Detection needs PDF text in this version (OCR is A.30).
+//! sheet that it has no text. With OCR on (A.30, experimental, [`crate::ocr`]) such sheets and
+//! PDF sheets without text are read by OCR instead ([`dimo_detect::ocr_sheet`]); their
+//! proposals carry the OCR text source and a lower confidence, and the summary marks the
+//! sheet. A sheet OCR cannot read is reported as a sheet without text; the job goes on.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -33,12 +36,14 @@ use dimo_core::{Command, DrawingSource, Project, SheetId};
 use dimo_detect::pipeline::UncoveredReason;
 use dimo_detect::{
     DetectedTitleBlock, DocumentContext, DocumentDetection, DocumentError, DocumentSheet,
-    OfferedSetting, TakeOver, balloon_size, detect_document, detected_title_block, document_sheets,
-    existing_regions, offered_settings, take_over_command,
+    OcrSettings, OcrText, OfferedSetting, PreparedSheet, TakeOver, apply_ocr, balloon_size,
+    detect_document, detect_prepared, detected_title_block, document_sheets, existing_regions,
+    ocr_sheet, offered_settings, prepare_ocr_sheet, read_sheet, take_over_command,
 };
-use dimo_pdf::Document;
 use dimo_pdf::tiles::TileService;
+use dimo_pdf::{Document, RasterSource};
 use dimo_tolerance::TableSet;
+use dimo_vision::{OcrEngine, OcrError};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager};
@@ -83,9 +88,11 @@ pub struct SheetResult {
     /// The line work of the sheet was cut off at the limit of the PDF reader: frames and flag
     /// notes may be missing.
     pub truncated: bool,
-    /// False for a sheet without PDF text (photo, scan, text as curves): detection found
-    /// nothing there.
+    /// False for a sheet without text to read: no PDF text (photo, scan, text as curves) and
+    /// no OCR. Detection found nothing there.
     pub has_text: bool,
+    /// The text of the sheet was read by OCR (A.30, experimental).
+    pub ocr: bool,
 }
 
 /// What the title block of the drawing offers after a run (FR-DOC-08). Nothing of it is in the
@@ -165,6 +172,11 @@ pub struct DetectionBasis {
     pub project: Project,
     /// The drawing; `None` for a photo or scan.
     pub document: Option<Arc<Document>>,
+    /// The drawing as the tile service draws it, PDF or image; what OCR reads.
+    pub source: Option<Arc<dyn RasterSource>>,
+    /// The OCR engine, if OCR is on and loaded ([`crate::ocr::OcrState::engine`]). `None`
+    /// keeps detection to PDF text.
+    pub ocr: Option<Arc<dyn OcrEngine>>,
     /// The sheets of the run, with their balloons.
     pub sheets: Vec<DocumentSheet>,
     /// Custom tolerance tables of the project as (id, file text).
@@ -225,9 +237,12 @@ pub fn basis(
             })?)
         }
     };
+    let source = session.drawing_key().and_then(|key| tiles.source(&key));
     Ok(DetectionBasis {
         project: project.clone(),
         document,
+        source,
+        ocr: None,
         sheets,
         custom_tables: session.custom_tables()?,
         stamp,
@@ -252,32 +267,7 @@ pub fn detect(
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(f64, &str),
 ) -> Result<Detected, JobStop> {
-    let Some(document) = &basis.document else {
-        // A photo or scan: no text to read (OCR comes with A.30).
-        return Ok(Detected {
-            command: None,
-            summary: DetectionSummary {
-                added: 0,
-                links: 0,
-                unmatched_flags: 0,
-                sheets: basis
-                    .sheets
-                    .iter()
-                    .map(|s| SheetResult {
-                        sheet: s.id,
-                        number: count(s.index + 1),
-                        added: 0,
-                        skipped_existing: 0,
-                        uncovered: 0,
-                        truncated: false,
-                        has_text: false,
-                    })
-                    .collect(),
-                title_block: None,
-            },
-            blocks: Vec::new(),
-        });
-    };
+    let ocr = basis.ocr.as_deref().zip(basis.source.as_deref());
     let project = &basis.project;
     let interpreter =
         crate::recognition::settings_interpreter(&project.settings.tolerance, &basis.custom_tables);
@@ -294,47 +284,180 @@ pub fn detect(
         balloon_size: balloon_size(project),
         ..DocumentContext::new(interpreter.as_ref(), proposal_job(project))
     };
-    let found = detect_document(
-        document,
-        &basis.sheets,
-        &context,
-        &mut |p| {
-            #[allow(clippy::cast_precision_loss, reason = "a few sheets")]
-            let fraction = p.done() as f64 / p.total().max(1) as f64;
-            let step = match p.step {
-                dimo_detect::DetectStep::Read => "read",
-                dimo_detect::DetectStep::Detect => "detect",
-            };
-            progress(fraction, step);
-        },
-        &|| cancel.load(Ordering::SeqCst),
-    )
-    .map_err(|error| match error {
+    let mut report = |p: dimo_detect::DetectProgress| {
+        #[allow(clippy::cast_precision_loss, reason = "a few sheets")]
+        let fraction = p.done() as f64 / p.total().max(1) as f64;
+        let step = match p.step {
+            dimo_detect::DetectStep::Read => "read",
+            dimo_detect::DetectStep::Detect => "detect",
+        };
+        progress(fraction, step);
+    };
+    let cancelled = || cancel.load(Ordering::SeqCst);
+    let stop = |error| match error {
         DocumentError::Cancelled => JobStop::Cancelled,
         DocumentError::Pdf { source, .. } => JobStop::Failed(source.into()),
-    })?;
-    Ok(detected(&found))
+    };
+    let (found, read_by_ocr) = match (ocr, &basis.document) {
+        (Some((engine, source)), document) => {
+            let input = OcrInput {
+                engine,
+                source,
+                document: document.as_deref(),
+            };
+            let (prepared, texts) =
+                read_with_ocr(basis, &input, &context, &mut report, &cancelled)?;
+            let mut found =
+                detect_prepared(&prepared, &context, &mut report, &cancelled).map_err(stop)?;
+            for (outcome, text) in found.sheets.iter_mut().zip(&texts) {
+                if let Some(text) = text {
+                    apply_ocr(outcome, text);
+                }
+            }
+            (found, texts.iter().map(Option::is_some).collect())
+        }
+        (None, Some(document)) => {
+            let found = detect_document(document, &basis.sheets, &context, &mut report, &cancelled)
+                .map_err(stop)?;
+            let none = vec![false; found.sheets.len()];
+            (found, none)
+        }
+        // A photo or scan without OCR: no text to read.
+        (None, None) => return Ok(no_text(basis)),
+    };
+    Ok(detected(&found, &read_by_ocr))
 }
 
-/// The command, summary and title blocks of a finished run.
-fn detected(found: &DocumentDetection) -> Detected {
+/// The result of a run on a drawing without text to read: a photo or scan without OCR.
+fn no_text(basis: &DetectionBasis) -> Detected {
+    Detected {
+        command: None,
+        summary: DetectionSummary {
+            added: 0,
+            links: 0,
+            unmatched_flags: 0,
+            sheets: basis
+                .sheets
+                .iter()
+                .map(|s| SheetResult {
+                    sheet: s.id,
+                    number: count(s.index + 1),
+                    added: 0,
+                    skipped_existing: 0,
+                    uncovered: 0,
+                    truncated: false,
+                    has_text: false,
+                    ocr: false,
+                })
+                .collect(),
+            title_block: None,
+        },
+        blocks: Vec::new(),
+    }
+}
+
+/// What [`read_with_ocr`] reads from.
+struct OcrInput<'a> {
+    engine: &'a dyn OcrEngine,
+    source: &'a dyn RasterSource,
+    document: Option<&'a Document>,
+}
+
+/// Step 1 of a run with OCR (A.30): sheets with PDF text are read as before, the others by
+/// OCR. A sheet OCR cannot read gets no text (logged); a cancel stops the run. Returns the
+/// read sheets and, per sheet, the OCR text if it was read by OCR.
+fn read_with_ocr(
+    basis: &DetectionBasis,
+    input: &OcrInput<'_>,
+    context: &DocumentContext<'_>,
+    progress: &mut dyn FnMut(dimo_detect::DetectProgress),
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(Vec<PreparedSheet>, Vec<Option<OcrText>>), JobStop> {
+    let sheets = basis.sheets.len();
+    let mut prepared = Vec::with_capacity(sheets);
+    let mut texts = Vec::with_capacity(sheets);
+    for (position, sheet) in basis.sheets.iter().enumerate() {
+        if cancelled() {
+            return Err(JobStop::Cancelled);
+        }
+        let kind = input
+            .source
+            .sheet_kind(sheet.index)
+            .map_err(|e| JobStop::Failed(e.into()))?;
+        let pdf_text = input.document.filter(|_| kind == SheetKind::VectorText);
+        if let Some(document) = pdf_text {
+            let read =
+                read_sheet(document, sheet, context).map_err(|e| JobStop::Failed(e.into()))?;
+            prepared.push(read);
+            texts.push(None);
+        } else {
+            let size = input
+                .source
+                .sheet_size(sheet.index)
+                .map_err(|e| JobStop::Failed(e.into()))?;
+            let settings = OcrSettings::for_kind(kind);
+            let text = match ocr_sheet(
+                input.source,
+                sheet.index,
+                input.engine,
+                &settings,
+                cancelled,
+            ) {
+                Ok(text) => Some(text),
+                Err(OcrError::Cancelled) => return Err(JobStop::Cancelled),
+                Err(error) => {
+                    tracing::warn!(sheet = sheet.index + 1, "OCR failed: {error}");
+                    None
+                }
+            };
+            let empty = OcrText {
+                engine: input.engine.name().to_owned(),
+                model_version: input.engine.model_version().to_owned(),
+                lines: Vec::new(),
+                skew: 0.0,
+            };
+            prepared.push(prepare_ocr_sheet(
+                sheet.clone(),
+                size,
+                text.as_ref().unwrap_or(&empty),
+                context,
+            ));
+            texts.push(text);
+        }
+        progress(dimo_detect::DetectProgress {
+            step: dimo_detect::DetectStep::Read,
+            sheet: position,
+            sheets,
+        });
+    }
+    Ok((prepared, texts))
+}
+
+/// The command, summary and title blocks of a finished run. `read_by_ocr` says per sheet
+/// whether its text came from OCR.
+fn detected(found: &DocumentDetection, read_by_ocr: &[bool]) -> Detected {
     let sheets = found
         .sheets
         .iter()
-        .map(|s| SheetResult {
-            sheet: s.sheet,
-            number: count(s.index + 1),
-            added: count(s.result.proposals.len()),
-            skipped_existing: count(s.result.skipped_existing),
-            uncovered: count(
-                s.result
-                    .uncovered
-                    .iter()
-                    .filter(|u| u.reason == UncoveredReason::NotACallout)
-                    .count(),
-            ),
-            truncated: s.truncated,
-            has_text: s.layout.kind == SheetKind::VectorText,
+        .enumerate()
+        .map(|(position, s)| {
+            let ocr = read_by_ocr.get(position).copied().unwrap_or(false);
+            SheetResult {
+                sheet: s.sheet,
+                number: count(s.index + 1),
+                added: count(s.result.proposals.len()),
+                skipped_existing: count(s.result.skipped_existing),
+                uncovered: count(
+                    s.result
+                        .uncovered
+                        .iter()
+                        .filter(|u| u.reason == UncoveredReason::NotACallout)
+                        .count(),
+                ),
+                truncated: s.truncated,
+                has_text: ocr || s.layout.kind == SheetKind::VectorText,
+                ocr,
+            }
         })
         .collect();
     let blocks = found
@@ -468,9 +591,21 @@ pub async fn start_detection(app: AppHandle, scope: DetectionScope) -> Result<Jo
     let basis = with_session(app.clone(), move |_, session| basis(session, &tiles, scope)).await?;
     let job_app = app.clone();
     job::spawn(&app, "dimo-detect", move |id, cancel| {
+        let mut basis = basis;
+        // Loading the OCR engine reads the models: on the job thread, not in the command.
+        basis.ocr = ocr_engine(&job_app);
         let outcome = run_job(&job_app, &basis, id, cancel);
         emit(&job_app, &DetectionFinished { id, outcome });
     })
+}
+
+/// The OCR engine if the user turned OCR on and it may be used (A.30, [`crate::ocr`]).
+fn ocr_engine(app: &AppHandle) -> Option<Arc<dyn OcrEngine>> {
+    let settings = app.state::<crate::settings::SettingsState>();
+    let enabled = settings.get().ocr;
+    let config_dir = settings.config_dir();
+    app.state::<crate::ocr::OcrState>()
+        .engine(enabled, config_dir.as_deref())
 }
 
 fn run_job(
@@ -531,4 +666,217 @@ pub async fn take_over_title_block(
         Ok(taken)
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use dimo_core::confidence::Permille;
+    use dimo_core::geometry::{OrientedBox, Point, Rect, Size};
+    use dimo_core::{DrawingRevision, ProjectInfo, RevisionId, Sha256Hex, Sheet, Timestamp};
+    use dimo_pdf::{PdfError, RgbaImage, SourceKind};
+    use dimo_vision::fake::paint;
+    use dimo_vision::{FakeItem, FakeOcr, GrayImage, Recognized};
+
+    use super::*;
+
+    const SIZE: Size = Size {
+        width: 842.0,
+        height: 595.0,
+    };
+
+    /// Texts of the scan: text, center in sheet space, engine confidence.
+    const PRINTED: [(&str, f64, f64, u16); 3] = [
+        ("Ø12 H7", 120.0, 100.0, 960),
+        ("25 ±0.1", 400.0, 300.0, 500),
+        ("R5", 700.0, 450.0, 990),
+    ];
+
+    fn items() -> Vec<FakeItem> {
+        PRINTED
+            .iter()
+            .map(|&(text, x, y, confidence)| {
+                #[allow(clippy::cast_precision_loss, reason = "short texts")]
+                let width = 6.0 * text.chars().count() as f64;
+                FakeItem {
+                    text: text.to_owned(),
+                    region: OrientedBox {
+                        center: Point { x, y },
+                        size: Size {
+                            width,
+                            height: 10.0,
+                        },
+                        angle: 0.0,
+                    },
+                    confidence: Permille::saturating(confidence),
+                }
+            })
+            .collect()
+    }
+
+    /// A one sheet drawing that draws the items as the gray codes `FakeOcr` reads. It says it
+    /// is a PDF page with text as curves: such a page is read without scan cleaning, which
+    /// would turn the gray codes black (scans are covered in `dimo_detect::pipeline::ocr`).
+    #[derive(Debug)]
+    struct Scan {
+        hash: Sha256Hex,
+        items: Vec<FakeItem>,
+    }
+
+    impl RasterSource for Scan {
+        fn kind(&self) -> SourceKind {
+            SourceKind::Image
+        }
+        fn content_hash(&self) -> &Sha256Hex {
+            &self.hash
+        }
+        fn sheet_count(&self) -> usize {
+            1
+        }
+        fn sheet_size(&self, sheet: usize) -> Result<Size, PdfError> {
+            if sheet == 0 {
+                Ok(SIZE)
+            } else {
+                Err(PdfError::SheetOutOfRange {
+                    index: sheet,
+                    count: 1,
+                })
+            }
+        }
+        fn render_region(
+            &self,
+            sheet: usize,
+            region: Rect,
+            zoom: f64,
+        ) -> Result<RgbaImage, PdfError> {
+            self.sheet_size(sheet)?;
+            #[allow(
+                clippy::cast_sign_loss,
+                clippy::cast_possible_truncation,
+                reason = "test sizes"
+            )]
+            let (w, h) = (
+                (region.size.width * zoom).round() as u32,
+                (region.size.height * zoom).round() as u32,
+            );
+            // Into pixels of the region, then painted.
+            let local: Vec<FakeItem> = self
+                .items
+                .iter()
+                .map(|item| {
+                    let b = item.region;
+                    FakeItem {
+                        region: OrientedBox {
+                            center: Point {
+                                x: (b.center.x - region.origin.x) * zoom,
+                                y: (b.center.y - region.origin.y) * zoom,
+                            },
+                            size: Size {
+                                width: b.size.width * zoom,
+                                height: b.size.height * zoom,
+                            },
+                            angle: b.angle,
+                        },
+                        ..item.clone()
+                    }
+                })
+                .collect();
+            let gray: GrayImage = paint(w, h, &local);
+            let pixels = gray.pixels().flat_map(|p| [p.0[0], p.0[0], p.0[0], 255]);
+            Ok(RgbaImage::from_raw(w, h, pixels.collect()).unwrap())
+        }
+        fn sheet_kind(&self, _sheet: usize) -> Result<SheetKind, PdfError> {
+            Ok(SheetKind::VectorOutlined)
+        }
+    }
+
+    /// An engine that cannot read anything.
+    #[derive(Debug)]
+    struct Broken;
+
+    impl OcrEngine for Broken {
+        fn name(&self) -> &'static str {
+            "broken"
+        }
+        fn model_version(&self) -> &'static str {
+            "0"
+        }
+        fn detect(&self, _image: &GrayImage) -> Result<Vec<OrientedBox>, OcrError> {
+            Err(OcrError::Engine("no model".to_owned()))
+        }
+        fn recognize(
+            &self,
+            _image: &GrayImage,
+            _boxes: &[OrientedBox],
+        ) -> Result<Vec<Recognized>, OcrError> {
+            Err(OcrError::Engine("no model".to_owned()))
+        }
+    }
+
+    fn basis(ocr: Option<Arc<dyn OcrEngine>>) -> DetectionBasis {
+        let id = SheetId::from_uuid(uuid::Uuid::from_u128(1));
+        let sheet = Sheet::new(id, 0, SIZE, SheetKind::VectorOutlined);
+        let project = Project::new(
+            ProjectInfo::default(),
+            DrawingRevision {
+                id: RevisionId::from_uuid(uuid::Uuid::from_u128(2)),
+                label: String::new(),
+                file_name: "outlined.pdf".into(),
+                sha256: Sha256Hex::parse(&"0".repeat(64)).unwrap(),
+                source: DrawingSource::Pdf,
+                imported_at: Timestamp::parse("2026-01-01T00:00:00Z").unwrap(),
+                sheets: vec![sheet.clone()],
+            },
+        );
+        DetectionBasis {
+            project,
+            document: None,
+            source: Some(Arc::new(Scan {
+                hash: Sha256Hex::parse(&"1".repeat(64)).unwrap(),
+                items: items(),
+            })),
+            ocr,
+            sheets: vec![DocumentSheet::of(&sheet)],
+            custom_tables: Vec::new(),
+            stamp: ChangeStamp::TEST,
+        }
+    }
+
+    fn run(basis: &DetectionBasis) -> Detected {
+        detect(basis, &AtomicBool::new(false), &mut |_, _| {}).unwrap()
+    }
+
+    // A.30: a sheet without PDF text is read by OCR when the switch is on and the engine loads.
+    #[test]
+    fn a_sheet_without_pdf_text_is_read_by_ocr_when_an_engine_is_given() {
+        let engine: Arc<dyn OcrEngine> = Arc::new(FakeOcr::new(items()));
+        let found = run(&basis(Some(engine)));
+        let sheet = &found.summary.sheets[0];
+        assert!(sheet.ocr && sheet.has_text, "{sheet:?}");
+        assert_eq!(found.summary.added, 3, "{:?}", found.summary);
+        assert!(found.command.is_some());
+    }
+
+    #[test]
+    fn without_an_engine_a_sheet_without_pdf_text_has_no_text() {
+        let found = run(&basis(None));
+        let sheet = &found.summary.sheets[0];
+        assert!(!sheet.ocr && !sheet.has_text, "{sheet:?}");
+        assert_eq!(found.summary.added, 0);
+        assert!(found.command.is_none());
+    }
+
+    #[test]
+    fn a_failing_engine_leaves_the_sheet_without_text_and_the_run_goes_on() {
+        let found = run(&basis(Some(Arc::new(Broken))));
+        let sheet = &found.summary.sheets[0];
+        assert!(!sheet.ocr && !sheet.has_text, "{sheet:?}");
+        assert_eq!(found.summary.added, 0);
+    }
+
+    #[test]
+    fn a_cancelled_run_with_ocr_stops() {
+        let engine: Arc<dyn OcrEngine> = Arc::new(FakeOcr::new(items()));
+        let stopped = detect(&basis(Some(engine)), &AtomicBool::new(true), &mut |_, _| {});
+        assert!(matches!(stopped, Err(JobStop::Cancelled)));
+    }
 }

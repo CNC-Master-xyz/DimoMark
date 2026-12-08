@@ -24,6 +24,7 @@ export function sheetResult(number: number, added: number): SheetResult {
     uncovered: 3,
     truncated: false,
     has_text: true,
+    ocr: false,
   };
 }
 

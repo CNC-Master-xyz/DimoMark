@@ -122,6 +122,10 @@ pub struct AppSettings {
     /// Whether the guided example is shown (R.8). The user closes it with Skip and opens it
     /// again from Help or the File page.
     pub guide_open: bool,
+    /// Whether auto detect reads sheets without PDF text with OCR (A.30, experimental). Off
+    /// by default; used only in a build with OCR and if the policy file allows it
+    /// ([`crate::ocr`]).
+    pub ocr: bool,
 }
 
 impl AppSettings {
@@ -165,6 +169,8 @@ pub struct SettingsView {
     /// Whether to show the first run dialog now (R.8): it was not answered or skipped yet.
     /// Rust decides, the frontend only shows the dialog.
     pub first_run_pending: bool,
+    /// Whether OCR can be offered and what its folder lacks (A.30).
+    pub ocr: crate::ocr::OcrAvailability,
 }
 
 /// Whether the first run dialog is due for `settings` (R.8). `suppressed` is true in scripted
@@ -205,12 +211,21 @@ impl SettingsState {
         Ok(settings)
     }
 
+    /// The folder of the settings file, the app config directory.
+    pub fn config_dir(&self) -> Option<PathBuf> {
+        self.store
+            .path()
+            .and_then(|p| p.parent())
+            .map(std::path::Path::to_path_buf)
+    }
+
     fn view(&self) -> SettingsView {
         let settings = self.get();
         SettingsView {
             first_run_pending: first_run_pending(&settings, crate::dev::first_run_suppressed()),
             settings,
             os_user_name: os_user_name(),
+            ocr: crate::ocr::availability(self.config_dir().as_deref()),
         }
     }
 }
@@ -237,15 +252,12 @@ pub fn apply_theme(window: Option<&WebviewWindow>, theme: Theme) {
     }
 }
 
-/// The settings of the user and the operating system user name.
+/// The settings of the user and the operating system user name. Async so that the policy file
+/// and the OCR folder (A.30) are read off the main thread.
 #[tauri::command]
 #[specta::specta]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "Tauri commands take arguments by value"
-)]
-pub fn app_settings(state: tauri::State<'_, SettingsState>) -> SettingsView {
-    state.view()
+pub async fn app_settings(app: AppHandle) -> SettingsView {
+    app.state::<SettingsState>().view()
 }
 
 /// Stores the settings, writes them to the settings file and applies the audit user name and
@@ -305,6 +317,7 @@ mod tests {
             },
             first_run_done: true,
             guide_open: true,
+            ocr: true,
         };
         save_json(&path, &settings).unwrap();
         assert_eq!(load(&path), settings);
@@ -319,6 +332,7 @@ mod tests {
         assert_eq!(loaded.theme, Theme::Light);
         assert!(!loaded.first_run_done, "older files have not seen it");
         assert!(!loaded.guide_open);
+        assert!(!loaded.ocr, "OCR is off unless the user turns it on");
         assert_eq!(loaded.locale, None);
         assert_eq!(loaded.export, ExportPreferences::default());
         std::fs::write(&path, r#"{"export": {"language": "de"}}"#).unwrap();

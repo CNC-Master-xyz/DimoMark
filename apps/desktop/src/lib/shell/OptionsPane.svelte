@@ -3,8 +3,9 @@
    * File > Options (ADR 0007, M3 decision 21, T3.16): the personal settings of the user, stored
    * by Rust in the app config directory and never in a project. Theme (D-51), language
    * (FR-SET-04), user name for the audit log (D-27), company name for new projects (M3 decision
-   * 15) and the export defaults (D-32, D-33, M3 decision 12). Project settings live on the
-   * Drawing tab and in File > Info.
+   * 15), the export defaults (D-32, D-33, M3 decision 12) and the experimental OCR switch
+   * (A.30), shown only in a build with OCR that the policy file allows. Project settings live
+   * on the Drawing tab and in File > Info.
    */
   import { MAX_BLANK_COLUMNS } from "$lib/ipc/bindings";
   import { fieldClass } from "$lib/ui/fields";
@@ -57,6 +58,7 @@
   ];
 
   const settings = $derived(settingsStore.current);
+  const ocr = $derived(settingsStore.ocr);
   const prefs = $derived(settings.export);
   const chosenLocale = $derived(settings.locale ?? SYSTEM);
 
@@ -305,6 +307,34 @@
       {m.export_open_after()}
     </label>
   </section>
+
+  {#if ocr?.built && ocr.allowed}
+    <section class={boxClass} aria-labelledby="options-ocr" data-testid="options-ocr">
+      <h2 id="options-ocr" class={headingClass}>{m.options_ocr()}</h2>
+      <label class="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={settings.ocr}
+          onchange={(e) => {
+            void settingsStore.update({ ocr: e.currentTarget.checked });
+          }}
+        />
+        {m.options_ocr_switch()}
+      </label>
+      <p class="text-xs text-text-muted">{m.options_ocr_hint()}</p>
+      {#if ocr.folder !== ""}
+        <p class="text-xs break-all text-text-muted">
+          {m.options_ocr_folder({ folder: ocr.folder })}
+        </p>
+      {/if}
+      {#if settings.ocr && ocr.missing.length > 0}
+        <p class="text-xs text-warning" role="status">
+          <span aria-hidden="true">⚠</span>
+          {m.options_ocr_missing({ files: ocr.missing.join(", ") })}
+        </p>
+      {/if}
+    </section>
+  {/if}
 
   <p class="text-xs text-text-muted">{m.options_not_in_project()}</p>
 </div>

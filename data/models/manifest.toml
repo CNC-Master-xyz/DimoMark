@@ -1,0 +1,61 @@
+# OCR models and the inference runtime (A.30, experimental; D-04, D-40, spec 06).
+#
+# Nothing listed here is committed. The owner runs scripts/fetch-models.sh (or .ps1), which
+# downloads into vendor/ (git ignored) and prints the SHA-256 of every file. Enter each checksum
+# in `sha256` below after checking the file. DimoMark refuses to load a model whose `sha256` is
+# empty or differs from the file (crates/dimo-vision/src/models.rs); the fetch scripts refuse a
+# download that differs from a filled in checksum.
+#
+# The URLs were written without network access and are NOT verified. Check each one (source,
+# license, that it is the mobile variant of the newest PP-OCR release under Apache 2.0) before
+# the first run, and correct it here.
+#
+# Read by crates/dimo-vision (TOML parser) and by the fetch scripts with a simple line parser:
+# keep one `key = "value"` per line and one [section] header per entry.
+
+# Stored on every proposal read by OCR as the model version.
+version = "pp-ocrv5-mobile"
+
+# The models and the character list, fetched into vendor/models/.
+[models.detection]
+file = "PP-OCRv5_mobile_det.onnx"
+url = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.4.0/onnx/PP-OCRv5/det/ch_PP-OCRv5_mobile_det.onnx"
+sha256 = ""
+license = "Apache-2.0"
+source = "PaddleOCR PP-OCRv5 mobile text detection, converted to ONNX by the RapidOCR project"
+
+[models.recognition]
+file = "PP-OCRv5_mobile_rec.onnx"
+url = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.4.0/onnx/PP-OCRv5/rec/ch_PP-OCRv5_rec_mobile_infer.onnx"
+sha256 = ""
+license = "Apache-2.0"
+source = "PaddleOCR PP-OCRv5 mobile text recognition, converted to ONNX by the RapidOCR project"
+
+[models.dictionary]
+file = "ppocrv5_dict.txt"
+url = "https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/main/ppocr/utils/dict/ppocrv5_dict.txt"
+sha256 = ""
+license = "Apache-2.0"
+source = "Character list of the PP-OCRv5 recognition model, from the PaddleOCR repository"
+
+# ONNX Runtime (MIT), loaded at run time from vendor/onnxruntime/<target>/. API level 17 or
+# later (ONNX Runtime 1.17 or later) works with the pinned ort crate.
+[runtime]
+version = "1.22.0"
+base_url = "https://github.com/microsoft/onnxruntime/releases/download/v1.22.0"
+license = "MIT"
+
+[runtime.win-x64]
+archive = "onnxruntime-win-x64-1.22.0.zip"
+sha256 = ""
+library = "onnxruntime-win-x64-1.22.0/lib/onnxruntime.dll"
+
+[runtime.linux-x64]
+archive = "onnxruntime-linux-x64-1.22.0.tgz"
+sha256 = ""
+library = "onnxruntime-linux-x64-1.22.0/lib/libonnxruntime.so.1.22.0"
+
+[runtime.mac-arm64]
+archive = "onnxruntime-osx-arm64-1.22.0.tgz"
+sha256 = ""
+library = "onnxruntime-osx-arm64-1.22.0/lib/libonnxruntime.1.22.0.dylib"

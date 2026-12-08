@@ -18,6 +18,7 @@ pub mod job;
 pub mod logging;
 pub mod measurement;
 pub mod numbering;
+pub mod ocr;
 pub mod opener;
 pub mod placement;
 pub mod profiles;
@@ -272,6 +273,7 @@ pub fn run() -> tauri::Result<()> {
             app.manage(image_edit::ImagePreviewState::default());
             app.manage(revision::RevisionState::default());
             app.manage(review::TextCache::default());
+            app.manage(ocr::OcrState::default());
             // Settings of the user in the app config directory (T1.9).
             let settings_path = dev::dev_folder("config", app.path().app_config_dir().ok())
                 .map(|dir| dir.join(settings::SETTINGS_FILE));

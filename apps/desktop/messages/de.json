@@ -1491,5 +1491,11 @@
   "tpl_problem_pack_invalid": "die Datei ist kein gültiges Paket",
   "tpl_problem_pack_empty": "das Paket enthält keine Vorlage",
   "tpl_export_named": "Paket exportieren: {name}",
-  "tpl_remove_named": "Entfernen: {name}"
+  "tpl_remove_named": "Entfernen: {name}",
+  "options_ocr": "Texterkennung (OCR)",
+  "options_ocr_switch": "Blätter ohne PDF-Text mit OCR lesen (experimentell)",
+  "options_ocr_hint": "Erkennen liest dann Scans, Fotos und PDF-Seiten mit Text als Kurven per Texterkennung. Experimentell: OCR liest Zeichen falsch, prüfe also jeden Vorschlag an der Zeichnung. Alles läuft auf diesem Computer.",
+  "options_ocr_folder": "Ordner für die OCR-Dateien: {folder}",
+  "options_ocr_missing": "Im Ordner fehlt: {files}. Bis sie da sind, liest Erkennen nur PDF-Text.",
+  "detect_sheet_ocr": "Blatt {number} wurde per OCR gelesen (experimentell). Prüfe jeden Vorschlag dieses Blatts an der Zeichnung."
 }

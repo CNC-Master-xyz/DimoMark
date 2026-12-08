@@ -36,13 +36,39 @@ What Detect reads from the PDF text of the drawing:
 What it does not read in this version:
 
 - **Scans, photos and text drawn as curves.** These have no PDF text, and the dialog says
-  "Detection needs PDF text in this version" for each such sheet. Place their balloons by hand.
+  "Detection needs PDF text in this version" for each such sheet. Place their balloons by hand,
+  or try the experimental text recognition below.
 - **Drawn symbols**, such as surface texture symbols or weld symbols. The number written next
   to a surface texture symbol can be proposed alone, as a dimension without a tolerance. Reject
   it, or edit it on the review card.
 
 Detect can misread. Check every proposal against the drawing before you accept it: the queue
 shows the least sure proposals first.
+
+### Text recognition (OCR, experimental)
+
+A build of DimoMark with text recognition can read sheets without PDF text: scans, photos and
+PDF pages whose text is drawn as curves. The standard build has no text recognition. Where a
+build has it, it is off until you turn on **Read sheets without PDF text with OCR** in
+[Options](settings.md#text-recognition-ocr-experimental). Everything runs on your computer.
+
+With the switch on, Detect reads each sheet without PDF text by OCR and proposes what it finds,
+the same way as on a sheet with PDF text. Scans are straightened and cleaned first. The dialog
+says for each such sheet that it was read by OCR. What to expect:
+
+- OCR misreads characters, for example 0 and O, 1 and l, or a tolerance sign. A proposal from OCR
+  is never surer than the character recognition was, so these proposals come early in the queue.
+  Check every one against the drawing.
+- Frames, flag marks and table lines are not found on scans. A number that stands alone gets a
+  low confidence.
+- Upside down text is read correctly only in vertical lines. Upside down horizontal text comes
+  out garbled.
+- A line of text longer than about 40 mm can be missed where the sheet is read in parts (large
+  sheets are read in overlapping squares of about 17 cm).
+- Coverage does not show OCR text.
+- A PDF page with text as curves is read by OCR as a whole. The little PDF text such a page may
+  have is not used.
+- A sheet OCR cannot read keeps the "needs PDF text" line. The reason is in the log file.
 
 ### The title block
 

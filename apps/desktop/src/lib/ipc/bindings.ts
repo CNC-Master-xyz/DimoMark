@@ -349,7 +349,10 @@ export const commands = {
 	saveResultImportProfile: (name: string, mapping: ImportMapping) => typedError<ImportProfile[], CommandError>(__TAURI_INVOKE("save_result_import_profile", { name, mapping })),
 	/**  Removes the saved mapping called `name`. Returns the list. */
 	deleteResultImportProfile: (name: string) => typedError<ImportProfile[], CommandError>(__TAURI_INVOKE("delete_result_import_profile", { name })),
-	/**  The settings of the user and the operating system user name. */
+	/**
+	 *  The settings of the user and the operating system user name. Async so that the policy file
+	 *  and the OCR folder (A.30) are read off the main thread.
+	 */
 	appSettings: () => __TAURI_INVOKE<SettingsView>("app_settings"),
 	/**
 	 *  Stores the settings, writes them to the settings file and applies the audit user name and
@@ -611,6 +614,12 @@ export type AppSettings = {
 	 *  again from Help or the File page.
 	 */
 	guide_open: boolean,
+	/**
+	 *  Whether auto detect reads sheets without PDF text with OCR (A.30, experimental). Off
+	 *  by default; used only in a build with OCR and if the policy file allows it
+	 *  ([`crate::ocr`]).
+	 */
+	ocr: boolean,
 };
 
 /**  Which argument of a command is malformed. */
@@ -3255,6 +3264,21 @@ export type NumberingStrategy =
 /**  The current placement order; the user reorders by hand. */
 "manual";
 
+/**  What File > Options shows about OCR. */
+export type OcrAvailability = {
+	/**  The build has the OCR engine. Without it the switch is hidden. */
+	built: boolean,
+	/**  The organization policy file allows OCR. If not, the switch is hidden. */
+	allowed: boolean,
+	/**  The folder the model files and the runtime library go into; empty if unknown. */
+	folder: string,
+	/**
+	 *  Files the folder lacks, by name. Empty when all are there (their checksums are checked
+	 *  when the engine loads).
+	 */
+	missing: string[],
+};
+
 /**  One setting the app offers to take over. */
 export type OfferedSetting = {
 	/**  Which setting. */
@@ -4902,6 +4926,8 @@ export type SettingsView = {
 	 *  Rust decides, the frontend only shows the dialog.
 	 */
 	first_run_pending: boolean,
+	/**  Whether OCR can be offered and what its folder lacks (A.30). */
+	ocr: OcrAvailability,
 };
 
 /**  SHA-256 of a file, written as 64 lowercase hex digits (FR-DOC-07). */
@@ -5086,10 +5112,12 @@ export type SheetResult = {
 	 */
 	truncated: boolean,
 	/**
-	 *  False for a sheet without PDF text (photo, scan, text as curves): detection found
-	 *  nothing there.
+	 *  False for a sheet without text to read: no PDF text (photo, scan, text as curves) and
+	 *  no OCR. Detection found nothing there.
 	 */
 	has_text: boolean,
+	/**  The text of the sheet was read by OCR (A.30, experimental). */
+	ocr: boolean,
 };
 
 /**  A view of the drawing, drawn by hand as a rectangle (M2 decision 1, FR-BAL-04 "per view"). */

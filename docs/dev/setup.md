@@ -82,3 +82,43 @@ run `node scripts/third-party-licenses.mjs` (needs `pnpm install` and a fetched 
 the new `THIRD_PARTY_LICENSES` (T3.23); `check.sh` fails until then. The system libraries of the
 Linux AppImage come from `scripts/appimage/`, which the release job checks against the built
 AppImage; see `scripts/appimage/README.md` for updating it.
+
+## OCR (experimental, A.30)
+
+OCR is a cargo feature that the default build does not enable (ADR 0012, proposed). Without it
+nothing of `ort` is compiled and the app has no OCR switch.
+
+```sh
+cargo build -p dimo-desktop --features ocr          # the app with OCR
+cargo clippy --workspace --all-targets --features dimo-desktop/ocr,dimo-detect/ocr -- -D warnings
+```
+
+The models and the ONNX Runtime library are fetched by hand, never by a build:
+
+```sh
+./scripts/fetch-models.sh              # models and the runtime of the host target
+./scripts/fetch-models.sh --all        # every target of the manifest
+```
+
+`scripts/fetch-models.ps1` does the same on Windows. The files go to `vendor/models/` and
+`vendor/onnxruntime/<target>/` (both not committed). `data/models/manifest.toml` lists the
+sources and ships with empty `sha256` fields, so no model loads until they are filled in: run the
+script, check the files, enter the printed checksums in the manifest, run the script again (it
+now verifies them) and rebuild. The URLs in the manifest are not verified yet.
+
+Where the files are looked for:
+
+| What | App | Tests |
+|---|---|---|
+| models | `ocr` in the app config folder, or `DIMO_OCR_MODELS` | `vendor/models/`, or `DIMO_OCR_MODELS` |
+| runtime library | `onnxruntime.dll`, `libonnxruntime.so` or `libonnxruntime.dylib` in the models folder, or `DIMO_ORT_LIBRARY` | `library` of the manifest under `vendor/onnxruntime/`, or `DIMO_ORT_LIBRARY` |
+
+The test with the real models (`crates/dimo-detect/tests/ocr_models.rs`) skips without models,
+runtime or PDFium. `DIMO_REQUIRE_OCR=1` makes it fail instead:
+
+```sh
+DIMO_REQUIRE_OCR=1 cargo test -p dimo-detect --features ocr --test ocr_models
+```
+
+All other OCR tests use `FakeOcr` and run in the default build. A policy file with
+`"ocr": false` hides the switch (see the user guide, settings).

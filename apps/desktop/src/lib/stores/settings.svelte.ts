@@ -9,6 +9,7 @@ import {
   commands,
   type AppSettings,
   type CommandError,
+  type OcrAvailability,
   type SettingsView,
 } from "$lib/ipc/bindings";
 import { asCommandError } from "$lib/errors";
@@ -34,6 +35,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   first_run_done: false,
   guide_open: false,
+  ocr: false,
 };
 
 /** Fewest blank result columns of a check sheet (M3 decision 12); the most come from Rust. */
@@ -72,6 +74,11 @@ export class SettingsStore {
    * stays `false` outside Tauri.
    */
   firstRunPending = $state(false);
+  /**
+   * Whether OCR can be offered (A.30): a build with OCR, allowed by the policy file, and what
+   * its folder lacks. `null` until Rust answered; the switch stays hidden then.
+   */
+  ocr = $state.raw<OcrAvailability | null>(null);
   /** The last failed change, shown in File > Options. */
   error = $state.raw<CommandError | null>(null);
   readonly #api: SettingsApi;
@@ -129,6 +136,7 @@ export class SettingsStore {
     this.current = view.settings;
     this.osUserName = view.os_user_name;
     this.firstRunPending = view.first_run_pending;
+    this.ocr = view.ocr;
   }
 }
 

@@ -121,6 +121,12 @@
                 skipped: String(sheet.skipped_existing),
                 uncovered: String(sheet.uncovered),
               })}
+              {#if sheet.ocr}
+                <span class="block text-warning" data-ocr>
+                  <span aria-hidden="true">⚠</span>
+                  {m.detect_sheet_ocr({ number: String(sheet.number) })}
+                </span>
+              {/if}
             {:else}
               <span class="text-warning" role="alert">
                 <span aria-hidden="true">⚠</span>

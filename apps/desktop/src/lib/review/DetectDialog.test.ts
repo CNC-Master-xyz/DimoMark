@@ -119,6 +119,17 @@ describe("detect dialog (A.12)", () => {
     expect(document.querySelector("[data-testid=detect-title-block]")).toBeNull();
   });
 
+  it("marks a sheet read by OCR as experimental (A.30)", async () => {
+    const { finish } = await running();
+    const scan = { ...sheetResult(2, 3), ocr: true };
+    finish({ id: 7, outcome: { state: "done", summary: summary([sheetResult(1, 4), scan]) } });
+    flushSync();
+    const result = must("[data-testid=detect-result]").textContent;
+    expect(result).toContain(m.detect_sheet_ocr({ number: "2" }));
+    expect(result).not.toContain(m.detect_sheet_ocr({ number: "1" }));
+    expect(result).not.toContain(m.detect_sheet_no_text({ number: "2" }));
+  });
+
   it("says when nothing new was found and offers no review queue", async () => {
     const { finish } = await running();
     finish({ id: 7, outcome: { state: "done", summary: summary([sheetResult(1, 0)]) } });
