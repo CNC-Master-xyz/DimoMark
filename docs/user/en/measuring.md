@@ -107,7 +107,8 @@ nothing; add parts first.
 A measuring machine or a spreadsheet often has the values already. On the Measure tab choose
 **Import results…**, pick a CSV file or an Excel file (`.xlsx`, the first sheet is read) and
 check the dialog. The project changes only when you press **Import**, and the whole import is
-one step: ⌘Z takes it back, including the parts it created.
+one step: ⌘Z takes it back, including the parts it created. A QIF file is read as well and
+needs no mapping: see [QIF plans and results](qif.md).
 
 DimoMark reads the file as it is. A text file may use semicolons, tabs or commas between the
 cells, may be saved as UTF-8 (with or without a byte order mark), UTF-16 or Windows text, and

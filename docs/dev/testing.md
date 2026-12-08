@@ -153,6 +153,13 @@ profile file (`DIMO_DEV_IMPORT_PROFILE` replaces the file dialog), applies it fr
 saved profile in the setup pane of a new project. The facts are in the `profile` section of the
 report (applied name, the settings the project holds, markers, templates, the library).
 
+The UI script `scripts/e2e/qif.json` (A.26, QIF) also runs by hand. Start it on the sample project
+with `DIMO_DEV_EXPORT_DIR=<dir>` and `DIMO_DEV_IMPORT_RESULTS=scripts/fixtures/results/by-name.qif;<dir>/<file>.qif`,
+where `<file>` is the QIF results file the script exports first (the name is also in the script,
+as `EXPORTED.qif`). It exports the plan and the plan with results, imports `by-name.qif` (items
+matched by name, two new parts), undoes it, and opens the exported file, which must match every
+cell by the ids written into it (`unchanged` 48, nothing to import).
+
 The last check makes sure the dev server never reloaded the page during the run.
 
 The first run after a build used to fail now and then while later runs passed (MF F8). Two

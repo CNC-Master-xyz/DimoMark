@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<QIFDocument xmlns="http://qifstandards.org/xsd/qif3" versionQIF="3.0.0">
+  <Characteristics>
+    <CharacteristicItems n="5">
+      <DiameterCharacteristicItem id="101"><Name>1</Name></DiameterCharacteristicItem>
+      <DiameterCharacteristicItem id="102"><Name>2</Name></DiameterCharacteristicItem>
+      <LinearCharacteristicItem id="103"><Name>3</Name></LinearCharacteristicItem>
+      <AttributeCharacteristicItem id="124"><Name>24</Name></AttributeCharacteristicItem>
+      <LinearCharacteristicItem id="199"><Name>99</Name></LinearCharacteristicItem>
+    </CharacteristicItems>
+  </Characteristics>
+  <MeasurementResultsSet n="2">
+    <MeasurementResults id="1">
+      <InspectionTraceability><SerialNumber>5</SerialNumber></InspectionTraceability>
+      <MeasuredCharacteristics>
+        <CharacteristicMeasurements n="4">
+          <DiameterCharacteristicMeasurement id="11">
+            <CharacteristicItemId>101</CharacteristicItemId>
+            <Value>7.91</Value>
+          </DiameterCharacteristicMeasurement>
+          <DiameterCharacteristicMeasurement id="12">
+            <CharacteristicItemId>102</CharacteristicItemId>
+            <Value>7.97</Value>
+          </DiameterCharacteristicMeasurement>
+          <LinearCharacteristicMeasurement id="13">
+            <CharacteristicItemId>103</CharacteristicItemId>
+            <Value>30.02</Value>
+          </LinearCharacteristicMeasurement>
+          <AttributeCharacteristicMeasurement id="14">
+            <CharacteristicItemId>124</CharacteristicItemId>
+            <Status><CharacteristicStatusEnum>PASS</CharacteristicStatusEnum></Status>
+          </AttributeCharacteristicMeasurement>
+        </CharacteristicMeasurements>
+      </MeasuredCharacteristics>
+    </MeasurementResults>
+    <MeasurementResults id="2">
+      <InspectionTraceability><SerialNumber>6</SerialNumber></InspectionTraceability>
+      <MeasuredCharacteristics>
+        <CharacteristicMeasurements n="3">
+          <DiameterCharacteristicMeasurement id="21">
+            <CharacteristicItemId>101</CharacteristicItemId>
+            <Value>7.90</Value>
+          </DiameterCharacteristicMeasurement>
+          <DiameterCharacteristicMeasurement id="22">
+            <CharacteristicItemId>102</CharacteristicItemId>
+            <Value>7.99</Value>
+          </DiameterCharacteristicMeasurement>
+          <LinearCharacteristicMeasurement id="23">
+            <CharacteristicItemId>199</CharacteristicItemId>
+            <Value>1</Value>
+          </LinearCharacteristicMeasurement>
+        </CharacteristicMeasurements>
+      </MeasuredCharacteristics>
+    </MeasurementResults>
+  </MeasurementResultsSet>
+</QIFDocument>

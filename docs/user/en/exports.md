@@ -235,3 +235,8 @@ time, user name or other value that depends on when or where you export.
 For other systems the same list is available as JSON, with exact decimal values, tolerance rule,
 geometric frame, zone and balloon positions. It is written by the [command line tool](cli.md)
 (`dimo export --json`), not by the app.
+
+### QIF
+
+The plan, with or without the measured results, is also available as a QIF document in
+**File > Export**. It is a subset of the standard; see [QIF plans and results](qif.md).

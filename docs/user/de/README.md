@@ -35,6 +35,7 @@ festgelegt" markiert; wähle eine im Feld **Allgemeintoleranz** des Reiters **St
 | [Toleranzen](tolerances.md) | Regeln, Allgemeintoleranz, Firmentabellen, Erklärungen, Entwurfstabellen, Verlauf |
 | [Datei-Seite, Optionen und Über DimoMark](settings.md) | Projektinfo, zuletzt geöffnete Projekte, Optionen (Farbschema, Sprache, Benutzername, Firmenname, Vorgaben für Exporte), Projekteinstellungen im Reiter Zeichnung, Lizenzen |
 | [Kundenprofile](profiles.md) | Einstellungen für einen Kunden speichern, auf ein Projekt anwenden, das Format der Profildatei |
+| [QIF-Prüfpläne und -Ergebnisse](qif.md) | Prüfplan oder Prüfplan mit Ergebnissen als QIF-Dokument exportieren, Ergebnisse aus einer QIF-Datei lesen, was abgedeckt ist und was nicht |
 | [Tastenkürzel](shortcuts.md) | Alle Tasten für macOS sowie Windows und Linux |
 
 Drücke in der App jederzeit **?**, um die Tastenkürzel zu sehen.
