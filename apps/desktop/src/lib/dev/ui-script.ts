@@ -89,6 +89,8 @@ import { guideStore } from "$lib/stores/guide.svelte";
 import { numberingStore } from "$lib/stores/numbering.svelte";
 import { resultImport } from "$lib/stores/result-import.svelte";
 import { profileStore } from "$lib/stores/profiles.svelte";
+import { reportTemplates } from "$lib/report/report-templates.svelte";
+import { reportView } from "$lib/report/report-view.svelte";
 import { projectStore } from "$lib/stores/project.svelte";
 import { reviewStore } from "$lib/stores/review.svelte";
 import { selection } from "$lib/stores/selection.svelte";
@@ -520,6 +522,38 @@ function gather(): SmokeReport {
         .filter((c) => c.revision_state !== "unchanged")
         .map((c) => ({ number: String(c.number), state: c.revision_state, status: c.status })),
     },
+    report_templates: templatesReport(),
+  };
+}
+
+/** The `templates` section of the report (A.22). */
+function templatesReport(): SmokeReport["report_templates"] {
+  const listed = reportTemplates.templates;
+  const notice = reportTemplates.notice;
+  const error = reportTemplates.error;
+  const previewError = reportView.previewError;
+  const reasonOf = (e: typeof error): string | null =>
+    e === null ? null : "reason" in e ? e.reason : e.kind;
+  return {
+    chosen: exportStore.template,
+    listed: (listed?.entries ?? []).map((e) =>
+      e.problem ? `!${e.folder ?? ""}:${e.problem.reason}` : (e.id ?? ""),
+    ),
+    selected: listed?.selected ?? null,
+    missing: listed?.missing ?? null,
+    profile_missing: reportTemplates.profileMissing,
+    notice: notice
+      ? notice.kind === "imported"
+        ? `imported ${notice.imported.join(",")} skipped ${notice.skipped
+            .map((s) => `${s.name}:${s.problem.reason}`)
+            .join(",")}`
+        : notice.kind === "exported"
+          ? `exported ${notice.file}`
+          : `removed ${notice.name}`
+      : null,
+    error: reasonOf(error),
+    preview_pages: reportView.preview?.sheets.length ?? null,
+    preview_error: reasonOf(previewError),
   };
 }
 

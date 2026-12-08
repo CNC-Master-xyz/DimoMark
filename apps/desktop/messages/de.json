@@ -1390,5 +1390,7 @@
   "tpl_problem_too_large": "die Vorlage hat zu viele Dateien oder ist zu groß",
   "tpl_problem_unreadable": "eine Datei oder ein Ordner kann nicht gelesen werden",
   "tpl_problem_pack_invalid": "die Datei ist kein gültiges Paket",
-  "tpl_problem_pack_empty": "das Paket enthält keine Vorlage"
+  "tpl_problem_pack_empty": "das Paket enthält keine Vorlage",
+  "tpl_export_named": "Paket exportieren: {name}",
+  "tpl_remove_named": "Entfernen: {name}"
 }

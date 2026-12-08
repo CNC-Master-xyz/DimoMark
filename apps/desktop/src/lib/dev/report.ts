@@ -164,6 +164,25 @@ export interface SmokeReport {
     items: string[];
     states: { number: string; state: string; status: string }[];
   };
+  /**
+   * Report templates (A.22): the template the reports use, the listed sets (`<id>` for a usable
+   * one, `!<folder>:<reason>` for a folder that cannot be used), the choice Rust says is in use,
+   * the sets that are named but not installed, the last notice and error of the card, and the
+   * state of the preview. JSON line only.
+   */
+  report_templates: {
+    chosen: string | null;
+    listed: string[];
+    selected: string | null;
+    missing: string | null;
+    profile_missing: string | null;
+    notice: string | null;
+    error: string | null;
+    /** Pages of the preview, `null` before the first one. */
+    preview_pages: number | null;
+    /** Reason of the failed preview, `null` if it worked. */
+    preview_error: string | null;
+  };
 }
 
 function limitsText(l: ReportedLimits): string {

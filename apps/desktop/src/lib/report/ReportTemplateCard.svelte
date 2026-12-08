@@ -118,6 +118,7 @@
             type="button"
             class={buttonClass}
             disabled={store.busy}
+            aria-label={m.tpl_export_named({ name: entry.id ?? "" })}
             data-action="template-export"
             onclick={() => {
               if (entry.id !== null) {
@@ -130,6 +131,7 @@
               type="button"
               class={dangerClass}
               disabled={store.busy}
+              aria-label={m.tpl_remove_named({ name: entry.id ?? "" })}
               data-action="template-remove"
               onclick={() => {
                 removing = entry;
@@ -158,6 +160,7 @@
             type="button"
             class={dangerClass}
             disabled={store.busy}
+            aria-label={m.tpl_remove_named({ name: entry.folder ?? "" })}
             data-action="template-remove"
             onclick={() => {
               removing = entry;

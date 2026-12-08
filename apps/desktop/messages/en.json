@@ -1390,5 +1390,7 @@
   "tpl_problem_too_large": "the template has too many files or is too large",
   "tpl_problem_unreadable": "a file or folder cannot be read",
   "tpl_problem_pack_invalid": "the file is not a valid pack",
-  "tpl_problem_pack_empty": "the pack contains no template"
+  "tpl_problem_pack_empty": "the pack contains no template",
+  "tpl_export_named": "Export pack: {name}",
+  "tpl_remove_named": "Remove: {name}"
 }

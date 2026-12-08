@@ -69,6 +69,17 @@ function empty(): SmokeReport {
       coverage: null,
     },
     ribbon: { groups: [], more: false, tall: [], width: 1280 },
+    report_templates: {
+      chosen: null,
+      listed: [],
+      selected: null,
+      missing: null,
+      profile_missing: null,
+      notice: null,
+      error: null,
+      preview_pages: null,
+      preview_error: null,
+    },
     revisions: {
       count: 1,
       current: null,
