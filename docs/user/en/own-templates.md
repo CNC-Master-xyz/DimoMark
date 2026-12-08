@@ -83,7 +83,7 @@ main = "check-sheet.typ"
 | Key             | Meaning                                                                                                                                                        |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`            | Name of the set: 1 to 64 characters from `a` to `z`, `0` to `9`, `.`, `_` and `-`. It must not be the id of the bundled set and must be unique among your sets |
-| `version`       | A whole number. Increase it whenever the output changes: issued reports record it                                                                              |
+| `version`       | A whole number. Increase it whenever the output changes: issued reports record only the id and the version, not the files, so an edit without a new version cannot be told apart later                                                                            |
 | `labels`        | Optional file with the words of the report. It is needed for Excel reports                                                                                     |
 | `[[documents]]` | One entry per report the set provides: `name` is `check-sheet`, `inspection-report`, `first-article` or `initial-sample`, and `main` is the Typst file for it  |
 

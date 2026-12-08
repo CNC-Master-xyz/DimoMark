@@ -397,6 +397,36 @@ fn a_report_of_a_user_template_is_rendered_and_recorded_with_it() {
         ("acme-copy", 7)
     );
 
+    // The Typst files of the set decide the PDF: a set with its own heading gives other bytes
+    // than the bundled one, so a build that ignored the template would fail here.
+    let doc = "[[documents]]\nname = \"inspection-report\"\nmain = \"main.typ\"\n";
+    let heading = dimo_report::TemplateSet::from_user_files([
+        (
+            "template.toml".to_owned(),
+            format!("id = \"heading\"\nversion = 1\n{doc}").into_bytes(),
+        ),
+        ("main.typ".to_owned(), b"= Acme inspection form".to_vec()),
+    ])
+    .unwrap();
+    let pdf = ExportFormat::InspectionReportPdf;
+    let plain = Snapshot::of_session(&session, false).unwrap();
+    let (mut own_pdf, mut bundled_pdf) = (Memory::default(), Memory::default());
+    produce(
+        &plain.clone().with_template(Some(heading)),
+        options(pdf),
+        None,
+        &mut own_pdf,
+    )
+    .unwrap();
+    produce(&plain, options(pdf), None, &mut bundled_pdf).unwrap();
+    assert!(
+        own_pdf
+            .file
+            .as_deref()
+            .is_some_and(|bytes| bytes.starts_with(b"%PDF"))
+    );
+    assert_ne!(own_pdf.file, bundled_pdf.file);
+
     // A set without the document is refused with a report error, nothing is written.
     let doc = "[[documents]]\nname = \"check-sheet\"\nmain = \"main.typ\"\n";
     let only_check = dimo_report::TemplateSet::from_user_files([

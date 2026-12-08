@@ -470,6 +470,31 @@ fn reports_render_with_a_template_set_of_the_user() {
     assert_eq!(from_folder, from_pack);
     assert!(from_folder.is_some_and(|bytes| bytes.starts_with(b"%PDF")));
 
+    // A set with its own Typst file changes the output, so the set is really used (FR-EXP-07).
+    let own = dir.path().join("heading-set");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(
+        own.join("template.toml"),
+        "id = \"heading-set\"\nversion = 1\n[[documents]]\nname = \"inspection-report\"\nmain = \"main.typ\"\n",
+    )
+    .unwrap();
+    fs::write(own.join("main.typ"), "= Acme inspection form").unwrap();
+    let (code, stderr, own_pdf) = render(&own, "e.pdf");
+    assert_eq!(code, 0, "{stderr}");
+    let plain = dir.path().join("plain.pdf");
+    let run = dimo(&[
+        "report",
+        s(&project),
+        "--template",
+        "inspection-report",
+        "--date",
+        "2026-10-13",
+        "-o",
+        s(&plain),
+    ]);
+    assert_eq!(run.code, 0, "{}", run.stderr);
+    assert_ne!(own_pdf, fs::read(&plain).ok());
+
     // A set that cannot be used is a usage error that names the problem.
     fs::write(folder.join("template.toml"), "id = \n").unwrap();
     let (code, stderr, written) = render(&folder, "c.pdf");

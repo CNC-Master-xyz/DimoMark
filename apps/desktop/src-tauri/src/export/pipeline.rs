@@ -96,7 +96,7 @@ pub fn write_file(path: &Path, bytes: &[u8]) -> Result<(), CommandError> {
 /// ([`AppSession::begin_export`]).
 pub fn take_snapshot(
     session: &mut AppSession,
-    request: ExportRequest,
+    request: &ExportRequest,
 ) -> Result<ExportStart, CommandError> {
     session.begin_export(request.format, request.issued)
 }

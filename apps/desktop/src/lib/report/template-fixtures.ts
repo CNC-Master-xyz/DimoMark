@@ -45,7 +45,7 @@ export function templates(
   selected: string | null = null,
   missing: string | null = null,
 ): ReportTemplates {
-  return { entries, folder: "C:/Users/anna/config/report-templates", selected, missing };
+  return { entries, folder: "C:/Users/example/config/report-templates", selected, missing };
 }
 
 /** A fake of the commands that records what it was asked. */

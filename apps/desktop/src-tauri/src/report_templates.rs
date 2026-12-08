@@ -528,7 +528,7 @@ mod tests {
         else {
             panic!("not imported");
         };
-        assert!(imported.is_empty());
+        assert_eq!(imported, Vec::<String>::new());
         assert_eq!(skipped[0].problem.reason, TemplateReason::IdTaken);
         // A file that is no pack, and a missing file.
         std::fs::write(dir.path().join("x.dimopack"), b"nonsense").unwrap();

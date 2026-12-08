@@ -86,7 +86,7 @@ main = "check-sheet.typ"
 | Schlüssel       | Bedeutung                                                                                                                                                                             |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`            | Name des Satzes: 1 bis 64 Zeichen aus `a` bis `z`, `0` bis `9`, `.`, `_` und `-`. Er darf nicht die Kennung des mitgelieferten Satzes sein und muss unter deinen Sätzen einmalig sein |
-| `version`       | Eine ganze Zahl. Erhöhe sie, wenn sich die Ausgabe ändert: ausgegebene Berichte vermerken sie                                                                                         |
+| `version`       | Eine ganze Zahl. Erhöhe sie, wenn sich die Ausgabe ändert: ausgegebene Berichte vermerken nur Kennung und Version, nicht die Dateien, eine Änderung ohne neue Version lässt sich später nicht unterscheiden                                                                                       |
 | `labels`        | Optionale Datei mit den Wörtern des Berichts. Für Excel-Berichte wird sie gebraucht                                                                                                   |
 | `[[documents]]` | Ein Eintrag je Bericht, den der Satz liefert: `name` ist `check-sheet`, `inspection-report`, `first-article` oder `initial-sample`, und `main` ist die Typst-Datei dazu               |
 

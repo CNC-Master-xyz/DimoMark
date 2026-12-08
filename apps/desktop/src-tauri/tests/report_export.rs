@@ -239,7 +239,7 @@ fn snapshots_lock_drawing_exports_at_once_and_fill_issued_reports_only() {
     };
 
     // A report exported as issued changes nothing yet; its snapshot prints the filled info.
-    let start = take_snapshot(&mut session, issued(ExportFormat::InspectionReportPdf)).unwrap();
+    let start = take_snapshot(&mut session, &issued(ExportFormat::InspectionReportPdf)).unwrap();
     assert!(start.lock.is_none());
     assert!(!session.project().unwrap().is_numbering_locked());
     let pending = start.issued.unwrap();
@@ -252,14 +252,14 @@ fn snapshots_lock_drawing_exports_at_once_and_fill_issued_reports_only() {
     // Not issued: nothing filled.
     let plain = take_snapshot(
         &mut session,
-        request(ExportFormat::CheckSheetPdf, Language::En),
+        &request(ExportFormat::CheckSheetPdf, Language::En),
     )
     .unwrap();
     assert!(plain.issued.is_none() && plain.lock.is_none());
     assert_eq!(plain.snapshot.project.report_info.company_name, "");
 
     // An issued list export locks at once, as in T1.9.
-    let list = take_snapshot(&mut session, issued(ExportFormat::Csv)).unwrap();
+    let list = take_snapshot(&mut session, &issued(ExportFormat::Csv)).unwrap();
     assert!(list.lock.is_some() && list.issued.is_none());
     assert!(list.snapshot.project.is_numbering_locked());
 }
@@ -276,7 +276,7 @@ fn first_report_export_stores_the_report_date_once() {
 
     for format in REPORTS {
         let request = request(format, Language::En);
-        let first = take_snapshot(&mut session, request).unwrap();
+        let first = take_snapshot(&mut session, &request).unwrap();
         // The first export stores the date; the later ones find it.
         assert_eq!(
             first.date.is_some(),
@@ -294,7 +294,7 @@ fn first_report_export_stores_the_report_date_once() {
     let inspection = request(ExportFormat::InspectionReportPdf, Language::En);
     let one = render(&session.export_snapshot(false).unwrap(), &inspection, None).unwrap();
     session.set_fixed_local_date(Some("2026-11-02"));
-    let again = take_snapshot(&mut session, inspection.clone()).unwrap();
+    let again = take_snapshot(&mut session, &inspection).unwrap();
     assert!(again.date.is_none());
     let two = render(&again.snapshot, &inspection, None).unwrap();
     assert_eq!(one, two);
@@ -315,13 +315,13 @@ fn first_report_export_stores_the_report_date_once() {
         .unwrap();
     let kept = take_snapshot(
         &mut session,
-        request(ExportFormat::CheckSheetXlsx, Language::En),
+        &request(ExportFormat::CheckSheetXlsx, Language::En),
     )
     .unwrap();
     assert!(kept.date.is_none());
     assert_eq!(kept.snapshot.project.report_info.report_date, "2026-01-05");
     session.undo().unwrap();
-    let list = take_snapshot(&mut session, request(ExportFormat::Csv, Language::En)).unwrap();
+    let list = take_snapshot(&mut session, &request(ExportFormat::Csv, Language::En)).unwrap();
     assert!(list.date.is_none());
     assert_eq!(session.project().unwrap().report_info.report_date, "");
 }
@@ -337,7 +337,7 @@ fn issued_report_stores_the_report_date_in_its_one_undo_step() {
         issued: true,
         ..request(ExportFormat::CheckSheetPdf, Language::En)
     };
-    let start = take_snapshot(&mut session, issued).unwrap();
+    let start = take_snapshot(&mut session, &issued).unwrap();
     assert!(start.date.is_none(), "nothing is stored before the write");
     assert_eq!(session.project().unwrap(), &before);
     let pending = start.issued.unwrap();
@@ -376,7 +376,7 @@ fn issued_report_locks_fills_and_records_in_one_undo_step() {
         issued: true,
         ..request(ExportFormat::InspectionReportPdf, Language::En)
     };
-    let pending = take_snapshot(&mut session, as_issued.clone())
+    let pending = take_snapshot(&mut session, &as_issued)
         .unwrap()
         .issued
         .unwrap();
@@ -412,7 +412,7 @@ fn issued_report_locks_fills_and_records_in_one_undo_step() {
     assert_eq!(session.project().unwrap(), &before);
 
     // A project that changed after the snapshot is not recorded.
-    let stale = take_snapshot(&mut session, as_issued.clone())
+    let stale = take_snapshot(&mut session, &as_issued)
         .unwrap()
         .issued
         .unwrap();

@@ -67,7 +67,7 @@ describe("report template card (A.22)", () => {
     const acme = card.root.querySelector('[data-template="acme-forms"]');
     expect(acme?.textContent).toContain("Reports in this template: Inspection report");
     expect(acme?.textContent).toContain("PDF only, no spreadsheet.");
-    expect(card.text()).toContain("Template folder: C:/Users/anna/config/report-templates");
+    expect(card.text()).toContain("Template folder: C:/Users/example/config/report-templates");
   });
 
   it("says why a folder cannot be used and offers to remove it", async () => {

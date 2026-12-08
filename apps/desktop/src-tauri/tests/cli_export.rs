@@ -107,12 +107,12 @@ fn request(format: ExportFormat) -> ExportRequest {
 }
 
 /// The file the app's export job writes for `request` (storing the report date when empty).
-fn app_export(session: &mut AppSession, request: ExportRequest, dir: &Path) -> Vec<u8> {
-    let start = take_snapshot(session, request.clone()).unwrap();
+fn app_export(session: &mut AppSession, request: &ExportRequest, dir: &Path) -> Vec<u8> {
+    let start = take_snapshot(session, request).unwrap();
     let path = dir.join(request.format.file_name("app"));
     run_steps(
         &start.snapshot,
-        &request,
+        request,
         None,
         &path,
         &AtomicBool::new(false),
@@ -161,7 +161,7 @@ fn cli_exports_reports_byte_identical_to_the_app() {
     ] {
         let request = request(format);
         let cli = export_project(&project, request.render_options(), Some(TODAY), None).unwrap();
-        let app = app_export(&mut session, request, dir.path());
+        let app = app_export(&mut session, &request, dir.path());
         assert_eq!(cli, app, "{format:?}");
     }
 
@@ -176,7 +176,7 @@ fn cli_exports_reports_byte_identical_to_the_app() {
         let cli = export_project(&project, request.render_options(), None, None).unwrap();
         let other_day =
             export_project(&project, request.render_options(), Some("2026-11-02"), None).unwrap();
-        let app = app_export(&mut session, request, dir.path());
+        let app = app_export(&mut session, &request, dir.path());
         assert_eq!(cli, app, "{format:?}");
         assert_eq!(other_day, app, "a stored date wins");
     }
@@ -187,7 +187,7 @@ fn cli_exports_reports_byte_identical_to_the_app() {
         pdf_balloons: PdfBalloons::Annotations,
         ..request(ExportFormat::BalloonedPdf)
     };
-    let start = take_snapshot(&mut session, request.clone()).unwrap();
+    let start = take_snapshot(&mut session, &request).unwrap();
     let app = render(&start.snapshot, &request, Some(engine)).unwrap();
     let cli = export_project(&project, request.render_options(), None, Some(engine)).unwrap();
     assert_eq!(cli, app);

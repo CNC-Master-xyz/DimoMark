@@ -118,7 +118,7 @@ pub async fn export_project(
         date,
     } = with_session(app.clone(), {
         let request = request.clone();
-        move |_, session| take_snapshot(session, request)
+        move |_, session| take_snapshot(session, &request)
     })
     .await?;
     if let Some(template) = &template {

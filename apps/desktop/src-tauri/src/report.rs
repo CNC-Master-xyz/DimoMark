@@ -220,7 +220,7 @@ pub fn print_snapshot(
 ) -> Result<(String, ExportStart), CommandError> {
     let request = view.save_copy();
     let name = request.format.file_name(&session.file_stem());
-    let start = take_snapshot(session, request)?;
+    let start = take_snapshot(session, &request)?;
     Ok((name, start))
 }
 

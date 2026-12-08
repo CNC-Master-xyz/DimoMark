@@ -1,8 +1,8 @@
 # Report templates
 
 Report template sets for PDF reports (FR-EXP-06, D-30, D-32). DimoMark ships one set,
-`dimo-default`, embedded into the binary at compile time. Template sets of the user (A.22, `docs/user/en/own-templates.md`) use the same
-folder layout and the same data format.
+`dimo-default`, embedded into the binary at compile time. Template sets of the user (A.22, `docs/user/en/own-templates.md`)
+use the same folder layout and the same data format.
 
 ## Template set layout
 

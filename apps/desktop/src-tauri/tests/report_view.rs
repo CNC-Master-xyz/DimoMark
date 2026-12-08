@@ -113,9 +113,9 @@ fn session(tiles: &Arc<TileService>) -> AppSession {
 
 /// The bytes "Save copy" writes for `view`: snapshot (storing the date when empty), then the
 /// job steps into a file.
-fn saved_copy(session: &mut AppSession, view: ReportView) -> Vec<u8> {
+fn saved_copy(session: &mut AppSession, view: &ReportView) -> Vec<u8> {
     let request = view.save_copy();
-    let start = take_snapshot(session, request.clone()).unwrap();
+    let start = take_snapshot(session, &request).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("copy.pdf");
     run_steps(
@@ -147,7 +147,7 @@ fn preview_is_the_file_save_copy_writes() {
             "the preview changes nothing"
         );
         assert!(preview.starts_with(b"%PDF"));
-        let saved = saved_copy(&mut session, view.clone());
+        let saved = saved_copy(&mut session, &view);
         assert_eq!(
             preview, saved,
             "{kind:?} {language:?} before the first export"
@@ -160,11 +160,39 @@ fn preview_is_the_file_save_copy_writes() {
         let again = preview_bytes(&save_copy_snapshot(&session, &view).unwrap(), &view).unwrap();
         assert_eq!(
             again,
-            saved_copy(&mut session, view.clone()),
+            saved_copy(&mut session, &view),
             "{kind:?} {language:?}"
         );
         assert_eq!(again, preview);
     }
+}
+
+/// The preview of a report shows the template set of the user, and the file Save copy writes
+/// with the same set is the preview (FR-EXP-07).
+#[test]
+fn preview_shows_the_template_of_the_user() {
+    let Some(tiles) = service() else { return };
+    let session = session(&tiles);
+    let view = view(ReportDocument::InspectionReport, Language::En);
+    let doc = "[[documents]]\nname = \"inspection-report\"\nmain = \"main.typ\"\n";
+    let own = dimo_report::TemplateSet::from_user_files([
+        (
+            "template.toml".to_owned(),
+            format!("id = \"heading\"\nversion = 1\n{doc}").into_bytes(),
+        ),
+        ("main.typ".to_owned(), b"= Acme inspection form".to_vec()),
+    ])
+    .unwrap();
+    let bundled = save_copy_snapshot(&session, &view).unwrap();
+    let mut snapshot = save_copy_snapshot(&session, &view).unwrap();
+    snapshot.template = Some(own);
+    let own_preview = preview_bytes(&snapshot, &view).unwrap();
+    assert!(own_preview.starts_with(b"%PDF"));
+    assert_ne!(own_preview, preview_bytes(&bundled, &view).unwrap());
+    assert_eq!(
+        own_preview,
+        render(&snapshot, &view.save_copy(), None).unwrap()
+    );
 }
 
 /// The preview pages render through the tile service, like a drawing.
@@ -299,7 +327,7 @@ fn preview_save_copy_print_and_issued_export_print_one_report_date() {
 
         let issued = take_snapshot(
             &mut session,
-            ExportRequest {
+            &ExportRequest {
                 issued: true,
                 ..view.save_copy()
             },
@@ -313,7 +341,7 @@ fn preview_save_copy_print_and_issued_export_print_one_report_date() {
             "recorded after the write"
         );
 
-        let copy = take_snapshot(&mut session, view.save_copy()).unwrap();
+        let copy = take_snapshot(&mut session, &view.save_copy()).unwrap();
         assert_eq!(date(&copy.snapshot.project), expected, "save copy");
         assert_eq!(date(session.project().unwrap()), expected, "stored");
         assert_eq!(copy.date.is_some(), stored.is_empty());

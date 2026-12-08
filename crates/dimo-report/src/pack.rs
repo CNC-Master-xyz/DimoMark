@@ -52,6 +52,9 @@ fn is_junk(name: &str) -> bool {
     })
 }
 
+/// The files of one set: path inside the set and content.
+type Files = Vec<(String, Vec<u8>)>;
+
 /// The template sets of the pack `bytes`, in archive order of their folders.
 ///
 /// The pack as a whole is refused ([`TemplateReason::PackInvalid`], [`TemplateReason::TooLarge`],
@@ -81,6 +84,11 @@ pub fn read_pack(bytes: &[u8]) -> Result<Vec<PackSet>, TemplateProblem> {
         if !safe_path(&name) {
             return Err(pack_problem(format!("the entry {name:?} is not allowed")));
         }
+        if files.iter().any(|(known, _)| *known == name) {
+            return Err(pack_problem(format!(
+                "the entry {name} is in the pack twice"
+            )));
+        }
         if file.encrypted() || file.is_symlink() {
             return Err(pack_problem(format!(
                 "the entry {name} is encrypted or a link"
@@ -107,7 +115,7 @@ pub fn read_pack(bytes: &[u8]) -> Result<Vec<PackSet>, TemplateProblem> {
     }
 
     // One set at the top level, or one set per folder.
-    let mut groups: Vec<(String, Vec<(String, Vec<u8>)>)> = Vec::new();
+    let mut groups: Vec<(String, Files)> = Vec::new();
     if files.iter().any(|(name, _)| name == MANIFEST) {
         groups.push((String::new(), files));
     } else {
@@ -144,6 +152,12 @@ pub fn read_pack(bytes: &[u8]) -> Result<Vec<PackSet>, TemplateProblem> {
 pub fn write_pack(sets: &[&TemplateSet]) -> Result<Vec<u8>, TemplateProblem> {
     let mut sorted: Vec<&TemplateSet> = sets.to_vec();
     sorted.sort_by(|a, b| a.id().cmp(b.id()));
+    if let Some(pair) = sorted.windows(2).find(|pair| pair[0].id() == pair[1].id()) {
+        return Err(TemplateProblem::new(
+            TemplateReason::IdTaken,
+            format!("two sets have the id {}", pair[0].id()),
+        ));
+    }
     let options = SimpleFileOptions::default()
         .compression_method(CompressionMethod::Stored)
         .last_modified_time(DateTime::default())

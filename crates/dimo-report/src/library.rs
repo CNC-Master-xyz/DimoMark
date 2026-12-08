@@ -352,7 +352,7 @@ mod tests {
     #[test]
     fn a_missing_folder_is_an_empty_library() {
         let (_dir, library) = library();
-        assert!(library.list().is_empty());
+        assert_eq!(library.list(), []);
         assert!(library.find("acme-forms").is_none());
     }
 
@@ -373,11 +373,11 @@ mod tests {
         let (_other_dir, other) = self::library();
         let report = other.import(&pack).unwrap();
         assert_eq!(report.imported, ["acme-forms"]);
-        assert!(report.skipped.is_empty());
+        assert_eq!(report.skipped, []);
         assert_eq!(other.find("acme-forms").unwrap(), set);
         // Importing again skips the installed set and leaves it alone.
         let again = other.import(&pack).unwrap();
-        assert!(again.imported.is_empty());
+        assert_eq!(again.imported, Vec::<String>::new());
         assert_eq!(again.skipped[0].problem.reason, TemplateReason::IdTaken);
         assert_eq!(again.skipped[0].id.as_deref(), Some("acme-forms"));
         assert_eq!(
@@ -385,7 +385,7 @@ mod tests {
             TemplateReason::FileMissing
         );
         library.remove("acme-forms").unwrap();
-        assert!(library.list().is_empty());
+        assert_eq!(library.list(), []);
         assert!(library.remove("acme-forms").is_err());
     }
 

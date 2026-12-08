@@ -161,6 +161,17 @@ pub fn valid_id(id: &str) -> bool {
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '_' | '-'))
         && !id.ends_with('.')
+        && !is_device_name(id)
+}
+
+/// True if `name` is a reserved device name of Windows (`con`, `nul`, `com1`, ...), alone or
+/// before a dot: a folder of that name cannot be created there.
+fn is_device_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default();
+    matches!(stem, "con" | "prn" | "aux" | "nul")
+        || ((stem.starts_with("com") || stem.starts_with("lpt"))
+            && stem.len() == 4
+            && stem.ends_with(|c: char| c.is_ascii_digit() && c != '0'))
 }
 
 /// One document of a template set, for example the check sheet.

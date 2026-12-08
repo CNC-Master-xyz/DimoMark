@@ -9,6 +9,7 @@
   import { settingsStore } from "$lib/stores/settings.svelte";
   import { untrack } from "svelte";
   import PreviewPage from "./PreviewPage.svelte";
+  import { reportTemplates } from "./report-templates.svelte";
   import ReportPane from "./ReportPane.svelte";
   import {
     currentView,
@@ -58,6 +59,8 @@
     void projectStore.revision;
     void exportStore.document;
     void exportStore.template;
+    // A template removed or imported changes which set the choice stands for (A.22).
+    void reportTemplates.templates?.selected;
     void settingsStore.current;
     untrack(() => {
       if (open) {

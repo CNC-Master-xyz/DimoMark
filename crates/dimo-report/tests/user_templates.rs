@@ -54,9 +54,14 @@ fn manifest(body: &str) -> Vec<(String, Vec<u8>)> {
 
 /// Table driven: what a user set must satisfy, and the reason shown when it does not.
 #[test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one table of cases, read top to bottom"
+)]
 fn user_sets_are_checked_with_a_reason() {
+    type Case = (&'static str, Vec<(String, Vec<u8>)>, Option<TemplateReason>);
     let doc = "[[documents]]\nname = \"inspection-report\"\nmain = \"main.typ\"\n";
-    let cases: Vec<(&str, Vec<(String, Vec<u8>)>, Option<TemplateReason>)> = vec![
+    let cases: Vec<Case> = vec![
         (
             "valid",
             manifest(&format!(
@@ -112,6 +117,16 @@ fn user_sets_are_checked_with_a_reason() {
         (
             "id too long",
             manifest(&format!("id = \"{}\"\nversion = 1\n{doc}", "a".repeat(65))),
+            Some(TemplateReason::IdInvalid),
+        ),
+        (
+            "id of a Windows device",
+            manifest(&format!("id = \"nul\"\nversion = 1\n{doc}")),
+            Some(TemplateReason::IdInvalid),
+        ),
+        (
+            "id of a Windows device with an extension",
+            manifest(&format!("id = \"com1.x\"\nversion = 1\n{doc}")),
             Some(TemplateReason::IdInvalid),
         ),
         (
@@ -242,6 +257,40 @@ fn a_user_copy_renders_the_same_report_in_every_format() {
             render_form(&user, &form).expect("form again")
         );
     }
+}
+
+/// A set of the user with its own Typst file: the file decides the output (FR-EXP-07). A copy of
+/// the default set cannot show this, so the content here is different on purpose.
+fn heading_set(heading: &str) -> TemplateSet {
+    TemplateSet::from_user_files([
+        (
+            "template.toml".to_owned(),
+            b"id = \"heading-set\"\nversion = 1\n[[documents]]\nname = \"inspection-report\"\nmain = \"main.typ\"\n"
+                .to_vec(),
+        ),
+        ("main.typ".to_owned(), format!("= {heading}").into_bytes()),
+    ])
+    .expect("a small set is valid")
+}
+
+#[test]
+fn the_files_of_a_user_set_decide_the_output() {
+    let project = fixture::with_samples(2);
+    let model = ReportModel::build(
+        &project,
+        &ReportOptions::new(ReportKind::InspectionReport, Language::En),
+    )
+    .expect("model");
+    let bundled = TemplateSet::bundled("dimo-default").expect("bundled");
+    let acme = render_report(&heading_set("Acme inspection form"), &model).expect("acme");
+    let other = render_report(&heading_set("Another form"), &model).expect("other");
+    assert!(acme.starts_with(b"%PDF"));
+    assert_ne!(acme, render_report(&bundled, &model).expect("bundled"));
+    assert_ne!(acme, other);
+    assert_eq!(
+        acme,
+        render_report(&heading_set("Acme inspection form"), &model).expect("again")
+    );
 }
 
 #[test]
