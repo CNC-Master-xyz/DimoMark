@@ -1,0 +1,75 @@
+[
+  { "mark": "report templates start" },
+  { "button": "Open sample project" },
+  { "until": { "measure": { "samples": 2 } } },
+  { "show": "export" },
+  {
+    "until": {
+      "report_templates": {
+        "listed": ["dimo-default", "acme-forms", "!half-done:manifest_missing"]
+      }
+    }
+  },
+  { "report": "templates listed" },
+
+  { "mark": "own template: preview and PDF" },
+  { "select": ["Template for the reports", "acme-forms"] },
+  {
+    "until": {
+      "report_templates": {
+        "chosen": "acme-forms",
+        "selected": "acme-forms",
+        "preview_error": null
+      }
+    }
+  },
+  { "wait": 1500 },
+  { "report": "acme chosen" },
+  { "button": "Save copy (not issued)" },
+  { "wait": 3000 },
+  { "report": "acme exported" },
+
+  { "mark": "a document the template does not have" },
+  { "button": "First article inspection" },
+  { "until": { "report_templates": { "preview_error": "template_no_document" } } },
+  { "alerts": "no first article in acme" },
+  { "report": "no first article" },
+  { "button": "Inspection report" },
+  { "until": { "report_templates": { "preview_error": null } } },
+
+  { "mark": "bundled template again, check sheet" },
+  { "select": ["Template for the reports", ""] },
+  { "until": { "report_templates": { "chosen": null, "preview_error": null } } },
+  { "button": "Check sheet" },
+  { "wait": 1500 },
+  { "button": "Save copy (not issued)" },
+  { "wait": 3000 },
+  { "report": "bundled check sheet exported" },
+
+  { "mark": "pack: export, remove, import, import again" },
+  { "button": "Export pack: acme-forms" },
+  { "until": { "report_templates": { "notice": "exported acme-forms.dimopack" } } },
+  { "button": "Remove: acme-forms" },
+  { "button": "Remove template" },
+  {
+    "until": { "report_templates": { "listed": ["dimo-default", "!half-done:manifest_missing"] } }
+  },
+  { "report": "acme removed" },
+  { "button": "Import pack" },
+  { "until": { "report_templates": { "notice": "imported acme-forms skipped " } } },
+  { "report": "acme imported" },
+  { "button": "Import pack" },
+  { "until": { "report_templates": { "notice": "imported  skipped acme-forms:id_taken" } } },
+  { "alerts": "after second import" },
+  { "report": "acme imported twice" },
+
+  { "mark": "removed template that is chosen: the bundled one is used" },
+  { "select": ["Template for the reports", "acme-forms"] },
+  { "until": { "report_templates": { "chosen": "acme-forms", "selected": "acme-forms" } } },
+  { "button": "Remove: acme-forms" },
+  { "button": "Remove template" },
+  { "until": { "report_templates": { "missing": "acme-forms", "preview_error": null } } },
+  { "wait": 1500 },
+  { "report": "chosen template removed" },
+  { "alerts": "end" }
+]

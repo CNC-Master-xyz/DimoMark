@@ -94,6 +94,8 @@ dimo report halter.dimo --template inspection-report --format pdf --language de 
 
 `--template` ist `check-sheet`, `inspection-report`, `first-article` (Erstteilprüfung) oder
 `initial-sample` (Erstmusterprüfbericht), `--format` ist `pdf` (Vorgabe) oder `xlsx`.
+`--template-set <Ordner oder Paket>` erstellt den Bericht mit einem eigenen Vorlagensatz statt
+mit dem mitgelieferten ([Eigene Berichtsvorlagen](own-templates.md)).
 Der Bericht wird so geschrieben wie bei **Kopie speichern** in der App: Er wird nicht ausgegeben,
 im Projekt wird nichts vermerkt und die Nummerierung wird nicht gesperrt. Ein Bericht druckt das
 Berichtsdatum des Projekts; ein Projekt ohne Datum braucht `--date`, weil das Werkzeug dafür die Uhr

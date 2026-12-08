@@ -37,6 +37,7 @@ festgelegt" markiert; wähle eine im Feld **Allgemeintoleranz** des Reiters **St
 | [Datei-Seite, Optionen und Über DimoMark](settings.md) | Projektinfo, zuletzt geöffnete Projekte, Optionen (Farbschema, Sprache, Benutzername, Firmenname, Vorgaben für Exporte), Projekteinstellungen im Reiter Zeichnung, Lizenzen |
 | [Kundenprofile](profiles.md) | Einstellungen für einen Kunden speichern, auf ein Projekt anwenden, das Format der Profildatei |
 | [Tastenkürzel](shortcuts.md) | Alle Tasten für macOS sowie Windows und Linux |
+| [Eigene Berichtsvorlagen](own-templates.md) | Vorlage wählen, Pakete importieren und exportieren, Vorlagenordner und Dateiformat, Profile, Kommandozeile |
 
 Drücke in der App jederzeit **?**, um die Tastenkürzel zu sehen.
 

@@ -102,7 +102,8 @@ gesetzt hat, bleiben.
 - **Berichtsvorlagen.** Wird ein Profil angewendet, startet der Reiter Bericht mit der ersten
   Vorlage, die das Profil nennt: **Prüfblatt** (`check-sheet`), **Prüfbericht**
   (`inspection-report`), **Erstteilprüfung** (`first-article`) oder **Erstmusterprüfbericht**
-  (`initial-sample`). Du kannst weiterhin eine andere wählen.
+  (`initial-sample`). Du kannst weiterhin eine andere wählen. Ein Eintrag `<Kennung>/<Dokument>`
+  nennt ein Dokument einer eigenen Vorlage ([Eigene Berichtsvorlagen](own-templates.md)).
 
 ## Das Dateiformat
 

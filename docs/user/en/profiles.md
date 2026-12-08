@@ -99,7 +99,8 @@ Customer profile**. Changing or deleting the profile in the library does not cha
 - **Report templates.** When a profile is applied, the Report tab starts with the first template
   the profile lists: **Check sheet** (`check-sheet`), **Inspection report**
   (`inspection-report`), **First article inspection** (`first-article`) or **Initial sample
-  report** (`initial-sample`). You can still choose another one.
+  report** (`initial-sample`). You can still choose another one. An entry `<id>/<document>`
+  names a document of a template of your own ([Your own report templates](own-templates.md)).
 
 ## The file format
 
