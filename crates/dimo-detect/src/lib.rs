@@ -91,6 +91,9 @@ pub use pipeline::document::{
     PreparedSheet, SheetOutcome, balloon_size, detect_document, detect_prepared, document_sheets,
     existing_regions, placed_balloons, prepare_sheet, read_sheet,
 };
+pub use pipeline::ocr::{
+    OCR_DPI, OcrSettings, OcrText, apply_ocr, ocr_runs, ocr_sheet, prepare_ocr_sheet,
+};
 pub use pipeline::placement::{
     BalloonRequest, PlacedBalloon, PlacementContext, Placer, Scene, default_balloon_size,
     place_balloons,

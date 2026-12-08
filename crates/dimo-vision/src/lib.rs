@@ -25,6 +25,8 @@ pub mod ppocr;
 pub mod preprocess;
 pub mod tiling;
 
+pub use image;
+
 pub use engine::{OcrEngine, OcrError, OcrLine, Recognized, read_image};
 pub use fake::{FakeItem, FakeOcr};
 pub use image::GrayImage;

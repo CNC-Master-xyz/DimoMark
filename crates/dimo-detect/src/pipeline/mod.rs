@@ -47,6 +47,7 @@ pub mod confidence;
 pub mod document;
 pub mod evaluation;
 pub mod evidence;
+pub mod ocr;
 pub mod placement;
 pub mod special;
 

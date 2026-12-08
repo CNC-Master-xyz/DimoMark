@@ -17,6 +17,8 @@ dimo-core.workspace = true
 dimo-pdf.workspace = true
 dimo-notation.workspace = true
 dimo-tolerance.workspace = true
+# OCR engine trait, preprocessing and tiles (A.30). Without its `ocr` feature: no runtime.
+dimo-vision.workspace = true
 rust_decimal.workspace = true
 # Layout results travel over IPC and into evaluation files (A.1).
 serde.workspace = true
