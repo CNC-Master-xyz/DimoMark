@@ -29,5 +29,14 @@ exist yet, so no checksum is known.
   before OCR works. The app says which files are missing.
 - The runtime is a native library loaded at run time; a wrong or too old library fails when
   the engine loads and OCR stays off.
+- The runtime library itself has no checksum in the app: the fetch scripts check the archive
+  it comes from, and the app loads whatever library is in the OCR folder or `DIMO_ORT_LIBRARY`.
+  A checksum per library file is left for the bundling decision.
+- The runtime is loaded once per process. A library that failed to load needs a restart.
+- OCR output may differ slightly between machines and runtime versions (float arithmetic,
+  threads). It only feeds proposals, which the user reviews, never exports (FR-EXP-11).
 - Spec 06 "model files downloaded at build time and bundled" does not hold for the alpha. If
   this ADR is accepted, the owner updates that line of spec 06.
+- Alternatives not taken for the alpha: linking the runtime statically (larger build, build time
+  download) and OCR services of the operating system (differ per platform). Both stay possible
+  behind the `OcrEngine` trait.

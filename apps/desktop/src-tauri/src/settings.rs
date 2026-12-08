@@ -247,15 +247,12 @@ pub fn apply_theme(window: Option<&WebviewWindow>, theme: Theme) {
     }
 }
 
-/// The settings of the user and the operating system user name.
+/// The settings of the user and the operating system user name. Async so that the policy file
+/// and the OCR folder (A.30) are read off the main thread.
 #[tauri::command]
 #[specta::specta]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "Tauri commands take arguments by value"
-)]
-pub fn app_settings(state: tauri::State<'_, SettingsState>) -> SettingsView {
-    state.view()
+pub async fn app_settings(app: AppHandle) -> SettingsView {
+    app.state::<SettingsState>().view()
 }
 
 /// Stores the settings, writes them to the settings file and applies the audit user name and

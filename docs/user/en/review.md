@@ -63,7 +63,11 @@ says for each such sheet that it was read by OCR. What to expect:
   low confidence.
 - Upside down text is read correctly only in vertical lines. Upside down horizontal text comes
   out garbled.
+- A line of text longer than about 40 mm can be missed where the sheet is read in parts (large
+  sheets are read in overlapping squares of about 17 cm).
 - Coverage does not show OCR text.
+- A PDF page with text as curves is read by OCR as a whole. The little PDF text such a page may
+  have is not used.
 - A sheet OCR cannot read keeps the "needs PDF text" line. The reason is in the log file.
 
 ### The title block

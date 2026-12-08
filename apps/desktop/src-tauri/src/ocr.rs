@@ -115,7 +115,8 @@ pub struct OcrState {
 
 impl OcrState {
     /// The engine if OCR may be used and loads (see the module docs); `None` otherwise. A load
-    /// error is logged and tried again at the next call.
+    /// error is logged and tried again at the next call, except a runtime library that did not
+    /// load: the runtime is loaded once per process, so that needs a restart (ADR 0012).
     pub fn engine(&self, enabled: bool, config_dir: Option<&Path>) -> Option<Arc<dyn OcrEngine>> {
         if !BUILT || !enabled || !policy_allows() {
             return None;

@@ -107,7 +107,10 @@ die dort fehlen:
 
 DimoMark prüft jede Modelldatei gegen die Prüfsumme, die sein Build kennt, und lädt keine Datei,
 die abweicht. Es wird nichts heruntergeladen: Wer DimoMark baut oder installiert, legt die Dateien
-dort ab. Bis alle Dateien da sind, liest die Erkennung nur PDF-Text.
+dort ab. Bis alle Dateien da sind, liest die Erkennung nur PDF-Text. Die Liste der fehlenden
+Dateien wird beim Start von DimoMark und bei jeder Änderung einer Option aktualisiert. DimoMark
+lädt die Bibliothek der Laufzeit einmal: Hast du eine Bibliothek ersetzt, die nicht geladen
+wurde, starte DimoMark neu.
 
 ## Projekteinstellungen im Reiter Zeichnung
 
@@ -208,5 +211,5 @@ ausgeblendet, und die Erkennung liest nur PDF-Text:
 
 Jeder Schlüssel wirkt für sich: `"ocr": false` allein lässt die Update-Suche an. `true` oder eine
 Datei ohne `ocr` erlaubt sie. Eine Datei, die kein gültiges JSON ist, verbietet sie, so wie sie die
-Update-Suche ausblendet. DimoMark liest die Datei, wenn die Optionen geöffnet werden, und noch
-einmal vor jeder Erkennung.
+Update-Suche ausblendet. DimoMark liest die Datei beim Start, bei jeder Änderung einer Option
+und vor jeder Erkennung.

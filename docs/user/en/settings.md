@@ -99,7 +99,9 @@ DimoMark configuration folder, and with the switch on names the files that are m
 
 DimoMark checks each model file against the checksum its build knows and does not load a file
 that differs. Nothing is downloaded: whoever builds or installs DimoMark puts the files there.
-Until all files are there, Detect reads PDF text only.
+Until all files are there, Detect reads PDF text only. The list of missing files is updated when
+DimoMark starts and when you change an option. DimoMark loads the runtime library once: after
+replacing a library that did not load, restart DimoMark.
 
 ## Project settings on the Drawing tab
 
@@ -199,4 +201,4 @@ reads PDF text only:
 
 Each key works on its own: `"ocr": false` alone leaves the update check on. `true` or a file
 without `ocr` allows it. A file that is not valid JSON forbids it, as it hides the update check.
-DimoMark reads the file when Options opens and again before each detection.
+DimoMark reads the file when it starts, when you change an option and before each detection.

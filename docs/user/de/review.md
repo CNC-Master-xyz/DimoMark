@@ -66,7 +66,11 @@ Der Dialog sagt für jedes solche Blatt, dass OCR es gelesen hat. Was du erwarte
   bekommt eine niedrige Sicherheit.
 - Kopfstehender Text wird nur in senkrechten Zeilen richtig gelesen. Kopfstehender waagerechter
   Text kommt verdreht heraus.
+- Eine Textzeile, die länger als etwa 40 mm ist, kann fehlen, wo das Blatt in Teilen gelesen wird
+  (große Blätter werden in überlappenden Quadraten von etwa 17 cm gelesen).
 - Die Abdeckung zeigt keinen OCR-Text.
+- Eine PDF-Seite mit Text als Kurven liest OCR als Ganzes. Den wenigen PDF-Text, den eine solche
+  Seite haben kann, nutzt die Erkennung nicht.
 - Ein Blatt, das OCR nicht lesen kann, behält die Zeile, dass PDF-Text gebraucht wird. Der Grund
   steht in der Protokolldatei.
 

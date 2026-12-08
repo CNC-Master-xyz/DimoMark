@@ -10,6 +10,9 @@
 # `sha256` is empty is downloaded and its checksum printed: check the file, then enter the
 # checksum in the manifest. DimoMark loads no model with an empty or wrong checksum.
 #
+# On Windows use scripts/fetch-models.ps1: the win-x64 runtime is a .zip, which the GNU tar of
+# Git Bash cannot unpack.
+#
 # Usage: ./scripts/fetch-models.sh [--all | <target>...]
 #   no argument   models and the runtime of the host target (for example win-x64)
 #   --all         models and the runtime of every target in the manifest

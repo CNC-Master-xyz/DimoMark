@@ -349,7 +349,10 @@ export const commands = {
 	saveResultImportProfile: (name: string, mapping: ImportMapping) => typedError<ImportProfile[], CommandError>(__TAURI_INVOKE("save_result_import_profile", { name, mapping })),
 	/**  Removes the saved mapping called `name`. Returns the list. */
 	deleteResultImportProfile: (name: string) => typedError<ImportProfile[], CommandError>(__TAURI_INVOKE("delete_result_import_profile", { name })),
-	/**  The settings of the user and the operating system user name. */
+	/**
+	 *  The settings of the user and the operating system user name. Async so that the policy file
+	 *  and the OCR folder (A.30) are read off the main thread.
+	 */
 	appSettings: () => __TAURI_INVOKE<SettingsView>("app_settings"),
 	/**
 	 *  Stores the settings, writes them to the settings file and applies the audit user name and
