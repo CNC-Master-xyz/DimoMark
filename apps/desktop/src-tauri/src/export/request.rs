@@ -52,6 +52,7 @@ pub const fn filter(format: ExportFormat) -> Filter {
         b"pdf" => &["pdf"],
         b"csv" => &["csv"],
         b"json" => &["json"],
+        b"qif" => &["qif"],
         _ => &["xlsx"],
     };
     Filter {

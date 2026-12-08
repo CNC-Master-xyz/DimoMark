@@ -163,6 +163,10 @@ const RESULT_FILE: Texts<ResultFileReason> = {
   unsupported: m.import_file_unsupported,
   damaged: m.import_file_damaged,
   unreadable: m.import_file_unreadable,
+  not_qif: m.import_file_not_qif,
+  qif_no_results: m.import_file_qif_no_results,
+  qif_unit: m.import_file_qif_unit,
+  qif_dtd: m.import_file_qif_dtd,
 };
 
 /** Every reason table by the name of its generated type, for the translation test. */

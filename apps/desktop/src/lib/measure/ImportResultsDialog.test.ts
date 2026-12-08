@@ -217,6 +217,39 @@ describe("import results dialog (FR-MEA-04, A.4)", () => {
     expect(() => button(m.import_button())).toThrow();
   });
 
+  it("shows no mapping for a QIF document (FR-MEA-05)", async () => {
+    const mapping = {
+      ...fileInfo().suggested,
+      layout: "measurement_rows" as const,
+      decimal: "point" as const,
+    };
+    const { store, calls } = storeWith(() => preview(), {
+      result: "opened",
+      file: fileInfo({
+        name: "run.qif",
+        kind: "qif",
+        delimiter: null,
+        rows: 5,
+        columns: 3,
+        suggested: mapping,
+        excerpt: [
+          ["Characteristic", "Serial", "Value"],
+          ["1", "S-1", "7.9"],
+        ],
+      }),
+    });
+    await render(store);
+    expect(text("import-file")).toBe(m.import_file_qif({ name: "run.qif", count: "4" }));
+    expect(text("import-qif-hint")).toBe(m.import_qif_hint());
+    // The policy stays; the layout, the columns and the saved mappings are gone.
+    expect(() => field(m.import_policy_skip())).not.toThrow();
+    expect(() => field(m.import_layout_rows())).toThrow();
+    expect(() => field(m.import_column_number())).toThrow();
+    expect(text("import-counts")).not.toBe("");
+    expect(calls.previews.map((c) => c.mapping.layout)).toEqual(["measurement_rows"]);
+    expect(button(m.import_button()).disabled).toBe(false);
+  });
+
   it("closes when the project closes", async () => {
     const { store } = storeWith();
     await render(store);

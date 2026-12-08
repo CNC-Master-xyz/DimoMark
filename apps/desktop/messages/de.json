@@ -1247,5 +1247,17 @@
   "revision_state_unchanged": "Unverändert",
   "revision_state_changed": "Geändert",
   "revision_state_new": "Neu",
-  "revision_state_removed": "Entfallen"
+  "revision_state_removed": "Entfallen",
+  "export_qif_plan_title": "Prüfplan (QIF)",
+  "export_qif_plan_description": "Die Merkmale mit Nennmaßen und Grenzen als QIF-Dokument. Eine Teilmenge der Norm, siehe Benutzerhandbuch.",
+  "export_qif_plan_button": "QIF-Prüfplan exportieren…",
+  "export_qif_results_title": "Prüfplan mit Ergebnissen (QIF)",
+  "export_qif_results_description": "Der Prüfplan und die Messergebnisse aller Teile als QIF-Dokument.",
+  "export_qif_results_button": "QIF-Ergebnisse exportieren…",
+  "import_file_qif": "{name}: QIF-Dokument, {count} Messwerte",
+  "import_qif_hint": "Ein QIF-Dokument beschreibt sich selbst, es gibt nichts zuzuordnen. Merkmale werden über die Kennungen aus dieser App zugeordnet, sonst über ihre Nummern.",
+  "import_file_not_qif": "Die Datei ist kein lesbares QIF-Dokument. Die Details sagen, was nicht stimmt.",
+  "import_file_qif_no_results": "Das QIF-Dokument enthält keine Messergebnisse. Ein Prüfplan allein hat nichts zu importieren.",
+  "import_file_qif_unit": "Das QIF-Dokument rechnet in einer Einheit, die nicht gelesen wird: eine unbekannte Längeneinheit oder Winkel, die nicht in Grad sind.",
+  "import_file_qif_dtd": "Das QIF-Dokument enthält eine Dokumenttyp-Deklaration. Sie wird aus Sicherheitsgründen nicht gelesen."
 }

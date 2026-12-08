@@ -36,6 +36,8 @@
   const preview = $derived(store.preview);
   const columns = $derived(file?.columns ?? 0);
   const rowsLayout = $derived(mapping?.layout === "characteristic_rows");
+  /** A QIF document describes itself: no mapping to choose (FR-MEA-05). */
+  const qif = $derived(file?.kind === "qif");
 
   // A closed project leaves nothing to import into.
   $effect(() => {
@@ -81,6 +83,9 @@
       return "";
     }
     const counts = { name: file.name, rows: String(file.rows), columns: String(file.columns) };
+    if (file.kind === "qif") {
+      return m.import_file_qif({ name: file.name, count: String(Math.max(0, file.rows - 1)) });
+    }
     return file.kind === "spreadsheet"
       ? m.import_file_sheet(counts)
       : m.import_file_text({ ...counts, delimiter: delimiterWord(file.delimiter) });
@@ -198,146 +203,177 @@
         </div>
       </section>
 
-      <section class="flex flex-col gap-2" aria-label={m.import_mapping()}>
-        <h3 class="font-semibold">{m.import_mapping()}</h3>
-        <div class="flex flex-wrap items-end gap-2">
-          <label class={label}>
-            {m.import_profile()}
-            <select
-              class={select}
-              value={store.profile}
-              onchange={(e) => void store.chooseProfile(e.currentTarget.value)}
-            >
-              <option value="">{m.import_profile_suggested()}</option>
-              {#each store.profiles as profile (profile.name)}
-                <option value={profile.name}>{profile.name}</option>
-              {/each}
-            </select>
-          </label>
-          {#if store.profile !== ""}
-            <button
-              type="button"
-              class={buttonClass.secondary}
-              onclick={() => void store.deleteProfile(store.profile)}
-            >
-              {m.import_profile_delete()}
-            </button>
-          {/if}
-          <label class={label}>
-            {m.import_profile_name()}
-            <input
-              class={fieldClass("w-44")}
-              type="text"
-              autocomplete="off"
-              spellcheck="false"
-              bind:value={profileName}
-            />
-          </label>
-          <button
-            type="button"
-            class={buttonClass.secondary}
-            disabled={profileName.trim() === ""}
-            onclick={() => void saveProfile()}
-          >
-            {m.import_profile_save()}
-          </button>
-        </div>
-        <p class="text-xs text-text-muted">{m.import_profile_hint()}</p>
-
-        <fieldset class="flex flex-col gap-1">
-          <legend class="text-xs text-text-muted">{m.import_layout()}</legend>
-          <label class="flex items-center gap-2">
-            <input
-              type="radio"
-              name="import-layout"
-              checked={rowsLayout}
-              onchange={() => setLayout("characteristic_rows")}
-            />
-            {m.import_layout_rows()}
-          </label>
-          <label class="flex items-center gap-2">
-            <input
-              type="radio"
-              name="import-layout"
-              checked={!rowsLayout}
-              onchange={() => setLayout("measurement_rows")}
-            />
-            {m.import_layout_measurements()}
-          </label>
-        </fieldset>
-
-        <div class="flex flex-wrap items-end gap-2">
-          <label class={label} title={m.import_header_row_hint()}>
-            {m.import_header_row()}
-            <input
-              class={fieldClass("w-20")}
-              type="number"
-              min="1"
-              value={mapping.header_row ?? ""}
-              onchange={setHeaderRow}
-            />
-          </label>
-          {@render columnSelect(
-            m.import_column_number(),
-            "characteristic_column",
-            mapping.characteristic_column,
-          )}
-          {#if rowsLayout}
-            {@render columnSelect(
-              m.import_column_first(),
-              "first_value_column",
-              mapping.first_value_column,
-            )}
+      {#if qif}
+        <section class="flex flex-col gap-2" aria-label={m.import_mapping()}>
+          <p class="text-text-muted" data-testid="import-qif-hint">{m.import_qif_hint()}</p>
+          <fieldset class="flex flex-col gap-1">
+            <legend class="text-xs text-text-muted">{m.import_policy()}</legend>
+            <label class="flex items-center gap-2">
+              <input
+                type="radio"
+                name="import-policy"
+                checked={store.policy === "skip"}
+                onchange={() => void store.setPolicy("skip")}
+              />
+              {m.import_policy_skip()}
+            </label>
+            <label class="flex items-center gap-2">
+              <input
+                type="radio"
+                name="import-policy"
+                checked={store.policy === "replace"}
+                onchange={() => void store.setPolicy("replace")}
+              />
+              {m.import_policy_replace()}
+            </label>
+          </fieldset>
+        </section>
+      {:else}
+        <section class="flex flex-col gap-2" aria-label={m.import_mapping()}>
+          <h3 class="font-semibold">{m.import_mapping()}</h3>
+          <div class="flex flex-wrap items-end gap-2">
             <label class={label}>
-              {m.import_column_last()}
-              <select class={select} value={mapping.last_value_column ?? ""} onchange={setLast}>
-                <option value="">{m.import_column_last_end()}</option>
-                {#each columnChoices(columns, mapping.last_value_column) as c (c)}
-                  <option value={c}>{columnLabel(c)}</option>
+              {m.import_profile()}
+              <select
+                class={select}
+                value={store.profile}
+                onchange={(e) => void store.chooseProfile(e.currentTarget.value)}
+              >
+                <option value="">{m.import_profile_suggested()}</option>
+                {#each store.profiles as profile (profile.name)}
+                  <option value={profile.name}>{profile.name}</option>
                 {/each}
               </select>
             </label>
-          {:else}
-            {@render columnSelect(m.import_column_serial(), "serial_column", mapping.serial_column)}
-            {@render columnSelect(m.import_column_value(), "value_column", mapping.value_column)}
-          {/if}
-          <label class={label}>
-            {m.import_decimal()}
-            <select
-              class={select}
-              value={mapping.decimal}
-              onchange={(e) =>
-                void store.setMapping({ decimal: e.currentTarget.value as DecimalSign })}
+            {#if store.profile !== ""}
+              <button
+                type="button"
+                class={buttonClass.secondary}
+                onclick={() => void store.deleteProfile(store.profile)}
+              >
+                {m.import_profile_delete()}
+              </button>
+            {/if}
+            <label class={label}>
+              {m.import_profile_name()}
+              <input
+                class={fieldClass("w-44")}
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                bind:value={profileName}
+              />
+            </label>
+            <button
+              type="button"
+              class={buttonClass.secondary}
+              disabled={profileName.trim() === ""}
+              onclick={() => void saveProfile()}
             >
-              <option value="auto">{m.import_decimal_auto()}</option>
-              <option value="point">{m.import_decimal_point()}</option>
-              <option value="comma">{m.import_decimal_comma()}</option>
-            </select>
-          </label>
-        </div>
+              {m.import_profile_save()}
+            </button>
+          </div>
+          <p class="text-xs text-text-muted">{m.import_profile_hint()}</p>
 
-        <fieldset class="flex flex-col gap-1">
-          <legend class="text-xs text-text-muted">{m.import_policy()}</legend>
-          <label class="flex items-center gap-2">
-            <input
-              type="radio"
-              name="import-policy"
-              checked={store.policy === "skip"}
-              onchange={() => void store.setPolicy("skip")}
-            />
-            {m.import_policy_skip()}
-          </label>
-          <label class="flex items-center gap-2">
-            <input
-              type="radio"
-              name="import-policy"
-              checked={store.policy === "replace"}
-              onchange={() => void store.setPolicy("replace")}
-            />
-            {m.import_policy_replace()}
-          </label>
-        </fieldset>
-      </section>
+          <fieldset class="flex flex-col gap-1">
+            <legend class="text-xs text-text-muted">{m.import_layout()}</legend>
+            <label class="flex items-center gap-2">
+              <input
+                type="radio"
+                name="import-layout"
+                checked={rowsLayout}
+                onchange={() => setLayout("characteristic_rows")}
+              />
+              {m.import_layout_rows()}
+            </label>
+            <label class="flex items-center gap-2">
+              <input
+                type="radio"
+                name="import-layout"
+                checked={!rowsLayout}
+                onchange={() => setLayout("measurement_rows")}
+              />
+              {m.import_layout_measurements()}
+            </label>
+          </fieldset>
+
+          <div class="flex flex-wrap items-end gap-2">
+            <label class={label} title={m.import_header_row_hint()}>
+              {m.import_header_row()}
+              <input
+                class={fieldClass("w-20")}
+                type="number"
+                min="1"
+                value={mapping.header_row ?? ""}
+                onchange={setHeaderRow}
+              />
+            </label>
+            {@render columnSelect(
+              m.import_column_number(),
+              "characteristic_column",
+              mapping.characteristic_column,
+            )}
+            {#if rowsLayout}
+              {@render columnSelect(
+                m.import_column_first(),
+                "first_value_column",
+                mapping.first_value_column,
+              )}
+              <label class={label}>
+                {m.import_column_last()}
+                <select class={select} value={mapping.last_value_column ?? ""} onchange={setLast}>
+                  <option value="">{m.import_column_last_end()}</option>
+                  {#each columnChoices(columns, mapping.last_value_column) as c (c)}
+                    <option value={c}>{columnLabel(c)}</option>
+                  {/each}
+                </select>
+              </label>
+            {:else}
+              {@render columnSelect(
+                m.import_column_serial(),
+                "serial_column",
+                mapping.serial_column,
+              )}
+              {@render columnSelect(m.import_column_value(), "value_column", mapping.value_column)}
+            {/if}
+            <label class={label}>
+              {m.import_decimal()}
+              <select
+                class={select}
+                value={mapping.decimal}
+                onchange={(e) =>
+                  void store.setMapping({ decimal: e.currentTarget.value as DecimalSign })}
+              >
+                <option value="auto">{m.import_decimal_auto()}</option>
+                <option value="point">{m.import_decimal_point()}</option>
+                <option value="comma">{m.import_decimal_comma()}</option>
+              </select>
+            </label>
+          </div>
+
+          <fieldset class="flex flex-col gap-1">
+            <legend class="text-xs text-text-muted">{m.import_policy()}</legend>
+            <label class="flex items-center gap-2">
+              <input
+                type="radio"
+                name="import-policy"
+                checked={store.policy === "skip"}
+                onchange={() => void store.setPolicy("skip")}
+              />
+              {m.import_policy_skip()}
+            </label>
+            <label class="flex items-center gap-2">
+              <input
+                type="radio"
+                name="import-policy"
+                checked={store.policy === "replace"}
+                onchange={() => void store.setPolicy("replace")}
+              />
+              {m.import_policy_replace()}
+            </label>
+          </fieldset>
+        </section>
+      {/if}
 
       <section
         class="flex flex-col gap-1"

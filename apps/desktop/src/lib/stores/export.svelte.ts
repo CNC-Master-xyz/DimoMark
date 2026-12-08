@@ -26,7 +26,13 @@ import { settingsStore } from "./settings.svelte";
 import type { Result } from "$lib/ipc/result";
 
 /** The drawing and list exports, one card each. */
-export const EXPORT_FORMATS: readonly ExportFormat[] = ["ballooned_pdf", "csv", "xlsx"];
+export const EXPORT_FORMATS: readonly ExportFormat[] = [
+  "ballooned_pdf",
+  "csv",
+  "xlsx",
+  "qif_plan",
+  "qif_results",
+];
 
 /** The reports, one card each with a format choice. */
 export const REPORT_KINDS: readonly ReportKind[] = ["check_sheet", "inspection_report"];

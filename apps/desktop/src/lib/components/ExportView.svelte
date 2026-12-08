@@ -34,6 +34,10 @@
         return m.export_pdf_title();
       case "csv":
         return m.export_csv_title();
+      case "qif_plan":
+        return m.export_qif_plan_title();
+      case "qif_results":
+        return m.export_qif_results_title();
       default:
         return m.export_xlsx_title();
     }
@@ -45,6 +49,10 @@
         return m.export_pdf_description();
       case "csv":
         return m.export_csv_description();
+      case "qif_plan":
+        return m.export_qif_plan_description();
+      case "qif_results":
+        return m.export_qif_results_description();
       default:
         return m.export_xlsx_description();
     }
@@ -56,6 +64,10 @@
         return m.export_pdf_button();
       case "csv":
         return m.export_csv_button();
+      case "qif_plan":
+        return m.export_qif_plan_button();
+      case "qif_results":
+        return m.export_qif_results_button();
       default:
         return m.export_xlsx_button();
     }
