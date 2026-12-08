@@ -22,6 +22,15 @@ pub struct ChangeStamp {
     revision: u32,
 }
 
+#[cfg(test)]
+impl ChangeStamp {
+    /// A stamp for tests of job work that runs without a session.
+    pub(crate) const TEST: Self = Self {
+        session: 0,
+        revision: 0,
+    };
+}
+
 /// What a revision comparison job reads from the open project before it runs.
 #[derive(Debug)]
 pub struct RevisionBasis {

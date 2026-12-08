@@ -79,7 +79,7 @@ pub struct OcrLine {
 }
 
 /// A pluggable OCR backend (FR-REC-11). Boxes are in pixel space of `img` ([`crate::boxes`]).
-pub trait OcrEngine: Send + Sync {
+pub trait OcrEngine: Send + Sync + std::fmt::Debug {
     /// Engine name, stored on proposals as the OCR text source.
     fn name(&self) -> &str;
 

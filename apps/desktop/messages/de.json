@@ -1435,5 +1435,11 @@
   "title_key_units": "Einheiten",
   "title_key_projection": "Projektionsmethode",
   "title_key_scale": "Maßstab",
-  "title_key_surface_texture": "Oberflächenangabe"
+  "title_key_surface_texture": "Oberflächenangabe",
+  "options_ocr": "Texterkennung (OCR)",
+  "options_ocr_switch": "Blätter ohne PDF-Text mit OCR lesen (experimentell)",
+  "options_ocr_hint": "Erkennen liest dann Scans, Fotos und PDF-Seiten mit Text als Kurven per Texterkennung. Experimentell: OCR liest Zeichen falsch, prüfe also jeden Vorschlag an der Zeichnung. Alles läuft auf diesem Computer.",
+  "options_ocr_folder": "Ordner für die OCR-Dateien: {folder}",
+  "options_ocr_missing": "Im Ordner fehlt: {files}. Bis sie da sind, liest Erkennen nur PDF-Text.",
+  "detect_sheet_ocr": "Blatt {number} wurde per OCR gelesen (experimentell). Prüfe jeden Vorschlag dieses Blatts an der Zeichnung."
 }

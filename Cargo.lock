@@ -1141,6 +1141,7 @@ dependencies = [
  "dimo-pdf",
  "dimo-report",
  "dimo-tolerance",
+ "dimo-vision",
  "image",
  "rfd",
  "rust_decimal",

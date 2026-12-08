@@ -245,27 +245,35 @@ pub fn parse_tag(tag: &str) -> Option<Version> {
     Version::parse(tag.strip_prefix(['v', 'V']).unwrap_or(tag)).ok()
 }
 
+/// Key of the policy file that allows or forbids the update check.
+pub const POLICY_UPDATE_CHECK: &str = "update_check";
+
 /// Whether the policy file text `text` allows the update check (NFR-SEC-03). Unknown keys are
 /// ignored and a missing `update_check` means allowed. A file that is not a JSON object, or whose
 /// `update_check` is not a boolean, hides the button: an administrator who wrote a policy wanted
 /// something restricted.
 pub fn parse_policy(text: &str) -> bool {
+    parse_policy_key(text, POLICY_UPDATE_CHECK)
+}
+
+/// Whether the policy file text `text` allows the feature `key` (FR-SET-03, NFR-SEC-03): a
+/// missing key allows it, `false` forbids it, and a file that is not a JSON object or whose
+/// value is not a boolean forbids it too.
+pub fn parse_policy_key(text: &str, key: &str) -> bool {
     let value = match serde_json::from_str::<serde_json::Value>(text) {
         Ok(value) => value,
         Err(e) => {
-            tracing::warn!("policy file is not valid JSON, update check hidden: {e}");
+            tracing::warn!("policy file is not valid JSON, {key} forbidden: {e}");
             return false;
         }
     };
     let allowed = value.as_object().and_then(|policy| {
         policy
-            .get("update_check")
+            .get(key)
             .map_or(Some(true), serde_json::Value::as_bool)
     });
     if allowed.is_none() {
-        tracing::warn!(
-            "policy file is not an object with a boolean update_check, update check hidden"
-        );
+        tracing::warn!("policy file is not an object with a boolean {key}, {key} forbidden");
     }
     allowed.unwrap_or(false)
 }
@@ -273,15 +281,21 @@ pub fn parse_policy(text: &str) -> bool {
 /// Whether the policy file at `path` allows the update check. No file means allowed; a file that
 /// cannot be read hides the button.
 pub fn policy_allows(path: Option<PathBuf>) -> bool {
+    policy_allows_key(path, POLICY_UPDATE_CHECK)
+}
+
+/// Whether the policy file at `path` allows the feature `key` ([`parse_policy_key`]). No file
+/// means allowed; a file that cannot be read forbids.
+pub fn policy_allows_key(path: Option<PathBuf>, key: &str) -> bool {
     let Some(path) = path else {
         return true;
     };
     match std::fs::read_to_string(&path) {
-        Ok(text) => parse_policy(&text),
+        Ok(text) => parse_policy_key(&text, key),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
         Err(e) => {
             tracing::warn!(
-                "cannot read the policy file {}, update check hidden: {e}",
+                "cannot read the policy file {}, {key} forbidden: {e}",
                 path.display()
             );
             false
@@ -679,6 +693,20 @@ mod tests {
         assert!(policy_allows(Some(path)));
         // A directory where the file should be cannot be read: hidden.
         assert!(!policy_allows(Some(dir.path().to_path_buf())));
+    }
+
+    // FR-SET-03, A.30: one policy file, one key per feature; the update check key leaves OCR
+    // alone and the other way round.
+    #[test]
+    fn policy_keys_are_independent() {
+        let text = r#"{"update_check": false}"#;
+        assert!(!parse_policy_key(text, POLICY_UPDATE_CHECK));
+        assert!(parse_policy_key(text, "ocr"));
+        let text = r#"{"ocr": false}"#;
+        assert!(parse_policy_key(text, POLICY_UPDATE_CHECK));
+        assert!(!parse_policy_key(text, "ocr"));
+        assert!(!parse_policy_key(r#"{"ocr": 0}"#, "ocr"));
+        assert!(!parse_policy_key("[]", "ocr"));
     }
 
     #[test]

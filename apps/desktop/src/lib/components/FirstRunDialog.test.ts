@@ -24,6 +24,7 @@ async function settingsWith(stored: AppSettings = DEFAULT_SETTINGS) {
     settings,
     os_user_name: "anna",
     first_run_pending: !settings.first_run_done,
+    ocr: { built: false, allowed: true, folder: "", missing: [] },
   });
   const api: SettingsApi = {
     get: () => Promise.resolve(view(stored)),
