@@ -8,6 +8,7 @@
 
   { "mark": "settings of the shop" },
   { "show": "home" },
+  { "button": "More" },
   { "select": ["General tolerance", "iso-2768-1|m"] },
   { "button": "Numbering options…" },
   { "select": ["Repeated features", "sub_number"] },
@@ -33,6 +34,7 @@
 
   { "mark": "back to other settings" },
   { "show": "home" },
+  { "button": "More" },
   { "select": ["General tolerance", ""] },
   { "button": "Numbering options…" },
   { "select": ["Repeated features", "quantity"] },

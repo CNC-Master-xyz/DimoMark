@@ -26,7 +26,7 @@
   { "balloon": 5, "mod": true },
   { "wait": 500 },
   { "show": "home" },
-  { "button": "Ballons neu platzieren" },
+  { "button": "Place balloons again" },
   { "wait": 1500 },
   { "report": "after" },
   { "key": "z", "mod": true },
