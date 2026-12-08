@@ -84,6 +84,23 @@ inspection report, the number of blank result columns, how the PDF carries the b
 whether DimoMark opens a file after exporting it. DimoMark remembers what you chose last on the Report
 tab; you can change it here or there ([Exports](exports.md)).
 
+### Text recognition (OCR, experimental)
+
+This section is there only in a build with text recognition, and only if the organization allows
+it (below). **Read sheets without PDF text with OCR** is off at first. When it is on, Detect reads
+scans, photos and PDF pages with text as curves ([Review](review.md#text-recognition-ocr-experimental)).
+
+Text recognition needs files that do not come with DimoMark: two model files, their character
+list and the ONNX Runtime library. The section shows the folder they go into, `ocr` in your
+DimoMark configuration folder, and with the switch on names the files that are missing there:
+
+- `PP-OCRv5_mobile_det.onnx`, `PP-OCRv5_mobile_rec.onnx` and `ppocrv5_dict.txt`,
+- `onnxruntime.dll` on Windows, `libonnxruntime.dylib` on macOS, `libonnxruntime.so` on Linux.
+
+DimoMark checks each model file against the checksum its build knows and does not load a file
+that differs. Nothing is downloaded: whoever builds or installs DimoMark puts the files there.
+Until all files are there, Detect reads PDF text only.
+
 ## Project settings on the Drawing tab
 
 - **General tolerance**: a field on the Home and Drawing tabs and in File > Info
@@ -170,3 +187,16 @@ The file contains:
 `true` or a file without `update_check` shows the button. A file that is not valid JSON also hides
 the button, and the reason is written to the log file. DimoMark reads the file when **About
 DimoMark** opens and again before the request.
+
+### Forbidding text recognition for an organization
+
+The same policy file can forbid text recognition. Then the switch in Options is hidden and Detect
+reads PDF text only:
+
+```json
+{ "update_check": false, "ocr": false }
+```
+
+Each key works on its own: `"ocr": false` alone leaves the update check on. `true` or a file
+without `ocr` allows it. A file that is not valid JSON forbids it, as it hides the update check.
+DimoMark reads the file when Options opens and again before each detection.

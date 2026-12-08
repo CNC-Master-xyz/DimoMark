@@ -89,6 +89,26 @@ Anzahl leerer Ergebnisspalten, wie das PDF die Ballons trägt und ob DimoMark ei
 Export öffnet. DimoMark merkt sich, was du zuletzt im Reiter Bericht gewählt hast; du kannst es
 hier oder dort ändern ([Exporte](exports.md)).
 
+### Texterkennung (OCR, experimentell)
+
+Diesen Abschnitt gibt es nur in einem Build mit Texterkennung und nur, wenn die Organisation sie
+erlaubt (unten). **Blätter ohne PDF-Text mit OCR lesen** ist zuerst aus. Ist der Schalter an, liest
+die Erkennung Scans, Fotos und PDF-Seiten mit Text als Kurven
+([Überprüfen](review.md#texterkennung-ocr-experimentell)).
+
+Die Texterkennung braucht Dateien, die nicht mit DimoMark kommen: zwei Modelldateien, ihre
+Zeichenliste und die Bibliothek ONNX Runtime. Der Abschnitt zeigt den Ordner, in den sie gehören,
+`ocr` im Konfigurationsordner von DimoMark, und nennt bei eingeschaltetem Schalter die Dateien,
+die dort fehlen:
+
+- `PP-OCRv5_mobile_det.onnx`, `PP-OCRv5_mobile_rec.onnx` und `ppocrv5_dict.txt`,
+- `onnxruntime.dll` unter Windows, `libonnxruntime.dylib` unter macOS, `libonnxruntime.so` unter
+  Linux.
+
+DimoMark prüft jede Modelldatei gegen die Prüfsumme, die sein Build kennt, und lädt keine Datei,
+die abweicht. Es wird nichts heruntergeladen: Wer DimoMark baut oder installiert, legt die Dateien
+dort ab. Bis alle Dateien da sind, liest die Erkennung nur PDF-Text.
+
 ## Projekteinstellungen im Reiter Zeichnung
 
 - **Allgemeintoleranz**: ein Feld in den Reitern Start und Zeichnung und unter Datei > Info
@@ -176,3 +196,17 @@ Die Datei enthält:
 `true` oder eine Datei ohne `update_check` zeigt die Schaltfläche. Eine Datei, die kein gültiges
 JSON ist, blendet die Schaltfläche ebenfalls aus, und der Grund steht in der Protokolldatei.
 DimoMark liest die Datei, wenn **Über DimoMark** geöffnet wird, und noch einmal vor der Anfrage.
+
+### Texterkennung für eine Organisation verbieten
+
+Dieselbe Richtliniendatei kann die Texterkennung verbieten. Dann ist der Schalter in den Optionen
+ausgeblendet, und die Erkennung liest nur PDF-Text:
+
+```json
+{ "update_check": false, "ocr": false }
+```
+
+Jeder Schlüssel wirkt für sich: `"ocr": false` allein lässt die Update-Suche an. `true` oder eine
+Datei ohne `ocr` erlaubt sie. Eine Datei, die kein gültiges JSON ist, verbietet sie, so wie sie die
+Update-Suche ausblendet. DimoMark liest die Datei, wenn die Optionen geöffnet werden, und noch
+einmal vor jeder Erkennung.
