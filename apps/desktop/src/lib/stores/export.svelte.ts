@@ -28,7 +28,13 @@ import { settingsStore } from "./settings.svelte";
 import type { Result } from "$lib/ipc/result";
 
 /** The drawing and list exports, one card each. */
-export const EXPORT_FORMATS: readonly ExportFormat[] = ["ballooned_pdf", "csv", "xlsx"];
+export const EXPORT_FORMATS: readonly ExportFormat[] = [
+  "ballooned_pdf",
+  "csv",
+  "xlsx",
+  "qif_plan",
+  "qif_results",
+];
 
 /** The reports of the Report tab, in menu order (first article forms and initial sample report: A.23). */
 export const REPORT_KINDS: readonly ReportDocument[] = [

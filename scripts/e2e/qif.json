@@ -1,0 +1,37 @@
+[
+  { "mark": "qif start" },
+  { "button": "Open sample project" },
+  { "until": { "measure": { "samples": 2, "results": 48 } } },
+  { "report": "sample open" },
+
+  { "mark": "export: the plan and the plan with results" },
+  { "show": "file:export" },
+  { "wait": 400 },
+  { "button": "Export QIF plan…" },
+  { "until": { "exports": [{}, {}, {}, { "format": "qif_plan", "state": "done" }, {}] } },
+  { "button": "Export QIF results…" },
+  { "until": { "exports": [{}, {}, {}, {}, { "format": "qif_results", "state": "done" }] } },
+  { "report": "exported" },
+
+  { "mark": "import: a QIF file matched by item names, new parts" },
+  { "key": "3", "mod": true },
+  { "wait": 600 },
+  { "button": "Import results…" },
+  { "until": { "import": { "open": true, "file": "by-name.qif", "results": 6 } } },
+  { "report": "preview names" },
+  { "button": "Import" },
+  { "until": { "import": { "open": false, "done": { "results": 6, "new_parts": 2 } } } },
+  { "until": { "measure": { "samples": 4, "results": 54 } } },
+  { "report": "imported" },
+  { "key": "z", "mod": true },
+  { "until": { "measure": { "samples": 2, "results": 48 } } },
+  { "report": "undone" },
+
+  { "mark": "import: the file this app exported, matched by its ids, every cell unchanged" },
+  { "button": "Import results…" },
+  { "until": { "import": { "open": true, "file": "sample-project_qif-results.qif", "unmatched": 0, "results": 0 } } },
+  { "report": "preview round trip" },
+  { "button": "Cancel" },
+  { "until": { "import": { "open": false } } },
+  { "report": "final" }
+]

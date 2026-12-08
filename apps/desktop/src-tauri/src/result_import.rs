@@ -15,7 +15,8 @@ use dimo_core::{
     ConflictPolicy, ImportMapping, ImportPreview, ImportProfile, ResultTable, plan_import,
     suggest_mapping,
 };
-use dimo_io::results_file::{FileKind, MAX_FILE_BYTES, ResultFileError, read_result_file};
+use dimo_io::qif::{self, QifError, QifTargets};
+use dimo_io::results_file::{FileKind, MAX_FILE_BYTES, ResultFileError, read_result_file_for};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager, WebviewWindow};
@@ -154,6 +155,8 @@ pub enum ResultFileKind {
     Text,
     /// A spreadsheet (`.xlsx`), first sheet.
     Spreadsheet,
+    /// A QIF document (FR-MEA-05): self describing, so the dialog has no mapping step.
+    Qif,
 }
 
 /// Why a result file was refused.
@@ -172,6 +175,15 @@ pub enum ResultFileReason {
     Damaged,
     /// The file cannot be read from the disk.
     Unreadable,
+    /// Not a readable QIF document: not well formed XML, another root element or nested too
+    /// deeply.
+    NotQif,
+    /// A QIF document without measurement results, for example a plan.
+    QifNoResults,
+    /// A QIF document in a unit that is not read.
+    QifUnit,
+    /// A QIF document with a document type declaration, which is refused.
+    QifDtd,
 }
 
 impl ResultFileReason {
@@ -182,6 +194,10 @@ impl ResultFileReason {
             ResultFileError::NotText => Self::NotText,
             ResultFileError::Unsupported => Self::Unsupported,
             ResultFileError::Damaged(_) => Self::Damaged,
+            ResultFileError::Qif(QifError::Dtd) => Self::QifDtd,
+            ResultFileError::Qif(QifError::NoResults) => Self::QifNoResults,
+            ResultFileError::Qif(QifError::Unit(_)) => Self::QifUnit,
+            ResultFileError::Qif(_) => Self::NotQif,
         }
     }
 }
@@ -262,8 +278,9 @@ fn file_name(path: &Path) -> String {
     }
 }
 
-/// Reads the file at `path` and describes it for the dialog.
-fn read_file(state: &ResultImportState, path: &Path) -> ResultFileOpened {
+/// Reads the file at `path` and describes it for the dialog. A QIF document is matched against
+/// `targets`, the characteristics of the open project.
+fn read_file(state: &ResultImportState, path: &Path, targets: &QifTargets) -> ResultFileOpened {
     let name = file_name(path);
     let refused = |reason, message: String| ResultFileOpened::Refused {
         reason,
@@ -284,13 +301,20 @@ fn read_file(state: &ResultImportState, path: &Path) -> ResultFileOpened {
             );
         }
     };
-    let file = match read_result_file(&bytes) {
+    let file = match read_result_file_for(&bytes, targets) {
         Ok(file) => file,
         Err(error) => return refused(ResultFileReason::of(&error), error.to_string()),
     };
     let (kind, delimiter) = match file.kind {
         FileKind::Text { delimiter, .. } => (ResultFileKind::Text, Some(delimiter.to_string())),
         FileKind::Spreadsheet => (ResultFileKind::Spreadsheet, None),
+        FileKind::Qif => (ResultFileKind::Qif, None),
+    };
+    // A QIF document needs no mapping: its table has a fixed layout.
+    let suggested = if kind == ResultFileKind::Qif {
+        qif::import_mapping()
+    } else {
+        suggest_mapping(&file.table)
     };
     let info = ResultFileInfo {
         name: name.clone(),
@@ -299,7 +323,7 @@ fn read_file(state: &ResultImportState, path: &Path) -> ResultFileOpened {
         rows: count(file.table.row_count()),
         columns: count(file.table.width()),
         excerpt: file.table.excerpt(EXCERPT_ROWS, EXCERPT_COLUMNS),
-        suggested: suggest_mapping(&file.table),
+        suggested,
         profiles: state.list(),
     };
     state.set_file(Some(OpenFile {
@@ -313,8 +337,8 @@ fn state(app: &AppHandle) -> tauri::State<'_, ResultImportState> {
     app.state::<ResultImportState>()
 }
 
-/// Lets the user choose a result file (CSV or spreadsheet), reads it and suggests a mapping
-/// from its header row (FR-MEA-04). Needs an open project. A refused file is reported with its
+/// Lets the user choose a result file (CSV, spreadsheet or QIF), reads it and suggests a mapping
+/// from its header row (FR-MEA-04, FR-MEA-05; a QIF document brings its own layout). Needs an open project. A refused file is reported with its
 /// reason; nothing in the project changes.
 #[tauri::command]
 #[specta::specta]
@@ -322,18 +346,21 @@ pub async fn open_result_file(
     app: AppHandle,
     window: WebviewWindow,
 ) -> Result<ResultFileOpened, CommandError> {
-    with_session(app.clone(), |_, session| {
-        session.project().map(|_| ()).ok_or(CommandError::NoProject)
+    let targets = with_session(app.clone(), |_, session| {
+        session
+            .project()
+            .map(QifTargets::of)
+            .ok_or(CommandError::NoProject)
     })
     .await?;
     let filter = Filter {
-        name: "CSV, Excel",
-        extensions: &["csv", "txt", "tsv", "xlsx"],
+        name: "CSV, Excel, QIF",
+        extensions: &["csv", "txt", "tsv", "xlsx", "qif", "xml"],
     };
     let Some(path) = dialogs::pick_file(&window, filter, DevOverride::ImportResults).await else {
         return Ok(ResultFileOpened::Cancelled);
     };
-    crate::ipc::blocking(move || Ok(read_file(&state(&app), &path))).await
+    crate::ipc::blocking(move || Ok(read_file(&state(&app), &path, &targets))).await
 }
 
 /// What importing the open result file with `mapping` would do (FR-MEA-04): matched and left
@@ -515,7 +542,8 @@ mod tests {
         std::fs::write(&path, "Merkmal-Nr.;1;2\n1;7,5;7,6\n").unwrap();
         let state = ResultImportState::load(None);
         assert!(state.file().is_err(), "no file before the first pick");
-        let ResultFileOpened::Opened { file } = read_file(&state, &path) else {
+        let ResultFileOpened::Opened { file } = read_file(&state, &path, &QifTargets::default())
+        else {
             panic!("not opened");
         };
         assert_eq!(file.name, "run 7.csv");
@@ -528,7 +556,7 @@ mod tests {
         let binary = dir.path().join("x.csv");
         std::fs::write(&binary, [1u8, 0, 2]).unwrap();
         assert!(matches!(
-            read_file(&state, &binary),
+            read_file(&state, &binary, &QifTargets::default()),
             ResultFileOpened::Refused {
                 reason: ResultFileReason::NotText,
                 ..
@@ -536,7 +564,7 @@ mod tests {
         ));
         let missing = dir.path().join("missing.csv");
         assert!(matches!(
-            read_file(&state, &missing),
+            read_file(&state, &missing, &QifTargets::default()),
             ResultFileOpened::Refused {
                 reason: ResultFileReason::Unreadable,
                 ..
@@ -546,6 +574,49 @@ mod tests {
             state.file().unwrap().0,
             "run 7.csv",
             "a refusal keeps the open file"
+        );
+    }
+
+    /// A QIF document needs no mapping (FR-MEA-05): the dialog gets the fixed one, and the
+    /// refusals of the reader reach the frontend as their own reasons.
+    #[test]
+    fn a_qif_document_is_opened_with_its_own_mapping() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = ResultImportState::load(None);
+        let targets = QifTargets::default();
+        let write = |name: &str, text: &str| {
+            let path = dir.path().join(name);
+            std::fs::write(&path, text).unwrap();
+            path
+        };
+        let results = write(
+            "run.qif",
+            "<?xml version=\"1.0\"?><QIFDocument><Characteristics><CharacteristicItems>\
+             <LinearCharacteristicItem id=\"1\"><Name>7</Name></LinearCharacteristicItem>\
+             </CharacteristicItems></Characteristics><MeasurementResultsSet><MeasurementResults>\
+             <InspectionTraceability><SerialNumber>A-1</SerialNumber></InspectionTraceability>\
+             <LinearCharacteristicMeasurement><CharacteristicItemId>1</CharacteristicItemId>\
+             <Value>12.5</Value></LinearCharacteristicMeasurement>\
+             </MeasurementResults></MeasurementResultsSet></QIFDocument>",
+        );
+        let ResultFileOpened::Opened { file } = read_file(&state, &results, &targets) else {
+            panic!("not opened");
+        };
+        assert_eq!(file.kind, ResultFileKind::Qif);
+        assert_eq!(file.delimiter, None);
+        assert_eq!(file.suggested, qif::import_mapping());
+        assert_eq!(file.excerpt[1], ["7", "A-1", "12.5"]);
+
+        let reason = |text: &str| match read_file(&state, &write("x.qif", text), &targets) {
+            ResultFileOpened::Refused { reason, .. } => reason,
+            other => panic!("not refused: {other:?}"),
+        };
+        assert_eq!(reason("<QIFDocument/>"), ResultFileReason::QifNoResults);
+        assert_eq!(reason("<other/>"), ResultFileReason::NotQif);
+        assert_eq!(reason("<QIFDocument><a>"), ResultFileReason::NotQif);
+        assert_eq!(
+            reason("<!DOCTYPE QIFDocument [<!ENTITY e \"x\">]><QIFDocument>&e;</QIFDocument>"),
+            ResultFileReason::QifDtd
         );
     }
 

@@ -43,6 +43,7 @@ festgelegt" markiert; wähle eine im Feld **Allgemeintoleranz** des Reiters **St
 | [Datei-Seite, Optionen und Über DimoMark](settings.md) | Projektinfo, zuletzt geöffnete Projekte, Optionen (Farbschema, Sprache, Benutzername, Firmenname, Vorgaben für Exporte), Projekteinstellungen im Reiter Zeichnung, Lizenzen |
 | [Kundenprofile](profiles.md) | Einstellungen für einen Kunden speichern, auf ein Projekt anwenden, das Format der Profildatei |
 | [Tabellenvorlagen](spreadsheet-templates.md) | Das eigene Excel-Prüfblatt mit Platzhaltern ausfüllen: Projekt- und Teilewerte, Schriftfeld, eine Zeile je Merkmal, Ergebnisse je Teil |
+| [QIF-Prüfpläne und -Ergebnisse](qif.md) | Prüfplan oder Prüfplan mit Ergebnissen als QIF-Dokument exportieren, Ergebnisse aus einer QIF-Datei lesen, was abgedeckt ist und was nicht |
 | [Tastenkürzel](shortcuts.md) | Alle Tasten für macOS sowie Windows und Linux |
 
 Drücke in der App jederzeit **?**, um die Tastenkürzel zu sehen.

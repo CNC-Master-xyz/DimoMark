@@ -112,6 +112,8 @@ Eine Messmaschine oder eine Tabellenkalkulation hat die Werte oft schon. Wähle 
 **Ergebnisse importieren…**, such eine CSV-Datei oder eine Excel-Datei (`.xlsx`, gelesen wird das
 erste Blatt) aus und prüfe den Dialog. Das Projekt ändert sich erst, wenn du auf **Importieren**
 klickst, und der ganze Import ist ein Schritt: ⌘Z nimmt ihn zurück, auch die angelegten Teile.
+Auch eine QIF-Datei wird gelesen und braucht keine Zuordnung: siehe
+[QIF-Prüfpläne und -Ergebnisse](qif.md).
 
 DimoMark liest die Datei so, wie sie ist. Eine Textdatei darf Semikolons, Tabulatoren oder Kommas
 zwischen den Zellen haben, als UTF-8 (mit oder ohne Byte-Order-Mark), UTF-16 oder als Windows-Text

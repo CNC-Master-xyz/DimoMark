@@ -171,6 +171,13 @@ file, a sheet with an Excel table and a file that is no workbook), exports the f
 Vite port as described below, then open the written file in a spreadsheet program for the
 look; no spreadsheet program is part of the run.
 
+The UI script `scripts/e2e/qif.json` (A.26, QIF) also runs by hand. Start it on the sample project
+with `DIMO_DEV_EXPORT_DIR=<dir>` and `DIMO_DEV_IMPORT_RESULTS=scripts/fixtures/results/by-name.qif;<dir>/<file>.qif`,
+where `<file>` is the QIF results file the script exports first (`sample-project_qif-results.qif` for the sample project; the name is also in the script,
+as `sample-project_qif-results.qif`). It exports the plan and the plan with results, imports `by-name.qif` (items
+matched by name, two new parts), undoes it, and opens the exported file, which must match every
+cell by the ids written into it (`unchanged` 48, nothing to import).
+
 The last check makes sure the dev server never reloaded the page during the run.
 
 The review queue (A.10) has its own script, not yet part of the smoke test: `review.json` with

@@ -51,6 +51,8 @@ pub const fn format_name(format: ExportFormat) -> &'static str {
         ExportFormat::FirstArticleXlsx => "first-article-xlsx",
         ExportFormat::InitialSamplePdf => "initial-sample-pdf",
         ExportFormat::InitialSampleXlsx => "initial-sample-xlsx",
+        ExportFormat::QifPlan => "qif-plan",
+        ExportFormat::QifResults => "qif-results",
     }
 }
 

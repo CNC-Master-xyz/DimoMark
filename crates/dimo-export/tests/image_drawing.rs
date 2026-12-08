@@ -136,7 +136,14 @@ fn an_image_project_exports_the_same_bytes_after_save_and_reopen() {
 
     let engine = engine();
     let before = exports(&session, engine.as_ref());
-    let expected = if engine.is_some() { 13 } else { 11 };
+    // Every format once, the ballooned PDF twice (two balloon modes) and, without a PDF engine,
+    // not at all.
+    let formats = ExportFormat::ALL.len();
+    let expected = if engine.is_some() {
+        formats + 1
+    } else {
+        formats - 1
+    };
     assert_eq!(before.len(), expected, "every format, both balloon modes");
 
     let dir = tempfile::tempdir().unwrap();

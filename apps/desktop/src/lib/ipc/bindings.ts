@@ -322,8 +322,8 @@ export const commands = {
 	 */
 	deleteCheck: (ids: CharId[]) => typedError<DeleteCheck, CommandError>(__TAURI_INVOKE("delete_check", { ids })),
 	/**
-	 *  Lets the user choose a result file (CSV or spreadsheet), reads it and suggests a mapping
-	 *  from its header row (FR-MEA-04). Needs an open project. A refused file is reported with its
+	 *  Lets the user choose a result file (CSV, spreadsheet or QIF), reads it and suggests a mapping
+	 *  from its header row (FR-MEA-04, FR-MEA-05; a QIF document brings its own layout). Needs an open project. A refused file is reported with its
 	 *  reason; nothing in the project changes.
 	 */
 	openResultFile: () => typedError<ResultFileOpened, CommandError>(__TAURI_INVOKE("open_result_file")),
@@ -2145,7 +2145,11 @@ export type ExportFormat =
 /**  The initial sample inspection report as PDF (FR-EXP-03). */
 "initial_sample_pdf" | 
 /**  The initial sample inspection report as an Excel workbook. */
-"initial_sample_xlsx";
+"initial_sample_xlsx" | 
+/**  The inspection plan as a QIF document (FR-EXP-10). */
+"qif_plan" | 
+/**  The inspection plan and the measurement results as a QIF document (FR-EXP-10). */
+"qif_results";
 
 /**  The export options used last, offered again in the export view. */
 export type ExportPreferences = {
@@ -4296,7 +4300,9 @@ export type ResultFileKind =
 /**  Delimited text (CSV). */
 "text" | 
 /**  A spreadsheet (`.xlsx`), first sheet. */
-"spreadsheet";
+"spreadsheet" | 
+/**  A QIF document (FR-MEA-05): self describing, so the dialog has no mapping step. */
+"qif";
 
 /**  Result of choosing a result file. */
 export type ResultFileOpened = 
@@ -4326,7 +4332,18 @@ export type ResultFileReason =
 /**  The spreadsheet is damaged. */
 "damaged" | 
 /**  The file cannot be read from the disk. */
-"unreadable";
+"unreadable" | 
+/**
+ *  Not a readable QIF document: not well formed XML, another root element or nested too
+ *  deeply.
+ */
+"not_qif" | 
+/**  A QIF document without measurement results, for example a plan. */
+"qif_no_results" | 
+/**  A QIF document in a unit that is not read. */
+"qif_unit" | 
+/**  A QIF document with a document type declaration, which is refused. */
+"qif_dtd";
 
 /**  What an applied import did. */
 export type ResultImportApplied = {

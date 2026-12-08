@@ -335,6 +335,11 @@ Für andere Systeme gibt es dieselbe Liste als JSON, mit exakten Dezimalwerten, 
 Toleranzrahmen, Zone und Ballonpositionen. Sie wird vom [Kommandozeilenwerkzeug](cli.md)
 erzeugt (`dimo export --json`), nicht von der App.
 
+### QIF
+
+Der Prüfplan, mit oder ohne die Messergebnisse, gibt es auch als QIF-Dokument unter
+**Datei > Exportieren**. Es ist eine Teilmenge der Norm; siehe [QIF-Prüfpläne und -Ergebnisse](qif.md).
+
 ## Eigene Tabellenvorlage
 
 Für ein Kundenformular oder dein eigenes Prüfblatt kannst du eine Excel-Datei mit Platzhaltern aus
