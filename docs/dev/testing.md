@@ -152,7 +152,12 @@ saves them as a profile on File > Profiles, changes them back, applies the profi
 Drawing tab (the More menu at 1280 px; one undo step: undo and redo are checked), imports a
 profile file (`DIMO_DEV_IMPORT_PROFILE` replaces the file dialog), applies it from File > Info
 (critical markers, `lock_on_issue`, report preselect `check_sheet`), removes it and chooses the
-saved profile in the setup pane of a new project. The facts are in the `profile` section of the
+saved profile in the setup pane of a new project. Start it with `DIMO_DEV_NEW_DRAWING` set to a
+drawing (the new project step has no other way past the open dialog) and with
+`DIMO_DEV_IMPORT_PROFILE` pointing to a profile file named `Imported customer` (numbering
+`view_clockwise`, `lock_on_issue = false`, `critical_markers = ["CC"]`, `templates =
+["check-sheet"]`). At the default window width of 1280 px the Home ribbon holds the general
+tolerance behind its More menu, so the scripts click More first. The facts are in the `profile` section of the
 report (applied name, the settings the project holds, markers, templates, the library).
 
 The UI script `scripts/e2e/report-forms.json` (A.23) also runs by hand. It opens the sample

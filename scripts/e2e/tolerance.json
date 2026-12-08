@@ -18,6 +18,7 @@
 
   { "show": "home" },
   { "wait": 300 },
+  { "button": "More" },
   { "select": ["General tolerance", "iso-2768-1|m"] },
   { "wait": 500 },
 
