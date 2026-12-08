@@ -181,9 +181,11 @@ dimo-default/
 ```
 
 The layout is DimoMark's own; every page carries a note that the form is a draft to be checked
-against the customer's requirements. Field numbers in brackets on the first article forms follow
-the usual field numbering of first article reports (FR-EXP-02), so the fields can be matched;
-the labels are DimoMark's own short wording. Fields the project has
+against the customer's requirements. The fields of the first article forms and their numbers in
+brackets follow the public standard for first article inspection (AS9102 / EN 9102, FR-EXP-02;
+an allowed source of the clean room policy), so the fields can be matched. They were written
+from memory and are not yet checked against the text of the standard. The labels are short
+wording for the content of each field. Fields the project has
 no data for print empty, to be filled in by hand.
 
 - **first-article**: form 1 (part and documents), form 2 (materials, processes and tests, the

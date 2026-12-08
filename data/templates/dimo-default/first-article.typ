@@ -1,8 +1,9 @@
 // First article inspection report of the dimo-default template set (FR-EXP-02, D-31): forms 1
 // to 3 in DimoMark's own layout. Form 1 accounts for the part and its documents, form 2 for
 // materials, special processes and functional tests, form 3 for every characteristic with its
-// result. Field numbers in brackets follow the usual field numbering of first article reports,
-// so the fields can be matched. Form 3 is printed once per part; without parts once, empty, to be
+// result. The fields and their numbers in brackets follow the public standard for first article
+// inspection (AS9102 / EN 9102, an allowed source of the clean room policy), so the fields can be
+// matched. They were written from memory and are not yet checked against its text. Form 3 is printed once per part; without parts once, empty, to be
 // filled in by hand. Values and verdicts come from Rust.
 
 #import "forms.typ": *

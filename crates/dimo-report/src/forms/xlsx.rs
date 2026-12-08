@@ -11,7 +11,10 @@
 //!   results by test area, customer decision, signatures) and a sheet with the dimensional
 //!   results of every sample.
 //!
-//! Field numbers in brackets follow the usual field numbering of first article reports. Values
+//! The fields of the first article forms and their numbers in brackets follow the public
+//! standard for first article inspection (AS9102 / EN 9102, an allowed source of the clean room
+//! policy), written from memory and not yet checked against its text. Layout and wording are
+//! DimoMark's own. Values
 //! are number cells with the typed decimals and verdict marks, as in the inspection report
 //! workbook. Every
 //! sheet prints on A4 landscape, one page wide, with its table header repeated and page numbers
