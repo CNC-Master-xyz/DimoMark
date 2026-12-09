@@ -10372,13 +10372,13 @@ License: BSD-3-clause
  THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-* brotli 1.0.9-2build6 (Ubuntu source package)
-    Packages: libbrotli1 1.0.9-2build6
+* brotli 1.0.9-2ubuntu0.1 (Ubuntu source package)
+    Packages: libbrotli1 1.0.9-2ubuntu0.1
     Licenses: MIT
     Files:
       usr/lib/libbrotlicommon.so.1
       usr/lib/libbrotlidec.so.1
-    Source code: https://launchpad.net/ubuntu/+source/brotli/1.0.9-2build6
+    Source code: https://launchpad.net/ubuntu/+source/brotli/1.0.9-2ubuntu0.1
 --------------------------------------------------------------------------------
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: brotli
@@ -11731,12 +11731,12 @@ License: Zlib
       distribution.
 
 --------------------------------------------------------------------------------
-* dbus 1.12.20-2ubuntu4.1 (Ubuntu source package)
-    Packages: libdbus-1-3 1.12.20-2ubuntu4.1
+* dbus 1.12.20-2ubuntu4.3 (Ubuntu source package)
+    Packages: libdbus-1-3 1.12.20-2ubuntu4.3
     Licenses: BSD-3-clause; BSD-3-clause-generic; Expat; GPL-2+; GPL-2+ or AFL-2.1; GPL-2+ or AFL-2.1, and Tcl-BSDish; g10-permissive
     Files:
       usr/lib/libdbus-1.so.3
-    Source code: https://launchpad.net/ubuntu/+source/dbus/1.12.20-2ubuntu4.1
+    Source code: https://launchpad.net/ubuntu/+source/dbus/1.12.20-2ubuntu4.3
 --------------------------------------------------------------------------------
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: D-Bus
@@ -12157,13 +12157,13 @@ License: AFL-2.1
  the express written permission of its copyright owner.
 
 --------------------------------------------------------------------------------
-* elfutils 0.186-1ubuntu0.1 (Ubuntu source package)
-    Packages: libdw1 0.186-1ubuntu0.1, libelf1 0.186-1ubuntu0.1
+* elfutils 0.186-1ubuntu0.2 (Ubuntu source package)
+    Packages: libdw1 0.186-1ubuntu0.2, libelf1 0.186-1ubuntu0.2
     Licenses: LGPL-3+ or GPL-2+
     Files:
       usr/lib/libdw.so.1
       usr/lib/libelf.so.1
-    Source code: https://launchpad.net/ubuntu/+source/elfutils/0.186-1ubuntu0.1
+    Source code: https://launchpad.net/ubuntu/+source/elfutils/0.186-1ubuntu0.2
 --------------------------------------------------------------------------------
 This package was debianized by Kurt Roeckx <kurt@roeckx.be> on
 Sun, 21 May 2006 15:03:01 +0000.
@@ -14156,8 +14156,8 @@ License: LGPL-2.1+
  "/usr/share/common-licenses/LGPL-2.1".
 
 --------------------------------------------------------------------------------
-* glib2.0 2.72.4-0ubuntu2.10 (Ubuntu source package)
-    Packages: libglib2.0-0 2.72.4-0ubuntu2.10, libglib2.0-dev 2.72.4-0ubuntu2.10
+* glib2.0 2.72.4-0ubuntu2.11 (Ubuntu source package)
+    Packages: libglib2.0-0 2.72.4-0ubuntu2.11, libglib2.0-dev 2.72.4-0ubuntu2.11
     Licenses: LGPL-2.1+
     Files:
       usr/lib/libgio-2.0.so
@@ -14169,7 +14169,7 @@ License: LGPL-2.1+
       usr/lib/libgobject-2.0.so.0
       usr/lib/libgobject-2.0.so.0.7200.4
       usr/share/glib-2.0/schemas/gschema.dtd
-    Source code: https://launchpad.net/ubuntu/+source/glib2.0/2.72.4-0ubuntu2.10
+    Source code: https://launchpad.net/ubuntu/+source/glib2.0/2.72.4-0ubuntu2.11
 --------------------------------------------------------------------------------
 This package was debianized by Akira TAGOH <tagoh@debian.org> on
 Thu,  7 Mar 2002 01:05:25 +0900.
@@ -15801,8 +15801,8 @@ License: LGPL-2.1+
  Public License can be found in `/usr/share/common-licenses/LGPL-2.1'.
 
 --------------------------------------------------------------------------------
-* gst-plugins-base1.0 1.20.1-1ubuntu0.7 (Ubuntu source package)
-    Packages: libgstreamer-gl1.0-0 1.20.1-1ubuntu0.7, libgstreamer-plugins-base1.0-0 1.20.1-1ubuntu0.7
+* gst-plugins-base1.0 1.20.1-1ubuntu0.10 (Ubuntu source package)
+    Packages: libgstreamer-gl1.0-0 1.20.1-1ubuntu0.10, libgstreamer-plugins-base1.0-0 1.20.1-1ubuntu0.10
     Licenses: BSD (2 clause); BSD (3 clause); GPL-2+; LGPL-2+; MIT/X11 (BSD like) LGPL-2+
     Files:
       usr/lib/libgstallocators-1.0.so.0
@@ -15813,7 +15813,7 @@ License: LGPL-2.1+
       usr/lib/libgstpbutils-1.0.so.0
       usr/lib/libgsttag-1.0.so.0
       usr/lib/libgstvideo-1.0.so.0
-    Source code: https://launchpad.net/ubuntu/+source/gst-plugins-base1.0/1.20.1-1ubuntu0.7
+    Source code: https://launchpad.net/ubuntu/+source/gst-plugins-base1.0/1.20.1-1ubuntu0.10
 --------------------------------------------------------------------------------
 This package was debianized by David I. Lehn <dlehn@debian.org> on
 Mon, 15 Jan 2001 18:21:37 -0500.
@@ -16936,13 +16936,13 @@ On Debian GNU/Linux systems, the complete text of the GNU Lesser General
 Public License can be found in `/usr/share/common-licenses/LGPL'.
 
 --------------------------------------------------------------------------------
-* gstreamer1.0 1.20.3-0ubuntu1.1 (Ubuntu source package)
-    Packages: libgstreamer1.0-0 1.20.3-0ubuntu1.1
+* gstreamer1.0 1.20.3-0ubuntu1.2 (Ubuntu source package)
+    Packages: libgstreamer1.0-0 1.20.3-0ubuntu1.2
     Licenses: GPL-2+; GPL-3+; LGPL-2+; LGPL-2.1+
     Files:
       usr/lib/libgstbase-1.0.so.0
       usr/lib/libgstreamer-1.0.so.0
-    Source code: https://launchpad.net/ubuntu/+source/gstreamer1.0/1.20.3-0ubuntu1.1
+    Source code: https://launchpad.net/ubuntu/+source/gstreamer1.0/1.20.3-0ubuntu1.2
 --------------------------------------------------------------------------------
 This package was debianized by David I. Lehn <dlehn@debian.org> on
 Mon, 15 Jan 2001 18:21:37 -0500.
@@ -19101,15 +19101,15 @@ License: LGPL-2+
  can be found in /usr/share/common-licenses/LGPL-2 file.
 
 --------------------------------------------------------------------------------
-* krb5 1.19.2-2ubuntu0.10 (Ubuntu source package)
-    Packages: libgssapi-krb5-2 1.19.2-2ubuntu0.10, libk5crypto3 1.19.2-2ubuntu0.10, libkrb5-3 1.19.2-2ubuntu0.10, libkrb5support0 1.19.2-2ubuntu0.10
+* krb5 1.19.2-2ubuntu0.12 (Ubuntu source package)
+    Packages: libgssapi-krb5-2 1.19.2-2ubuntu0.12, libk5crypto3 1.19.2-2ubuntu0.12, libkrb5-3 1.19.2-2ubuntu0.12, libkrb5support0 1.19.2-2ubuntu0.12
     Licenses: MIT (Kerberos) and other permissive licenses
     Files:
       usr/lib/libgssapi_krb5.so.2
       usr/lib/libk5crypto.so.3
       usr/lib/libkrb5.so.3
       usr/lib/libkrb5support.so.0
-    Source code: https://launchpad.net/ubuntu/+source/krb5/1.19.2-2ubuntu0.10
+    Source code: https://launchpad.net/ubuntu/+source/krb5/1.19.2-2ubuntu0.12
 --------------------------------------------------------------------------------
 This package was debianized by Sam Hartman <hartmans@permabit.com> on
 Thu, 19 Oct 2000 16:05:06 -0400.
@@ -26608,12 +26608,12 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-* libxi 2:1.8-1build1 (Ubuntu source package)
-    Packages: libxi6 2:1.8-1build1
+* libxi 2:1.8-1ubuntu0.1 (Ubuntu source package)
+    Packages: libxi6 2:1.8-1ubuntu0.1
     Licenses: MIT (X11)
     Files:
       usr/lib/libXi.so.6
-    Source code: https://launchpad.net/ubuntu/+source/libxi/2:1.8-1build1
+    Source code: https://launchpad.net/ubuntu/+source/libxi/2:1.8-1ubuntu0.1
 --------------------------------------------------------------------------------
 This package was downloaded from
 https://xorg.freedesktop.org/releases/individual/lib/
@@ -27021,12 +27021,12 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE
 OF THIS SOFTWARE.
 
 --------------------------------------------------------------------------------
-* libxrender 1:0.9.10-1build4 (Ubuntu source package)
-    Packages: libxrender1 1:0.9.10-1build4
+* libxrender 1:0.9.10-1ubuntu0.22.04.1 (Ubuntu source package)
+    Packages: libxrender1 1:0.9.10-1ubuntu0.22.04.1
     Licenses: MIT (X11)
     Files:
       usr/lib/libXrender.so.1
-    Source code: https://launchpad.net/ubuntu/+source/libxrender/1:0.9.10-1build4
+    Source code: https://launchpad.net/ubuntu/+source/libxrender/1:0.9.10-1ubuntu0.22.04.1
 --------------------------------------------------------------------------------
 This package was downloaded from
 https://xorg.freedesktop.org/releases/individual/lib/
@@ -28019,12 +28019,12 @@ License: Expat
  SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-* nghttp2 1.43.0-1ubuntu0.4 (Ubuntu source package)
-    Packages: libnghttp2-14 1.43.0-1ubuntu0.4
+* nghttp2 1.43.0-1ubuntu0.5 (Ubuntu source package)
+    Packages: libnghttp2-14 1.43.0-1ubuntu0.5
     Licenses: BSD-2-clause; Expat; GPL-3+ with autoconf exception; MIT; SIL-OFL-1.1; all-permissive
     Files:
       usr/lib/libnghttp2.so.14
-    Source code: https://launchpad.net/ubuntu/+source/nghttp2/1.43.0-1ubuntu0.4
+    Source code: https://launchpad.net/ubuntu/+source/nghttp2/1.43.0-1ubuntu0.5
 --------------------------------------------------------------------------------
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: nghttp2
@@ -29608,12 +29608,12 @@ License: OFL-1.1
  OTHER DEALINGS IN THE FONT SOFTWARE.
 
 --------------------------------------------------------------------------------
-* pcre2 10.39-3ubuntu0.1 (Ubuntu source package)
-    Packages: libpcre2-8-0 10.39-3ubuntu0.1
+* pcre2 10.39-3ubuntu0.2 (Ubuntu source package)
+    Packages: libpcre2-8-0 10.39-3ubuntu0.2
     Licenses: BSD-3-Clause
     Files:
       usr/lib/libpcre2-8.so.0
-    Source code: https://launchpad.net/ubuntu/+source/pcre2/10.39-3ubuntu0.1
+    Source code: https://launchpad.net/ubuntu/+source/pcre2/10.39-3ubuntu0.2
 --------------------------------------------------------------------------------
 This package was debianized by Matthew Vernon <matthew@debian.org>,
 with sources downloaded from:
@@ -29960,13 +29960,13 @@ License: public-domain
  contributors.
 
 --------------------------------------------------------------------------------
-* systemd 249.11-0ubuntu3.22 (Ubuntu source package)
-    Packages: libsystemd0 249.11-0ubuntu3.22, libudev1 249.11-0ubuntu3.22
+* systemd 249.11-0ubuntu3.23 (Ubuntu source package)
+    Packages: libsystemd0 249.11-0ubuntu3.23, libudev1 249.11-0ubuntu3.23
     Licenses: CC0-1.0; Expat; GPL-2; GPL-2 with Linux-syscall-note exception; GPL-2+; LGPL-2.1+; public-domain
     Files:
       usr/lib/libsystemd.so.0
       usr/lib/libudev.so.1
-    Source code: https://launchpad.net/ubuntu/+source/systemd/249.11-0ubuntu3.22
+    Source code: https://launchpad.net/ubuntu/+source/systemd/249.11-0ubuntu3.23
 --------------------------------------------------------------------------------
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: systemd
@@ -30228,12 +30228,12 @@ License: CC0-1.0
  found in ‘/usr/share/common-licenses/CC0-1.0’.
 
 --------------------------------------------------------------------------------
-* tiff 4.3.0-6ubuntu0.13 (Ubuntu source package)
-    Packages: libtiff5 4.3.0-6ubuntu0.13
+* tiff 4.3.0-6ubuntu0.14 (Ubuntu source package)
+    Packages: libtiff5 4.3.0-6ubuntu0.14
     Licenses: Hylafax
     Files:
       usr/lib/libtiff.so.5
-    Source code: https://launchpad.net/ubuntu/+source/tiff/4.3.0-6ubuntu0.13
+    Source code: https://launchpad.net/ubuntu/+source/tiff/4.3.0-6ubuntu0.14
 --------------------------------------------------------------------------------
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: LibTIFF
@@ -35848,12 +35848,12 @@ License:   Expat
  THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-* xz-utils 5.2.5-2ubuntu1.1 (Ubuntu source package)
-    Packages: liblzma5 5.2.5-2ubuntu1.1
+* xz-utils 5.2.5-2ubuntu1.2 (Ubuntu source package)
+    Packages: liblzma5 5.2.5-2ubuntu1.2
     Licenses: Autoconf; GPL-2; GPL-2+; LGPL-2.1+; PD; PD-debian; config-h; noderivs; none; permissive-fsf; permissive-nowarranty; probably-PD
     Files:
       usr/lib/liblzma.so.5
-    Source code: https://launchpad.net/ubuntu/+source/xz-utils/5.2.5-2ubuntu1.1
+    Source code: https://launchpad.net/ubuntu/+source/xz-utils/5.2.5-2ubuntu1.2
 --------------------------------------------------------------------------------
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: XZ Utils
