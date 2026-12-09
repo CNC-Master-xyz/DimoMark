@@ -20,6 +20,13 @@ mod plan;
 pub mod run;
 pub mod template;
 
+/// Fixture projects shared with the tests of `dimo-report`. Declared here, next to an existing
+/// directory: a `#[path]` inside an inline test module starts from a directory that does not
+/// exist, which only Windows tolerates.
+#[cfg(test)]
+#[path = "../../dimo-report/tests/common/fixture.rs"]
+mod test_fixture;
+
 use dimo_core::{DrawingSource, Language, Project, ReportFormat, TemplateRef, Timestamp};
 use dimo_io::export::{CsvListExporter, ExportOptions, Exporter, XlsxListExporter};
 use dimo_io::qif::QifExporter;

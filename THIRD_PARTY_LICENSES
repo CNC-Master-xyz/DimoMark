@@ -132,7 +132,7 @@ Text 1 of 6
     Authors: Laurenz
 * comemo-macros 0.5.1 (Rust crate)
     Authors: Laurenz
-* cookie 0.18.2 (Rust crate)
+* cookie 0.18.3 (Rust crate)
     Copyright 2017 Sergio Benitez
     Copyright 2014 Alex Chricton
     Copyright (c) 2017 Sergio Benitez
@@ -272,7 +272,7 @@ Text 1 of 6
     Copyright (c) 2017 The foreign-types Developers
 * foreign-types-shared 0.3.1 (Rust crate)
     Copyright (c) 2017 The foreign-types Developers
-* form_urlencoded 1.2.2 (Rust crate)
+* form_urlencoded 1.2.3 (Rust crate)
     Copyright (c) 2013-2016 The rust-url developers
 * futures-channel 0.3.34 (Rust crate)
     Copyright (c) 2016 Alex Crichton
@@ -953,7 +953,7 @@ Text 1 of 6
     Copyright (c) 2019 Martin Algesten
 * ureq-proto 0.6.4 (Rust crate)
     Copyright 2022 Martin Algesten
-* url 2.5.8 (Rust crate)
+* url 2.5.9 (Rust crate)
     Copyright (c) 2013-2025 The rust-url developers
 * urlpattern 0.3.0 (Rust crate)
     Copyright (c) 2021 the Deno authors

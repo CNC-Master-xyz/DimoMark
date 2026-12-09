@@ -105,8 +105,7 @@ pub(crate) fn record_command(
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, reason = "tests")]
 mod tests {
-    #[path = "../../../../dimo-report/tests/common/fixture.rs"]
-    mod fixture;
+    use crate::test_fixture as fixture;
 
     use dimo_core::ReportInfoField;
 

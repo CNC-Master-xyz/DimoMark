@@ -45,6 +45,26 @@ ignore = [
   { id = "RUSTSEC-2024-0320", reason = "yaml-rust via Typst syntect, no fix upstream, revisit on Typst updates" },
   { id = "RUSTSEC-2026-0206", reason = "rustybuzz via Typst layout and krilla, no fix upstream, revisit on Typst updates" },
   { id = "RUSTSEC-2026-0192", reason = "ttf-parser via Typst and krilla, no fix upstream, revisit on Typst updates" },
+  # Advisories of the CI run of 2026-12-08 (alpha 0.2.0-alpha.1). cookie and url are updated in
+  # Cargo.lock. The rest stays ignored for the reasons below.
+  # chrono: the notice has no replacement and no vulnerability. DimoMark formats and parses dates
+  # with it (dimo-pdf, desktop). Revisit when a maintained fork or successor is named.
+  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained notice, no vulnerability, no safe upgrade available" },
+  # serde_json 1.0.151: fixed in 1.0.156 and 1.0.157 of 2026-12-06 and 2026-12-07, younger than
+  # 14 days (rule 10). The input is local: project files, profiles and tables the user opens.
+  # The worst case is a refused or crashing open of a crafted file, no code execution. Update to
+  # 1.0.157 or later and remove these three entries from 2026-12-21.
+  { id = "RUSTSEC-2026-0649", reason = "serde_json RawValue from Map, fix younger than 14 days, update from 2026-12-21" },
+  { id = "RUSTSEC-2026-0650", reason = "serde_json deep nesting can overflow the stack on a crafted local file, fix younger than 14 days, update from 2026-12-21" },
+  { id = "RUSTSEC-2026-0659", reason = "serde_json bool map key error message, fix younger than 14 days, update from 2026-12-21" },
+  # zip 8.6, same position as the three entries above: extract() and ZipStreamReader are never
+  # called, the AES and legacy decoders are not compiled (default features off, deflate only).
+  # zip 9 needs a newer rust_xlsxwriter; do both together after the alpha.
+  { id = "RUSTSEC-2026-0429", reason = "zip extract() only, DimoMark never extracts archives to disk" },
+  { id = "RUSTSEC-2026-0545", reason = "zip AES entries, the aes feature is not compiled" },
+  { id = "RUSTSEC-2026-0546", reason = "zip extract() only, DimoMark never extracts archives to disk" },
+  { id = "RUSTSEC-2026-0547", reason = "zip legacy Shrink, Reduce and Implode decoders, not compiled (deflate only)" },
+  { id = "RUSTSEC-2026-0548", reason = "zip ZipStreamReader only, DimoMark reads through the central directory" },
   # Not in the spike run of the same day (newer advisory database). serde_yaml backs Typst's
   # yaml() and hayagriva; DimoMark passes data as JSON and its templates load no YAML.
   { id = "RUSTSEC-2024-0449", reason = "unsafe-libyaml via Typst serde_yaml, no fix upstream, revisit on Typst updates" },
