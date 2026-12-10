@@ -18894,14 +18894,14 @@ License: MPL-1.1+
  for Your Modifications.
 
 --------------------------------------------------------------------------------
-* icu 70.1-2 (Ubuntu source package)
-    Packages: libicu70 70.1-2
+* icu 70.1-2ubuntu1.2 (Ubuntu source package)
+    Packages: libicu70 70.1-2ubuntu1.2
     Licenses: GPL-3; MIT
     Files:
       usr/lib/libicudata.so.70
       usr/lib/libicui18n.so.70
       usr/lib/libicuuc.so.70
-    Source code: https://launchpad.net/ubuntu/+source/icu/70.1-2
+    Source code: https://launchpad.net/ubuntu/+source/icu/70.1-2ubuntu1.2
 --------------------------------------------------------------------------------
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 X-Format: https://dep.debian.net/deps/dep5
@@ -26608,12 +26608,12 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-* libxi 2:1.8-1ubuntu0.1 (Ubuntu source package)
-    Packages: libxi6 2:1.8-1ubuntu0.1
+* libxi 2:1.8-1ubuntu0.2 (Ubuntu source package)
+    Packages: libxi6 2:1.8-1ubuntu0.2
     Licenses: MIT (X11)
     Files:
       usr/lib/libXi.so.6
-    Source code: https://launchpad.net/ubuntu/+source/libxi/2:1.8-1ubuntu0.1
+    Source code: https://launchpad.net/ubuntu/+source/libxi/2:1.8-1ubuntu0.2
 --------------------------------------------------------------------------------
 This package was downloaded from
 https://xorg.freedesktop.org/releases/individual/lib/
@@ -29901,12 +29901,12 @@ License: Apache-2.0
  can be found in "/usr/share/common-licenses/Apache-2.0"
 
 --------------------------------------------------------------------------------
-* sqlite3 3.37.2-2ubuntu0.8 (Ubuntu source package)
-    Packages: libsqlite3-0 3.37.2-2ubuntu0.8
+* sqlite3 3.37.2-2ubuntu0.10 (Ubuntu source package)
+    Packages: libsqlite3-0 3.37.2-2ubuntu0.10
     Licenses: GPL-2+; public-domain
     Files:
       usr/lib/libsqlite3.so.0
-    Source code: https://launchpad.net/ubuntu/+source/sqlite3/3.37.2-2ubuntu0.8
+    Source code: https://launchpad.net/ubuntu/+source/sqlite3/3.37.2-2ubuntu0.10
 --------------------------------------------------------------------------------
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: sqlite3
@@ -30228,12 +30228,12 @@ License: CC0-1.0
  found in ‘/usr/share/common-licenses/CC0-1.0’.
 
 --------------------------------------------------------------------------------
-* tiff 4.3.0-6ubuntu0.14 (Ubuntu source package)
-    Packages: libtiff5 4.3.0-6ubuntu0.14
+* tiff 4.3.0-6ubuntu0.15 (Ubuntu source package)
+    Packages: libtiff5 4.3.0-6ubuntu0.15
     Licenses: Hylafax
     Files:
       usr/lib/libtiff.so.5
-    Source code: https://launchpad.net/ubuntu/+source/tiff/4.3.0-6ubuntu0.14
+    Source code: https://launchpad.net/ubuntu/+source/tiff/4.3.0-6ubuntu0.15
 --------------------------------------------------------------------------------
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: LibTIFF
