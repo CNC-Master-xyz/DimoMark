@@ -28,7 +28,8 @@ use crate::opener::{RELEASES_URL, is_release_page, open_url};
 /// The one address the update check asks. GitHub answers with a list of the newest releases,
 /// pre-releases included (`releases/latest` would leave them out). A request without a login
 /// gets no drafts; [`check`] skips them anyway.
-pub const RELEASES_API: &str = "https://api.github.com/repos/NC-PB/Dimo/releases?per_page=30";
+pub const RELEASES_API: &str =
+    "https://api.github.com/repos/CNC-Master-xyz/DimoMark/releases?per_page=30";
 
 /// Time limit for the whole request, connect to last byte.
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -394,7 +395,7 @@ mod tests {
     fn entry(tag: &str) -> String {
         let prerelease = tag.contains('-');
         format!(
-            r#"{{"tag_name":"{tag}","html_url":"https://github.com/NC-PB/Dimo/releases/tag/{tag}","name":"x","draft":false,"prerelease":{prerelease},"assets":[]}}"#
+            r#"{{"tag_name":"{tag}","html_url":"https://github.com/CNC-Master-xyz/DimoMark/releases/tag/{tag}","name":"x","draft":false,"prerelease":{prerelease},"assets":[]}}"#
         )
     }
 
@@ -433,7 +434,7 @@ mod tests {
             check(&v("0.1.0"), &release("v0.2.0")),
             UpdateCheck::Available {
                 version: "0.2.0".to_owned(),
-                url: "https://github.com/NC-PB/Dimo/releases/tag/v0.2.0".to_owned(),
+                url: "https://github.com/CNC-Master-xyz/DimoMark/releases/tag/v0.2.0".to_owned(),
             }
         );
     }
@@ -482,7 +483,8 @@ mod tests {
             check(&v("0.2.0-alpha.1"), &release("v0.2.0-alpha.2")),
             UpdateCheck::Available {
                 version: "0.2.0-alpha.2".to_owned(),
-                url: "https://github.com/NC-PB/Dimo/releases/tag/v0.2.0-alpha.2".to_owned(),
+                url: "https://github.com/CNC-Master-xyz/DimoMark/releases/tag/v0.2.0-alpha.2"
+                    .to_owned(),
             }
         );
         let cases: [(&str, &[&str], Option<&str>); 10] = [

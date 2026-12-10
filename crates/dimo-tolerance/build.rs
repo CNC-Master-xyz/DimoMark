@@ -10,6 +10,11 @@
 //! `scripts/check-table-status.sh`, which reads the status with the same rule as this script:
 //! the `status` key of the `[table]` section.
 //!
+//! `DIMO_RELEASE=0` switches the tag rule off for this crate. CI sets it for the test run of a
+//! tag (`.github/workflows/ci.yml`): the tests use draft tables, and the installers of a tag are
+//! built by the release workflow, which does not set it. The release profile and the script are
+//! not changed by it.
+//!
 //! A release build fails while a table in [`REQUIRED`] is missing or a draft.
 
 use std::env;
@@ -30,7 +35,8 @@ fn main() {
 
     let release = env::var("PROFILE").is_ok_and(|p| p == "release")
         || env::var("DIMO_RELEASE").is_ok_and(|v| v == "1")
-        || env::var("GITHUB_REF_TYPE").is_ok_and(|v| v == "tag");
+        || (env::var("GITHUB_REF_TYPE").is_ok_and(|v| v == "tag")
+            && !env::var("DIMO_RELEASE").is_ok_and(|v| v == "0"));
 
     let mut names: Vec<String> = match fs::read_dir(&dir) {
         Ok(entries) => entries

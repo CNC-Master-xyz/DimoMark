@@ -6,7 +6,7 @@ Decisions that close the remaining gaps, so implementation can proceed without a
 
 | ID | Topic | Decision |
 |---|---|---|
-| D-01 | Repository | Public from the first commit at `github.com/NC-PB/dimo`. Local working folder stays `project_moonshot`. |
+| D-01 | Repository | Public from the first commit. Since 2026-12-10 at `github.com/CNC-Master-xyz/DimoMark`, before that at `github.com/NC-PB/dimo`. Local working folder stays `project_moonshot`. |
 | D-02 | Governance | Single maintainer (owner). Files at repository creation: `LICENSE` (official Apache 2.0 text), `NOTICE`, `CONTRIBUTING.md` (DCO sign-off, clean room policy link), `CODE_OF_CONDUCT.md` (Contributor Covenant), `SECURITY.md` (private reporting via GitHub security advisories). |
 | D-03 | Versioning | Semantic versioning, `0.x` until 1.0. Conventional Commits. Changelog generated from commits. |
 | D-04 | Releases | GitHub Releases host installers and model files. Model files are referenced by checksum in `data/models/manifest.toml`. |

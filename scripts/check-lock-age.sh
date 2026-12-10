@@ -7,7 +7,7 @@ DAYS="${1:-14}"
 cutoff=$(date -u -v-"${DAYS}"d +%Y-%m-%d 2>/dev/null || date -u -d "-${DAYS} days" +%Y-%m-%d)
 status=0
 while read -r name version; do
-  created=$(curl -fsS -A "dimo-lock-age-check (github.com/NC-PB/dimo)" \
+  created=$(curl -fsS -A "dimo-lock-age-check (github.com/CNC-Master-xyz/DimoMark)" \
     "https://crates.io/api/v1/crates/${name}/${version}" | jq -r '.version.created_at[0:10]')
   if [[ "$created" > "$cutoff" ]]; then
     echo "TOO NEW: ${name} ${version} published ${created}"

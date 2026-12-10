@@ -82,7 +82,7 @@ describe("Check for update (R.9, ADR 0008)", () => {
 
   it("shows a newer version and opens its release page", async () => {
     const opened: string[] = [];
-    const url = "https://github.com/NC-PB/Dimo/releases/tag/v0.2.0";
+    const url = "https://github.com/CNC-Master-xyz/DimoMark/releases/tag/v0.2.0";
     const { root } = await mountWith({
       answer: { status: "ok", data: { kind: "available", version: "0.2.0", url } },
       opened,
@@ -94,7 +94,7 @@ describe("Check for update (R.9, ADR 0008)", () => {
   });
 
   it("shows the address when the browser cannot be opened", async () => {
-    const url = "https://github.com/NC-PB/Dimo/releases/tag/v0.2.0";
+    const url = "https://github.com/CNC-Master-xyz/DimoMark/releases/tag/v0.2.0";
     const { root } = await mountWith({
       answer: { status: "ok", data: { kind: "available", version: "0.2.0", url } },
       openResult: {

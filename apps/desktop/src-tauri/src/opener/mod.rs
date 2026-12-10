@@ -16,7 +16,7 @@ use crate::ipc::{CommandError, ExportReason};
 
 /// The only web address [`open_url`] opens, and the pages below it. Written as GitHub spells the
 /// repository in its answers; the comparison ignores case like GitHub does for owner and name.
-pub const RELEASES_URL: &str = "https://github.com/NC-PB/Dimo/releases";
+pub const RELEASES_URL: &str = "https://github.com/CNC-Master-xyz/DimoMark/releases";
 
 /// Opens the file `path` that DimoMark just wrote, through `opener`. Refused if its extension is not
 /// `extension`: the user can type any file name in the save dialog, and a file of another type
@@ -193,28 +193,28 @@ mod tests {
     fn only_the_release_page_is_opened() {
         for ok in [
             RELEASES_URL,
-            "https://github.com/NC-PB/dimo/releases/",
-            "https://github.com/NC-PB/dimo/releases/latest",
-            "https://github.com/NC-PB/dimo/releases/tag/v0.1.0",
-            "https://github.com/nc-pb/DIMO/releases/tag/v0.1.0",
+            "https://github.com/CNC-Master-xyz/dimomark/releases/",
+            "https://github.com/CNC-Master-xyz/dimomark/releases/latest",
+            "https://github.com/CNC-Master-xyz/dimomark/releases/tag/v0.1.0",
+            "https://github.com/cnc-master-xyz/DIMOMARK/releases/tag/v0.1.0",
         ] {
             assert!(is_release_page(ok), "{ok}");
         }
         for refused in [
             "",
-            "https://github.com/NC-PB/dimo",
-            "https://github.com/NC-PB/dimo/releasesX",
-            "https://github.com/NC-PB/dimo/releaseß",
-            "HTTPS://github.com/NC-PB/dimo/releases/../x",
-            "https://github.com/NC-PB/dimo/releases.evil.example",
-            "http://github.com/NC-PB/dimo/releases",
-            "https://github.com/NC-PB/dimo/releases/../../other",
-            "https://github.com/NC-PB/dimo/releases/tag/v1?x=1",
-            "https://github.com/NC-PB/dimo/releases/tag/v1#x",
-            "https://github.com/NC-PB/dimo/releases/%2e%2e",
-            "https://github.com/NC-PB/dimo/releases/a b",
-            "https://github.com/NC-PB/dimo/releases/a\"&calc",
-            "https://evil.example/https://github.com/NC-PB/dimo/releases",
+            "https://github.com/CNC-Master-xyz/dimomark",
+            "https://github.com/CNC-Master-xyz/dimomark/releasesX",
+            "https://github.com/CNC-Master-xyz/dimomark/releaseß",
+            "HTTPS://github.com/CNC-Master-xyz/dimomark/releases/../x",
+            "https://github.com/CNC-Master-xyz/dimomark/releases.evil.example",
+            "http://github.com/CNC-Master-xyz/dimomark/releases",
+            "https://github.com/CNC-Master-xyz/dimomark/releases/../../other",
+            "https://github.com/CNC-Master-xyz/dimomark/releases/tag/v1?x=1",
+            "https://github.com/CNC-Master-xyz/dimomark/releases/tag/v1#x",
+            "https://github.com/CNC-Master-xyz/dimomark/releases/%2e%2e",
+            "https://github.com/CNC-Master-xyz/dimomark/releases/a b",
+            "https://github.com/CNC-Master-xyz/dimomark/releases/a\"&calc",
+            "https://evil.example/https://github.com/CNC-Master-xyz/dimomark/releases",
             "file:///etc/passwd",
             "/Applications/Calculator.app",
         ] {

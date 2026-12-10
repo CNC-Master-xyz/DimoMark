@@ -94,7 +94,12 @@ jobs:
           path: vendor/pdfium
           key: pdfium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/pdfium.toml') }}
 
+      # DIMO_RELEASE=0: on a tag the tolerance crate would leave the draft tables out
+      # (crates/dimo-tolerance/build.rs), and the tests use them. The table gate of check.sh
+      # and the release workflow still treat a tag as a release.
       - name: Run checks
+        env:
+          DIMO_RELEASE: "0"
         run: ./scripts/check.sh
 
       # A golden file test writes the produced file to target/golden-mismatch/ when it differs
@@ -123,6 +128,8 @@ jobs:
         shell: bash
     env:
       DIMO_REQUIRE_PDFIUM: "1"
+      # See the check job: the tests use draft tables, also on a tag.
+      DIMO_RELEASE: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (2026-07-20)
 

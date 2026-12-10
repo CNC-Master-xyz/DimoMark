@@ -7,7 +7,7 @@ version = "0.2.0-alpha.1"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
-repository = "https://github.com/NC-PB/dimo"
+repository = "https://github.com/CNC-Master-xyz/DimoMark"
 publish = false
 
 [workspace.dependencies]
