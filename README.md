@@ -1,10 +1,27 @@
 # DimoMark
 
-DimoMark is an open-source **drawing ballooning and inspection planning** desktop application.
+DimoMark is an open-source **drawing ballooning and inspection planning** desktop application for Windows, macOS and Linux. It works offline, without an account.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/dimomark-drawing-ballooning-dark.png">
+  <img src="docs/img/dimomark-drawing-ballooning-light.png" alt="DimoMark: a balloon is placed on a dimension of an engineering drawing, the limits of the fit come from the ISO 286 table, the characteristic list is below the drawing">
+</picture>
 
 It reads engineering drawings (vector PDF, outlined PDF, scanned raster), finds every inspectable characteristic, numbers it with a balloon, interprets its tolerance, and produces the inspection documents a supplier needs: ballooned drawing, characteristic list, first article and initial sample reports, measurement records.
 
 Status: **pre-release 0.2.0-alpha.1, for testers**. It is not a finished product: expect wrong proposals and rough edges. Read the [release notes](docs/release/0.2.0-alpha.1.md) for install steps, known limits and what to test. Progress: [docs/plan/STATUS.md](docs/plan/STATUS.md).
+
+## Download
+
+Installers are on the [release page](https://github.com/CNC-Master-xyz/DimoMark/releases). Check the files against `SHA256SUMS.txt`. The installers are unsigned, so each system shows a warning on first start. The [release notes](docs/release/0.2.0-alpha.1.md) say how to continue.
+
+| System | File |
+|---|---|
+| Windows 10 and 11 | MSI installer, or the portable zip (no installation) |
+| macOS (Apple Silicon and Intel) | DMG |
+| Linux | AppImage, or the `.deb` package |
+
+Found a wrong proposal or a bug? Open an [issue](https://github.com/CNC-Master-xyz/DimoMark/issues). Product page: [cnc-master.xyz](https://cnc-master.xyz/en/dimomark/).
 
 ## What the alpha does
 
