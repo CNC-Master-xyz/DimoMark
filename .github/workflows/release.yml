@@ -144,6 +144,16 @@ jobs:
             build-essential curl wget file patchelf libssl-dev libxdo-dev \
             libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
 
+      # GitHub runs two runner images side by side while it rolls out a new one, and their
+      # preinstalled packages differ. Bring every package the AppImage takes files from to the
+      # version of the Ubuntu archive, so the bundle and scripts/appimage/libs.txt do not depend
+      # on the image a job happens to get.
+      - name: Update the packages the AppImage bundles (Linux)
+        if: matrix.name == 'linux'
+        run: |
+          grep -v '^#' scripts/appimage/libs.txt | cut -f2 | sort -u \
+            | xargs sudo apt-get install -y --only-upgrade --no-install-recommends
+
       # rust-toolchain.toml pins the channel; the universal macOS build needs both targets.
       - name: Install Rust toolchain
         run: |

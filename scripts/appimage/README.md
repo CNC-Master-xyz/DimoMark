@@ -26,7 +26,10 @@ leaves out only the files it names in `not_from_a_package` (DimoMark's own files
 tools of `other.tsv`, the copyright files and generated caches); any other file without a
 package fails the check. GitHub refreshes its Ubuntu runner image about every week, which
 changes package versions and sometimes the set of installed packages, so expect this check to
-ask for an update now and then.
+ask for an update now and then. While a new image rolls out, jobs get the old or the new image
+by chance. The linux job therefore updates every package named in `libs.txt` to the version of
+the Ubuntu archive before the build, so both images give the same bundle. The check still asks
+for an update when the archive itself has a newer package.
 
 To update:
 
